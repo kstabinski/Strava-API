@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS launchd job: runs generate_wavetables.py every day at 21:00.
+  Replace every /ABSOLUTE/PATH placeholder below (launchd does not expand ~ or $HOME), then:
+    cp com.strava.wavetables.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.strava.wavetables.plist
+  If the Mac is asleep at 21:00, the job runs when it wakes.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.strava.wavetables</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <!-- full path to the python3 that has numpy/pandas/osc_gen installed: run `which python3` -->
+    <string>/ABSOLUTE/PATH/TO/python3</string>
+    <string>/ABSOLUTE/PATH/TO/Strava-API/generate_wavetables.py</string>
+    <string>--out-dir</string>
+    <string>/ABSOLUTE/PATH/TO/wavs</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/ABSOLUTE/PATH/TO/Strava-API</string>
+
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>21</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/ABSOLUTE/PATH/TO/Strava-API/wavetables.log</string>
+  <key>StandardErrorPath</key>
+  <string>/ABSOLUTE/PATH/TO/Strava-API/wavetables.log</string>
+</dict>
+</plist>

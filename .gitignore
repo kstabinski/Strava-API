@@ -1,0 +1,7 @@
+# Strava credentials (refresh token is rewritten by generate_wavetables.py)
+strava_credentials.json
+# Personal activity history
+strava_activities.csv
+*.log
+__pycache__/
+.ipynb_checkpoints/
