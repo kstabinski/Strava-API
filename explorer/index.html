@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Route Wave Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one working column &#8212; controls up top, route map beside the wave it makes, then the three ingredients side by side. */
+:root {
+  --bg: #f4f5f7;
+  --panel: #ffffff;
+  --fg: #15171c;
+  --muted: #5b626e;
+  --line: #d5d9e0;
+  --grid: #e7eaef;
+  --route: #c3c9d2;
+  --wave: #15171c;
+  --bend: #257de0;
+  --turn: #f47230;
+  --hill: #00b894;
+  --hill-fill: rgba(0, 184, 148, 0.18);
+  --focus: #257de0;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-data: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111317; --panel: #1a1d23; --fg: #eceef2; --muted: #9aa1ad; --line: #2d323b; --grid: #242830;
+    --route: #3d434d; --wave: #eceef2; --bend: #338ced; --turn: #e76624; --hill: #00a888;
+    --hill-fill: rgba(0, 168, 136, 0.22); --focus: #338ced; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111317; --panel: #1a1d23; --fg: #eceef2; --muted: #9aa1ad; --line: #2d323b; --grid: #242830;
+  --route: #3d434d; --wave: #eceef2; --bend: #338ced; --turn: #e76624; --hill: #00a888;
+  --hill-fill: rgba(0, 168, 136, 0.22); --focus: #338ced; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 40px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+header { display: grid; gap: 6px; }
+h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(1.6rem, 3.2vw, 2.2rem); margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.05rem; margin: 0; }
+.lead { margin: 0; color: var(--muted); max-width: 68ch; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: grid; gap: 10px; min-width: 0; }
+.controls { display: grid; gap: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+button, select {
+  font: inherit; font-size: 0.9rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line);
+  border-radius: 8px; padding: 7px 12px; cursor: pointer;
+}
+button:hover, select:hover { border-color: var(--muted); }
+button[aria-pressed="true"] { background: var(--fg); color: var(--panel); border-color: var(--fg); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.seg button small { display: block; font-size: 0.72rem; opacity: 0.75; }
+.slider-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+input[type="range"] { width: 100%; accent-color: var(--bend); }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+#pos-out { min-width: 7.5ch; text-align: right; }
+.status { margin: 0; font-size: 0.95rem; }
+.status b { font-weight: 600; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px; }
+.trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.cap { margin: 0; color: var(--muted); font-size: 0.85rem; }
+svg { width: 100%; height: auto; display: block; overflow: visible; }
+svg text { fill: var(--muted); font-family: var(--font-data); font-size: 11px; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: 0; }
+.notes { color: var(--muted); font-size: 0.85rem; display: grid; gap: 6px; max-width: 80ch; }
+.notes p { margin: 0; }
+@media (max-width: 820px) {
+  .pair, .trio { grid-template-columns: minmax(0, 1fr); }
+  .slider-row { grid-template-columns: 1fr auto; }
+  .slider-row .label { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Route Wave Explorer</h1>
+    <p class="lead">Drag WT POS to move through the run. The map shows which stretches of road the current frame comes from, and the wave beside it is the frame Serum plays at that position. Below, the three ingredients of the nearest keyframe.</p>
+  </header>
+
+  <section class="panel controls" aria-label="Controls">
+    <div class="row">
+      <span class="label">Run</span>
+      <div class="seg" id="runs" role="group" aria-label="Choose a run"></div>
+    </div>
+    <div class="slider-row">
+      <label class="label" for="pos">WT POS</label>
+      <input id="pos" type="range" min="1" max="256" step="1" value="120">
+      <output id="pos-out" class="num" for="pos">120 / 256</output>
+    </div>
+    <div class="row">
+      <button id="sweep" type="button" aria-pressed="false">Sweep through the run</button>
+      <button id="sound" type="button" aria-pressed="false">Play sound</button>
+      <label class="label" for="note">Note</label>
+      <select id="note">
+        <option value="55">A1 (55 Hz)</option>
+        <option value="110" selected>A2 (110 Hz)</option>
+        <option value="220">A3 (220 Hz)</option>
+      </select>
+    </div>
+    <p class="status" id="status" aria-live="polite">Loading your runs&#8230;</p>
+  </section>
+
+  <div class="pair">
+    <section class="panel" aria-labelledby="map-h">
+      <h2 id="map-h">Where in the run</h2>
+      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the current stretches highlighted"></svg>
+      <p class="cap">Dots mark where each of the 16 stretches starts. The highlighted stretches are the two keyframes this frame is blended from; the stronger one counts more. Dashed: the straight line the nearest stretch is measured against.</p>
+    </section>
+    <section class="panel" aria-labelledby="wave-h">
+      <h2 id="wave-h">The frame at this position</h2>
+      <svg id="wave" viewBox="0 0 600 240" role="img" aria-label="One cycle of the current wavetable frame, shown twice"></svg>
+      <p class="cap">One cycle (2048 samples in the file), drawn twice: the faded copy is the next repeat. Its end meets its start, so it loops without a click.</p>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="ing-h">
+    <h2 id="ing-h">Ingredients of the nearest keyframe</h2>
+    <div class="trio">
+      <div>
+        <p class="cap"><span class="swatch" style="background: var(--bend)"></span><b>A. Bend</b>: metres off the straight line (+ right, &#8722; left)</p>
+        <svg id="ing-bend" viewBox="0 0 320 170" role="img" aria-label="How far the road bends from the straight line"></svg>
+      </div>
+      <div>
+        <p class="cap"><span class="swatch" style="background: var(--turn)"></span><b>B. Heading</b>: degrees compared with a steady turn (+ left, &#8722; right)</p>
+        <svg id="ing-turn" viewBox="0 0 320 170" role="img" aria-label="Direction of travel compared with a steady turn"></svg>
+      </div>
+      <div>
+        <p class="cap"><span class="swatch" style="background: var(--hill)"></span><b>C. Hills</b>: elevation in metres; the shaded gap from the steady slope is what counts</p>
+        <svg id="ing-hill" viewBox="0 0 320 170" role="img" aria-label="Elevation compared with a steady slope"></svg>
+      </div>
+    </div>
+    <p class="cap" id="ing-cap"></p>
+  </section>
+
+  <section class="notes" aria-label="Notes">
+    <p>How a frame is made: each keyframe mixes half of A, half of B and half of C (each compared with the biggest of its kind in the whole run), squeezed into one 2048-sample cycle and scaled to full volume. Between each pair of keyframes are 16 frames that blend gradually from one to the next, which keeps WT POS sweeps from clicking.</p>
+    <p>Some keyframes are stored upside down so they match their neighbour. A held note sounds the same either way; it only matters for smooth sweeps.</p>
+    <p>Each run is turned into a 256-frame wavetable for Serum or Vital: frame 1 is the start of the run and frame 256 the finish. Sound here plays a 512-sample version of each frame, so it previews the tone rather than matching the synth exactly.</p>
+  </section>
+</div>
+
+<script>
+(() => {
+  const NK = 16, NF = 256;
+  const $ = (id) => document.getElementById(id);
+  const pos = $("pos"), posOut = $("pos-out"), status = $("status");
+  const NS = "http://www.w3.org/2000/svg";
+  let data = null, run = null;
+
+  const el = (tag, attrs, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  const clear = (svg) => { while (svg.firstChild) svg.removeChild(svg.firstChild); };
+  const pathOf = (pts) => { let d = "", pen = false; for (const p of pts) { if (!p) { pen = false; continue; } d += (pen ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); pen = true; } return d; };
+
+  function frameAt(p) {
+    const x = (p - 1) * (NK - 1) / (NF - 1);
+    const i = Math.min(Math.floor(x), NK - 2), t = x - i;
+    const a = run.keys[i], b = run.keys[i + 1];
+    const f = a.map((v, j) => (1 - t) * v + t * b[j]);
+    const peak = Math.max(...f.map(Math.abs)) || 1;
+    return { f: f.map((v) => v / peak), i, t, nearest: Math.round(x) };
+  }
+
+  function drawMap(i, t, nearest) {
+    const svg = $("map"); clear(svg);
+    const W = 420, H = 320, pad = 18;
+    const shown = run.route.filter(Boolean), xs = shown.map((p) => p[0]), ys = shown.map((p) => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+    const s = Math.min((W - 2 * pad) / (maxX - minX || 1), (H - 2 * pad) / (maxY - minY || 1));
+    const ox = (W - (maxX - minX) * s) / 2, oy = (H - (maxY - minY) * s) / 2;
+    const P = (p) => p ? [ox + (p[0] - minX) * s, H - oy - (p[1] - minY) * s] : null;
+    el("path", { d: pathOf(run.route.map(P)), fill: "none", stroke: "var(--route)", "stroke-width": 4, "stroke-linecap": "round", "stroke-linejoin": "round" }, svg);
+    [[i, 1 - t], [i + 1, t]].forEach(([k, w]) => {
+      const st = run.stretches[k];
+      el("path", { d: pathOf(run.route.slice(st.a, st.b + 1).map(P)), fill: "none", stroke: "var(--bend)", "stroke-width": 5,
+        "stroke-linecap": "round", "stroke-linejoin": "round", "stroke-opacity": (0.15 + 0.85 * w).toFixed(2) }, svg);
+    });
+    const ns = run.stretches[nearest], c0 = P(ns.p0), c1 = P(ns.p1);
+    if (c0 && c1) el("line", { x1: c0[0], y1: c0[1], x2: c1[0], y2: c1[1], stroke: "var(--muted)", "stroke-width": 1.4, "stroke-dasharray": "5 4" }, svg);
+    run.stretches.forEach((st, k) => {
+      const q = P(run.route[st.a]);
+      if (q) el("circle", { cx: q[0], cy: q[1], r: k === nearest ? 4.5 : 3, fill: k === nearest ? "var(--fg)" : "var(--muted)" }, svg);
+    });
+    const s0 = P(run.route[0]);
+    if (!s0) return;
+    el("circle", { cx: s0[0], cy: s0[1], r: 6, fill: "var(--panel)", stroke: "var(--fg)", "stroke-width": 2 }, svg);
+    const right = s0[0] > W - 60;
+    const lab = el("text", { x: s0[0] + (right ? -10 : 10), y: s0[1] + 4, "text-anchor": right ? "end" : "start" }, svg); lab.textContent = "start";
+  }
+
+  function drawWave(f) {
+    const svg = $("wave"); clear(svg);
+    const W = 600, H = 240, top = 14, bot = 22, mid = top + (H - top - bot) / 2, amp = (H - top - bot) / 2;
+    el("line", { x1: 0, y1: mid, x2: W, y2: mid, stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    el("line", { x1: W / 2, y1: top, x2: W / 2, y2: H - bot, stroke: "var(--line)", "stroke-dasharray": "2 4" }, svg);
+    const n = f.length;
+    for (let c = 0; c < 2; c++) {
+      const pts = f.map((v, j) => [c * W / 2 + (j / (n - 1)) * W / 2, mid - v * amp]);
+      el("path", { d: pathOf(pts), fill: "none", stroke: "var(--wave)", "stroke-width": 2, "stroke-opacity": c ? 0.3 : 1, "stroke-linejoin": "round" }, svg);
+    }
+    const t1 = el("text", { x: 0, y: H - 4 }, svg); t1.textContent = "one cycle";
+    const t2 = el("text", { x: W / 2 + 6, y: H - 4 }, svg); t2.textContent = "next repeat";
+  }
+
+  function lineChart(svg, xs, ys, color, opts = {}) {
+    clear(svg);
+    const W = 320, H = 170, L = 40, R = 8, T = 8, B = 24;
+    const lo = Math.min(...ys, ...(opts.extra || []), opts.zero ? 0 : Infinity);
+    const hi = Math.max(...ys, ...(opts.extra || []), opts.zero ? 0 : -Infinity);
+    const span = hi - lo || 1, xmax = xs[xs.length - 1] || 1;
+    const X = (x) => L + (x / xmax) * (W - L - R), Y = (y) => T + (1 - (y - lo) / span) * (H - T - B);
+    [lo, hi].forEach((v) => {
+      el("line", { x1: L, y1: Y(v), x2: W - R, y2: Y(v), stroke: "var(--grid)" }, svg);
+      const tx = el("text", { x: L - 6, y: Y(v) + 4, "text-anchor": "end" }, svg); tx.textContent = Math.round(v);
+    });
+    if (opts.zero) el("line", { x1: L, y1: Y(0), x2: W - R, y2: Y(0), stroke: "var(--muted)", "stroke-dasharray": "4 3" }, svg);
+    if (opts.slope) {
+      const a = ys[0], b = ys[ys.length - 1];
+      const line = xs.map((x) => a + (b - a) * (x / xmax));
+      const area = xs.map((x, k) => [X(x), Y(ys[k])]).concat(xs.slice().reverse().map((x, k) => [X(x), Y(line[xs.length - 1 - k])]));
+      el("path", { d: pathOf(area) + "Z", fill: "var(--hill-fill)", stroke: "none" }, svg);
+      el("line", { x1: X(0), y1: Y(a), x2: X(xmax), y2: Y(b), stroke: "var(--muted)", "stroke-dasharray": "4 3" }, svg);
+    }
+    el("path", { d: pathOf(xs.map((x, k) => [X(x), Y(ys[k])])), fill: "none", stroke: color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+    const x0 = el("text", { x: L, y: H - 6 }, svg); x0.textContent = "0 m";
+    const x1 = el("text", { x: W - R, y: H - 6, "text-anchor": "end" }, svg); x1.textContent = Math.round(xmax) + " m along";
+  }
+
+  function render() {
+    if (!run) return;
+    const p = +pos.value;
+    const { f, i, t, nearest } = frameAt(p);
+    posOut.textContent = p + " / " + NF;
+    const a = run.stretches[i], b = run.stretches[i + 1];
+    const wa = Math.round((1 - t) * 100), wb = 100 - wa;
+    status.innerHTML = t < 0.001
+      ? `Keyframe <b>${i + 1}</b>: stretch ${i + 1} only, <span class="num">${a.km[0].toFixed(1)}\u2013${a.km[1].toFixed(1)} km</span> of ${run.km.toFixed(1)} km.`
+      : `Blend of stretch <b>${i + 1}</b> (<span class="num">${wa}%</span>, ${a.km[0].toFixed(1)}\u2013${a.km[1].toFixed(1)} km) and stretch <b>${i + 2}</b> (<span class="num">${wb}%</span>, ${b.km[0].toFixed(1)}\u2013${b.km[1].toFixed(1)} km) of ${run.km.toFixed(1)} km.`;
+    drawMap(i, t, nearest);
+    drawWave(f);
+    const st = run.stretches[nearest];
+    lineChart($("ing-bend"), st.along, st.side, "var(--bend)", { zero: true });
+    lineChart($("ing-turn"), st.along, st.turn, "var(--turn)", { zero: true });
+    lineChart($("ing-hill"), st.along, st.elev, "var(--hill)", { slope: true });
+    $("ing-cap").textContent = `Stretch ${nearest + 1}, ${st.km[0].toFixed(1)}\u2013${st.km[1].toFixed(1)} km: keyframe ${nearest + 1} sits at WT POS ${Math.round(nearest * (NF - 1) / (NK - 1)) + 1}.`;
+    sound.update(f);
+  }
+
+  // Sound: loop the current frame and crossfade when it changes.
+  const sound = {
+    ctx: null, master: null, cur: null, on: false, pending: null, raf: 0,
+    start() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { status.textContent = "This browser can't play sound here."; return false; }
+      if (!this.ctx) { this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0.16; this.master.connect(this.ctx.destination); }
+      this.ctx.resume(); this.on = true; return true;
+    },
+    stop() {
+      this.on = false;
+      if (this.cur) { const old = this.cur; old.g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02); setTimeout(() => { try { old.src.stop(); } catch (e) {} }, 300); this.cur = null; }
+    },
+    update(f) {
+      if (!this.on) return;
+      this.pending = f;
+      if (this.raf) return;
+      this.raf = requestAnimationFrame(() => { this.raf = 0; this.play(this.pending); });
+    },
+    play(f) {
+      const ctx = this.ctx, buf = ctx.createBuffer(1, f.length, ctx.sampleRate);
+      buf.copyToChannel(Float32Array.from(f), 0);
+      const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true;
+      src.playbackRate.value = (+$("note").value) * f.length / ctx.sampleRate;
+      const g = ctx.createGain(); g.gain.value = 0; src.connect(g); g.connect(this.master); src.start();
+      const now = ctx.currentTime; g.gain.setTargetAtTime(1, now, 0.012);
+      if (this.cur) { const old = this.cur; old.g.gain.setTargetAtTime(0, now, 0.012); setTimeout(() => { try { old.src.stop(); } catch (e) {} }, 250); }
+      this.cur = { src, g };
+    },
+  };
+
+  $("sound").addEventListener("click", (e) => {
+    const b = e.currentTarget;
+    if (b.getAttribute("aria-pressed") === "true") { sound.stop(); b.setAttribute("aria-pressed", "false"); b.textContent = "Play sound"; return; }
+    if (sound.start()) { b.setAttribute("aria-pressed", "true"); b.textContent = "Stop sound"; render(); }
+  });
+  $("note").addEventListener("change", render);
+
+  // Sweep: move WT POS from where it is to the end over about 10 seconds.
+  let sweepRaf = 0;
+  function stopSweep() { cancelAnimationFrame(sweepRaf); sweepRaf = 0; $("sweep").setAttribute("aria-pressed", "false"); $("sweep").textContent = "Sweep through the run"; }
+  $("sweep").addEventListener("click", () => {
+    if (sweepRaf) { stopSweep(); return; }
+    if (+pos.value >= NF) pos.value = 1;
+    const from = +pos.value, t0 = performance.now(), dur = 10000 * (NF - from) / (NF - 1);
+    $("sweep").setAttribute("aria-pressed", "true"); $("sweep").textContent = "Stop sweep";
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / dur);
+      pos.value = Math.round(from + (NF - from) * k); render();
+      if (k < 1) sweepRaf = requestAnimationFrame(step); else stopSweep();
+    };
+    sweepRaf = requestAnimationFrame(step);
+  });
+  pos.addEventListener("input", () => { if (sweepRaf) stopSweep(); render(); });
+
+  function selectRun(id) {
+    run = data.runs.find((r) => r.id === id) || data.runs[0];
+    document.querySelectorAll("#runs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === run.id)));
+    render();
+  }
+
+  fetch("data.json").then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((d) => {
+    data = d;
+    const box = $("runs");
+    d.runs.forEach((r) => {
+      const b = document.createElement("button"); b.type = "button"; b.dataset.id = r.id;
+      b.innerHTML = `${r.day}<small>${r.where ? r.where + " \u00b7 " : ""}${r.km.toFixed(1)} km</small>`;
+      b.addEventListener("click", () => selectRun(r.id));
+      box.appendChild(b);
+    });
+    selectRun(d.runs[0].id);
+  }).catch(() => { status.textContent = "The run data didn't load. Reload the page to try again."; });
+})();
+</script>
+</body>
+</html>

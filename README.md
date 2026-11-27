@@ -19,6 +19,7 @@ Every wavetable is saved twice: `<name>.wav` for Vital and `<name>_serum.wav` fo
 | `gpx_to_wavetable.py` | Makes wavetables from GPX files, with no Strava API setup |
 | `run_wavetables.py` | The shared wavetable code (both modes) |
 | `serum_wavetable.py` | Writes Serum-compatible `.wav` files and converts existing Vital ones |
+| `explorer/` + `make_explorer_data.py` | An interactive page that shows how progress mode turns a run into frames |
 
 ## Quick start without the Strava API
 
@@ -52,3 +53,21 @@ On Linux, a cron line works too (`*/15` = every 15 minutes):
    ```
    */15 * * * * cd /path/to/Strava-API && python3 generate_wavetables.py --out-dir /path/to/Movements --mode morph progress >> wavetables.log 2>&1
    ```
+
+## Route Wave Explorer
+
+`explorer/index.html` is a standalone page: drag a WT POS slider along a run to see which stretch of road each frame comes from, its bend, heading and hill ingredients, and hear the frame. It needs a `data.json` beside it:
+
+```bash
+python3 make_explorer_data.py runs/*.gpx --out explorer/data.json --hide-ends 400 --rotate
+```
+
+Or use Strava activity ids instead of GPX files: `--strava 21106601010 21071115436`.
+
+For a public page, `--hide-ends` leaves the start and finish off the map and `--rotate` turns each map by a random angle, so the route can't easily be matched to your street. Neither changes the sound.
+
+To put it on a website, upload `index.html` and `data.json` to the same folder on any web host, or turn on GitHub Pages for this repo and embed the page with an iframe:
+
+```html
+<iframe src="https://YOUR-PAGE-URL/explorer/" width="100%" height="1700" style="border:0" title="Route Wave Explorer"></iframe>
+```
