@@ -8,12 +8,14 @@ Two modes:
 
   progress  The wavetable position follows the run. The route is cut into
             overlapping stretches (by distance, so stops at traffic lights don't
-            count), and each frame is built from its own stretch:
+            count), and each keyframe is built from its own stretch:
               - how far the road bends sideways from a straight line (smooth shape)
               - the direction of travel (jumps at every corner, adds brightness)
               - the climbs and descents in that stretch
-            Every frame starts and ends at zero, so it loops without a click.
-            Sweeping the wavetable position plays the run from start to finish.
+            The frames between keyframes are gradual blends, so sweeping the
+            wavetable position doesn't click. Every frame starts and ends at zero,
+            so it loops without a click too. Sweeping the position plays the run
+            from start to finish.
 """
 
 import os
@@ -23,8 +25,9 @@ import numpy as np
 from serum_wavetable import FRAME_SIZE, write_serum_wavetable
 
 MODES = ("morph", "progress")
-# Progress frames are all real data, so it takes more of them for a smooth sweep.
-DEFAULT_FRAMES = {"morph": 16, "progress": 64}
+# Serum switches between frames as the wavetable position moves, so a big difference between
+# neighbouring frames is heard as a click. 256 frames (Serum's maximum) keeps each step small.
+DEFAULT_FRAMES = {"morph": 256, "progress": 256}
 
 
 def wav_transform(arr, num_samples=FRAME_SIZE):
@@ -68,14 +71,32 @@ def _smooth(v, width):
     return np.convolve(padded, kernel, mode="same")[width // 2: width // 2 + len(v)]
 
 
-def progress_frames(latlng, altitude, num_frames=16, brightness=0.5, elevation=0.5, window=0.12):
-    """Run-progress wavetable: frame k is built from the k-th stretch of the route.
+def progress_frames(latlng, altitude, num_frames=256, brightness=0.5, elevation=0.5,
+                    window=0.12, keyframes=16):
+    """Run-progress wavetable: keyframes built from successive stretches of the route,
+    with gradual blends between them filling num_frames.
 
     brightness: 0 = smooth (route bends only), 1 = bright (direction changes only).
     elevation:  how much the climbs in each stretch shape its frame (0 = ignore hills).
-    window:     length of each stretch as a fraction of the route. Stretches slide evenly
-                from start to finish, so more frames = more overlap = smoother sweeps.
+    window:     length of each stretch as a fraction of the route.
+    keyframes:  how many stretches are turned into real frames. More = more detail from
+                the run but bigger jumps between frames (clicks when sweeping in Serum).
+                Set it equal to num_frames for no blending.
     """
+    keyframes = max(2, min(keyframes, num_frames))
+    keys = _progress_keyframes(latlng, altitude, keyframes, brightness, elevation, window)
+    if keyframes == num_frames:
+        return keys
+    # Blend from each keyframe to the next, then bring every frame back to full level.
+    pos = np.linspace(0, keyframes - 1, num_frames)
+    i = np.minimum(pos.astype(int), keyframes - 2)
+    t = (pos - i)[:, None]
+    frames = (1 - t) * keys[i] + t * keys[i + 1]
+    frames /= np.maximum(np.abs(frames).max(axis=1, keepdims=True), 1e-9)
+    return frames
+
+
+def _progress_keyframes(latlng, altitude, num_frames, brightness, elevation, window):
     latlng = np.asarray(latlng, dtype=float)
     altitude = np.asarray(altitude, dtype=float)
     x, y = _to_metres(latlng)

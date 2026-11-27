@@ -128,11 +128,14 @@ def main():
     parser.add_argument("--mode", choices=MODES, nargs="+", default=["morph"],
                         help="one or both of: morph progress (default: morph)")
     parser.add_argument("--frames", type=int,
-                        help="frames per wavetable, up to 256 (default: 16 for morph, 64 for progress)")
+                        help="frames per wavetable, up to 256 (default 256)")
     parser.add_argument("--brightness", type=float, default=0.5,
                         help="progress mode: 0 = smooth route bends, 1 = sharp corners (default 0.5)")
     parser.add_argument("--elevation", type=float, default=0.5,
                         help="progress mode: how much hills shape each frame (default 0.5)")
+    parser.add_argument("--keyframes", type=int, default=16,
+                        help="progress mode: stretches of the run turned into real frames, with blends "
+                             "in between; more = more detail but more clicking when sweeping (default 16)")
     parser.add_argument("--lookback-days", type=float, default=7,
                         help="also re-check this many days before the latest saved activity, "
                              "to catch activities that synced late (default 7)")
@@ -143,7 +146,8 @@ def main():
         sys.exit("--frames must be between 2 and 256 (Serum's limit)")
     if "morph" in args.mode and args.frames is not None and args.frames < 4:
         sys.exit("morph mode needs at least 4 frames")
-    opts = {"morph": {}, "progress": {"brightness": args.brightness, "elevation": args.elevation}}
+    opts = {"morph": {}, "progress": {"brightness": args.brightness, "elevation": args.elevation,
+                                      "keyframes": args.keyframes}}
 
     if os.path.exists(args.csv):
         history = pd.read_csv(args.csv)
