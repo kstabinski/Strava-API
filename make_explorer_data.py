@@ -3,8 +3,8 @@
 Build data.json for the Route Wave Explorer page (explorer/index.html).
 
 Each run becomes the route map, its 16 stretches with their bend / heading / hill
-ingredients, and the progress-mode keyframes, all computed with the same code that
-makes the wavetables.
+ingredients, the progress-mode keyframes, and morph mode's longitude / elevation /
+latitude waves, all computed with the same code that makes the wavetables.
 
 From GPX files:
     python3 make_explorer_data.py runs/*.gpx --out explorer/data.json
@@ -27,7 +27,7 @@ import sys
 
 import numpy as np
 
-from run_wavetables import _detrend, _progress_keyframes, _smooth, _to_metres
+from run_wavetables import _detrend, _progress_keyframes, _smooth, _to_metres, wav_transform
 
 NUM_KEYS = 16
 WINDOW = 0.12
@@ -84,8 +84,13 @@ def explorer_run(run_id, latlng, altitude, label, sub, hide_ends=0.0, rotate=Fal
     keys = _progress_keyframes(latlng, altitude, NUM_KEYS, 0.5, 0.5, WINDOW)
     step = keys.shape[1] // WAVE_SAMPLES
     waves = [[round(float(v), 3) for v in kf[::step]] for kf in keys]
+
+    # Morph mode's three source waves: each whole stream squeezed into one cycle.
+    def axis(v):
+        return [round(float(s), 3) for s in wav_transform(v)[::step]]
+    axes = {"lon": axis(latlng[:, 1]), "ele": axis(altitude), "lat": axis(latlng[:, 0])}
     return {"id": run_id, "day": label, "where": sub, "km": round(dist[-1] / 1000, 2),
-            "route": route, "stretches": stretches, "keys": waves}
+            "route": route, "stretches": stretches, "keys": waves, "axes": axes}
 
 
 def from_gpx(path):
