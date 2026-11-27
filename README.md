@@ -7,7 +7,7 @@ This repository shows the process of pulling activities using Strava's API and c
 - **progress**: the wavetable position follows the activity from start to finish. The route is cut into overlapping stretches by distance, and each frame is built from its own stretch: how the road bends, the corners, and the hills. Every frame loops without a click.
   - `--brightness` (0–1) goes from smooth (route bends only) to bright (sharp corners only).
   - `--elevation` sets how much the climbs shape each frame.
-  - `--frames` can go up to 256.
+  - `--frames` defaults to 64 (16 for morph) and can go up to 256. More frames give smoother sweeps.
 
 Every wavetable is saved twice: `<name>.wav` for Vital and `<name>_serum.wav` for Serum. The Serum file includes the header Serum needs to find the 2048-sample frames, and the activity name.
 

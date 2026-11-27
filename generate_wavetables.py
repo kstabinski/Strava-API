@@ -22,7 +22,7 @@ variables, which take precedence. Keep that file out of git (it is in .gitignore
 
 Examples:
     python3 generate_wavetables.py --out-dir "/path/to/wavs"
-    python3 generate_wavetables.py --out-dir "/path/to/wavs" --mode progress --frames 32
+    python3 generate_wavetables.py --out-dir "/path/to/wavs" --mode morph progress
 """
 
 import argparse
@@ -127,7 +127,8 @@ def main():
     parser.add_argument("--prefix", default="kev", help="file name prefix (default: kev)")
     parser.add_argument("--mode", choices=MODES, nargs="+", default=["morph"],
                         help="one or both of: morph progress (default: morph)")
-    parser.add_argument("--frames", type=int, default=16, help="frames per wavetable, up to 256 (default 16)")
+    parser.add_argument("--frames", type=int,
+                        help="frames per wavetable, up to 256 (default: 16 for morph, 64 for progress)")
     parser.add_argument("--brightness", type=float, default=0.5,
                         help="progress mode: 0 = smooth route bends, 1 = sharp corners (default 0.5)")
     parser.add_argument("--elevation", type=float, default=0.5,
@@ -138,9 +139,9 @@ def main():
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    if not 2 <= args.frames <= 256:
+    if args.frames is not None and not 2 <= args.frames <= 256:
         sys.exit("--frames must be between 2 and 256 (Serum's limit)")
-    if "morph" in args.mode and args.frames < 4:
+    if "morph" in args.mode and args.frames is not None and args.frames < 4:
         sys.exit("morph mode needs at least 4 frames")
     opts = {"morph": {}, "progress": {"brightness": args.brightness, "elevation": args.elevation}}
 

@@ -23,6 +23,8 @@ import numpy as np
 from serum_wavetable import FRAME_SIZE, write_serum_wavetable
 
 MODES = ("morph", "progress")
+# Progress frames are all real data, so it takes more of them for a smooth sweep.
+DEFAULT_FRAMES = {"morph": 16, "progress": 64}
 
 
 def wav_transform(arr, num_samples=FRAME_SIZE):
@@ -66,11 +68,13 @@ def _smooth(v, width):
     return np.convolve(padded, kernel, mode="same")[width // 2: width // 2 + len(v)]
 
 
-def progress_frames(latlng, altitude, num_frames=16, brightness=0.5, elevation=0.5):
+def progress_frames(latlng, altitude, num_frames=16, brightness=0.5, elevation=0.5, window=0.12):
     """Run-progress wavetable: frame k is built from the k-th stretch of the route.
 
     brightness: 0 = smooth (route bends only), 1 = bright (direction changes only).
     elevation:  how much the climbs in each stretch shape its frame (0 = ignore hills).
+    window:     length of each stretch as a fraction of the route. Stretches slide evenly
+                from start to finish, so more frames = more overlap = smoother sweeps.
     """
     latlng = np.asarray(latlng, dtype=float)
     altitude = np.asarray(altitude, dtype=float)
@@ -91,12 +95,13 @@ def progress_frames(latlng, altitude, num_frames=16, brightness=0.5, elevation=0
     heading = np.unwrap(np.arctan2(np.gradient(Y), np.gradient(X)))
     heading = _smooth(heading, int(20 / (dist[-1] / n)))
 
-    # Overlapping windows: each spans 2/(N+1) of the route, stepping by half that.
-    width = 2 / (num_frames + 1)
+    # Overlapping stretches of fixed length, sliding evenly from start to finish.
+    width = min(max(window, 1 / num_frames), 1.0)
+    starts = np.linspace(0, 1 - width, num_frames)
     parts = []
-    for k in range(num_frames):
-        a = int(k * width / 2 * n)
-        b = min(int((k * width / 2 + width) * n), n)
+    for start in starts:
+        a = int(start * n)
+        b = min(int((start + width) * n), n)
         px, py = X[a:b], Y[a:b]
         cx, cy = px[-1] - px[0], py[-1] - py[0]
         chord = np.hypot(cx, cy) or 1.0
@@ -114,15 +119,24 @@ def progress_frames(latlng, altitude, num_frames=16, brightness=0.5, elevation=0
              + brightness * turn / scale[1]
              + elevation * climb / scale[2])
         frames.append(wav_transform(v))
+
+    # Which way is "up" depends on which way the road bends. That's inaudible on a held note,
+    # but flipping between neighbouring frames makes sweeps dip in volume, so keep each
+    # frame the same way up as the one before it.
+    for i in range(1, len(frames)):
+        if np.dot(frames[i], frames[i - 1]) < 0:
+            frames[i] = -frames[i]
     return np.array(frames)
 
 
-def make_frames(latlng, altitude, mode="morph", num_frames=16, **opts):
+def make_frames(latlng, altitude, mode="morph", num_frames=None, **opts):
+    """Build frames with the given mode; num_frames defaults to DEFAULT_FRAMES[mode]."""
+    if mode not in MODES:
+        raise ValueError(f"unknown mode {mode!r}; choose from {MODES}")
+    num_frames = num_frames or DEFAULT_FRAMES[mode]
     if mode == "morph":
         return morph_frames(latlng, altitude, num_frames)
-    if mode == "progress":
-        return progress_frames(latlng, altitude, num_frames, **opts)
-    raise ValueError(f"unknown mode {mode!r}; choose from {MODES}")
+    return progress_frames(latlng, altitude, num_frames, **opts)
 
 
 def save_wavetables(frames, name, vital_dir, serum_dir=None, title=None, samplerate=48000):

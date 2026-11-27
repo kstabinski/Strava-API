@@ -6,7 +6,7 @@ Get a GPX file from Strava (activity page -> "..." menu -> Export GPX), Garmin C
 Apple Health exporters, Komoot, etc. Then:
 
     python3 gpx_to_wavetable.py my_run.gpx --out-dir wavs
-    python3 gpx_to_wavetable.py *.gpx --out-dir wavs --mode morph progress --frames 32
+    python3 gpx_to_wavetable.py *.gpx --out-dir wavs --mode morph progress --frames 128
 
 Each file becomes <name>.wav (Vital) and <name>_serum.wav (Serum), named after the GPX file.
 """
@@ -47,13 +47,14 @@ def main():
     parser.add_argument("--serum-dir", help="folder for the Serum .wav files (default: same as --out-dir)")
     parser.add_argument("--mode", choices=MODES, nargs="+", default=["morph"],
                         help="one or both of: morph progress (default: morph)")
-    parser.add_argument("--frames", type=int, default=16, help="frames per wavetable, up to 256 (default 16)")
+    parser.add_argument("--frames", type=int,
+                        help="frames per wavetable, up to 256 (default: 16 for morph, 64 for progress)")
     parser.add_argument("--brightness", type=float, default=0.5,
                         help="progress mode: 0 = smooth route bends, 1 = sharp corners (default 0.5)")
     parser.add_argument("--elevation", type=float, default=0.5,
                         help="progress mode: how much hills shape each frame (default 0.5)")
     args = parser.parse_args()
-    if not 2 <= args.frames <= 256:
+    if args.frames is not None and not 2 <= args.frames <= 256:
         sys.exit("--frames must be between 2 and 256 (Serum's limit)")
     opts = {"morph": {}, "progress": {"brightness": args.brightness, "elevation": args.elevation}}
 
