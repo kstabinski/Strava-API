@@ -38,14 +38,17 @@ python3 gpx_to_wavetable.py my_run.gpx --out-dir wavs --mode morph progress
    ```json
    {"client_id": "...", "client_secret": "...", "refresh_token": "..."}
    ```
-   The script rewrites this file when Strava issues a new refresh token. It's in `.gitignore`, so it won't be committed.
+   The script also saves its current Strava login and any new refresh token here, so it doesn't have to log in every 15 minutes. It's in `.gitignore`, so it won't be committed.
 3. Put your existing `strava_activities.csv` next to the script. Activities already in it aren't made again. Without it, the script processes your whole history on its first run.
 4. Try it once by hand:
    ```bash
    python3 generate_wavetables.py --out-dir "/path/to/wavs"
    ```
    Add `--serum-dir "/other/path"` to save the Serum files somewhere else.
-5. To schedule it on macOS, fill in the paths in `com.strava.wavetables.plist` and follow the steps in its header comment. On Linux, a cron line works too:
+5. To schedule it on macOS, fill in the paths in `com.strava.wavetables.plist` and follow the steps in its header comment. It checks Strava every 15 minutes, so new wavetables appear shortly after your activity syncs.
+6. To have them in Ableton, open the browser, click **Add Folder…** under Places, and choose the `--out-dir` folder. New files show up there as they're made.
+
+On Linux, a cron line works too (`*/15` = every 15 minutes):
    ```
-   0 21 * * * cd /path/to/Strava-API && python3 generate_wavetables.py --out-dir /path/to/wavs >> wavetables.log 2>&1
+   */15 * * * * cd /path/to/Strava-API && python3 generate_wavetables.py --out-dir /path/to/Movements --mode morph progress >> wavetables.log 2>&1
    ```

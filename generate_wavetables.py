@@ -62,6 +62,10 @@ def load_credentials(path):
 
 
 def get_access_token(creds, creds_path):
+    # Reuse the last access token while it has more than 5 minutes left (they last about 6 hours),
+    # so running every 15 minutes doesn't log in to Strava each time.
+    if creds.get("access_token") and creds.get("expires_at", 0) > time.time() + 300:
+        return creds["access_token"]
     res = requests.post(AUTH_URL, data={
         "client_id": creds["client_id"],
         "client_secret": creds["client_secret"],
@@ -72,14 +76,17 @@ def get_access_token(creds, creds_path):
     body = res.json()
     # Strava may issue a new refresh token; the old one stops working once it does.
     new_refresh = body.get("refresh_token")
-    if new_refresh and new_refresh != creds["refresh_token"]:
+    rotated = bool(new_refresh) and new_refresh != creds["refresh_token"]
+    if rotated:
         creds["refresh_token"] = new_refresh
-        if os.path.exists(creds_path):
-            with open(creds_path, "w") as f:
-                json.dump(creds, f, indent=2)
+    creds["access_token"], creds["expires_at"] = body["access_token"], body.get("expires_at", 0)
+    if os.path.exists(creds_path):
+        with open(creds_path, "w") as f:
+            json.dump(creds, f, indent=2)
+        if rotated:
             log.info("Saved rotated refresh token to %s", creds_path)
-        else:
-            log.warning("Strava issued a new refresh token; update STRAVA_REFRESH_TOKEN")
+    elif rotated:
+        log.warning("Strava issued a new refresh token; update STRAVA_REFRESH_TOKEN")
     return body["access_token"]
 
 
