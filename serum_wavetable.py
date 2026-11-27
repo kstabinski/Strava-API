@@ -23,11 +23,22 @@ def _clm_chunk(frame_size=FRAME_SIZE):
     return b"clm " + struct.pack("<I", len(text)) + text
 
 
-def write_serum_wavetable(frames, filename, samplerate=48000):
+def _info_chunk(title):
+    # Standard RIFF INFO/INAM tag, so file browsers and DAWs can show the activity name.
+    text = title.encode("utf-8", "replace") + b"\0"
+    if len(text) % 2:
+        text += b"\0"
+    inam = b"INAM" + struct.pack("<I", len(text)) + text
+    body = b"INFO" + inam
+    return b"LIST" + struct.pack("<I", len(body)) + body
+
+
+def write_serum_wavetable(frames, filename, samplerate=48000, title=None):
     """Write a sequence of equal-length single-cycle frames as a Serum wavetable.
 
     frames: 2D array-like (num_frames x 2048) or a 1D array whose length is a
             multiple of 2048. Values should be in [-1, 1].
+    title:  optional name stored in the file's INFO tag (e.g. the activity name).
     Output is mono 32-bit float, which is what Serum exports.
     """
     data = np.asarray(frames, dtype=np.float32)
@@ -50,6 +61,7 @@ def write_serum_wavetable(frames, filename, samplerate=48000):
         b"fmt " + struct.pack("<I", len(fmt)) + fmt
         + b"fact" + struct.pack("<II", 4, len(data))
         + _clm_chunk()
+        + (_info_chunk(title) if title else b"")
         + b"data" + struct.pack("<I", len(payload)) + payload
     )
     with open(filename, "wb") as f:

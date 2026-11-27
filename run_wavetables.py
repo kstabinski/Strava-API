@@ -1,0 +1,141 @@
+"""
+Turn a GPS activity (lat/lng + elevation) into wavetable frames.
+
+Two modes:
+
+  morph     The original method from the video: longitude, elevation and latitude
+            each become one frame, and the 16-frame table morphs between them.
+
+  progress  The wavetable position follows the run. The route is cut into
+            overlapping stretches (by distance, so stops at traffic lights don't
+            count), and each frame is built from its own stretch:
+              - how far the road bends sideways from a straight line (smooth shape)
+              - the direction of travel (jumps at every corner, adds brightness)
+              - the climbs and descents in that stretch
+            Every frame starts and ends at zero, so it loops without a click.
+            Sweeping the wavetable position plays the run from start to finish.
+"""
+
+import os
+
+import numpy as np
+
+from serum_wavetable import FRAME_SIZE, write_serum_wavetable
+
+MODES = ("morph", "progress")
+
+
+def wav_transform(arr, num_samples=FRAME_SIZE):
+    """Stretch/compress a stream to num_samples, centre it on 0 and peak-normalise to +/-1."""
+    arr = np.asarray(arr, dtype=float)
+    out = np.interp(np.linspace(0, len(arr) - 1, num_samples), np.arange(len(arr)), arr)
+    out -= np.mean(out)
+    peak = np.max(np.abs(out))
+    if peak > 0:
+        out /= peak
+    return out
+
+
+def morph_frames(latlng, altitude, num_frames=16):
+    """Original method: morph longitude -> elevation -> latitude across num_frames."""
+    from osc_gen import sig
+
+    latlng = np.asarray(latlng, dtype=float)
+    waves = (wav_transform(latlng[:, 1]), wav_transform(altitude), wav_transform(latlng[:, 0]))
+    return np.array(sig.morph(waves, num_frames))
+
+
+def _to_metres(latlng):
+    """Project lat/lng onto a flat local grid in metres (fine at the scale of one activity)."""
+    lat, lng = latlng[:, 0], latlng[:, 1]
+    x = (lng - lng[0]) * 111_320 * np.cos(np.radians(lat.mean()))
+    y = (lat - lat[0]) * 110_540
+    return x, y
+
+
+def _detrend(v):
+    """Remove the straight line from first to last value, so the frame starts and ends at 0."""
+    return v - np.linspace(v[0], v[-1], len(v))
+
+
+def _smooth(v, width):
+    if width < 2:
+        return v
+    kernel = np.ones(width) / width
+    padded = np.pad(v, width // 2, mode="edge")
+    return np.convolve(padded, kernel, mode="same")[width // 2: width // 2 + len(v)]
+
+
+def progress_frames(latlng, altitude, num_frames=16, brightness=0.5, elevation=0.5):
+    """Run-progress wavetable: frame k is built from the k-th stretch of the route.
+
+    brightness: 0 = smooth (route bends only), 1 = bright (direction changes only).
+    elevation:  how much the climbs in each stretch shape its frame (0 = ignore hills).
+    """
+    latlng = np.asarray(latlng, dtype=float)
+    altitude = np.asarray(altitude, dtype=float)
+    x, y = _to_metres(latlng)
+
+    # Resample evenly by distance, about every 2 m.
+    dist = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]
+    keep = np.r_[True, np.diff(dist) > 0]  # drop stationary duplicates
+    dist, x, y, altitude = dist[keep], x[keep], y[keep], altitude[keep]
+    if len(dist) < 2 or dist[-1] < 50:
+        raise ValueError("route too short for progress frames")
+    step = 2.0
+    n = max(int(dist[-1] / step), num_frames * 64)
+    u = np.linspace(0, dist[-1], n)
+    X, Y, A = (np.interp(u, dist, v) for v in (x, y, altitude))
+
+    # Direction of travel, smoothed over ~20 m so GPS jitter doesn't read as corners.
+    heading = np.unwrap(np.arctan2(np.gradient(Y), np.gradient(X)))
+    heading = _smooth(heading, int(20 / (dist[-1] / n)))
+
+    # Overlapping windows: each spans 2/(N+1) of the route, stepping by half that.
+    width = 2 / (num_frames + 1)
+    parts = []
+    for k in range(num_frames):
+        a = int(k * width / 2 * n)
+        b = min(int((k * width / 2 + width) * n), n)
+        px, py = X[a:b], Y[a:b]
+        cx, cy = px[-1] - px[0], py[-1] - py[0]
+        chord = np.hypot(cx, cy) or 1.0
+        side = ((px - px[0]) * cy - (py - py[0]) * cx) / chord  # signed distance from straight line
+        turn = _detrend(heading[a:b])
+        climb = _detrend(A[a:b])
+        parts.append((side, turn, climb))
+
+    # Scale each ingredient by its largest value across the whole run, so a gentle
+    # stretch stays gentle relative to a twisty one before the frame is normalised.
+    scale = [max(np.abs(p[i]).max() for p in parts) or 1.0 for i in range(3)]
+    frames = []
+    for side, turn, climb in parts:
+        v = ((1 - brightness) * side / scale[0]
+             + brightness * turn / scale[1]
+             + elevation * climb / scale[2])
+        frames.append(wav_transform(v))
+    return np.array(frames)
+
+
+def make_frames(latlng, altitude, mode="morph", num_frames=16, **opts):
+    if mode == "morph":
+        return morph_frames(latlng, altitude, num_frames)
+    if mode == "progress":
+        return progress_frames(latlng, altitude, num_frames, **opts)
+    raise ValueError(f"unknown mode {mode!r}; choose from {MODES}")
+
+
+def save_wavetables(frames, name, vital_dir, serum_dir=None, title=None, samplerate=48000):
+    """Write <name>.wav (16-bit, as before, for Vital) and <name>_serum.wav. Returns both paths."""
+    from osc_gen import wavetable
+
+    serum_dir = serum_dir or vital_dir
+    os.makedirs(vital_dir, exist_ok=True)
+    os.makedirs(serum_dir, exist_ok=True)
+    vital_path = os.path.join(vital_dir, name + ".wav")
+    serum_path = os.path.join(serum_dir, name + "_serum.wav")
+    wt = wavetable.WaveTable(len(frames))
+    wt.waves = list(frames)
+    wt.to_wav(vital_path, samplerate=samplerate)
+    write_serum_wavetable(frames, serum_path, samplerate=samplerate, title=title or name)
+    return vital_path, serum_path

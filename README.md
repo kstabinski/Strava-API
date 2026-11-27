@@ -1,17 +1,44 @@
 # Strava-API
 This repository shows the process of pulling activities using Strava's API and creating sound waves from movement data using Python.
 
+## Two kinds of wavetable
+
+- **morph** (the original): longitude, elevation and latitude each become one frame, and the 16-frame table morphs between them.
+- **progress**: the wavetable position follows the activity from start to finish. The route is cut into overlapping stretches by distance, and each frame is built from its own stretch: how the road bends, the corners, and the hills. Every frame loops without a click.
+  - `--brightness` (0–1) goes from smooth (route bends only) to bright (sharp corners only).
+  - `--elevation` sets how much the climbs shape each frame.
+  - `--frames` can go up to 256.
+
+Every wavetable is saved twice: `<name>.wav` for Vital and `<name>_serum.wav` for Serum. The Serum file includes the header Serum needs to find the 2048-sample frames, and the activity name.
+
+| File | What it's for |
+| --- | --- |
+| `StravaAPI.ipynb` | The walkthrough from the video |
+| `generate_wavetables.py` | Pulls new Strava activities and makes their wavetables; can run on a schedule |
+| `gpx_to_wavetable.py` | Makes wavetables from GPX files, with no Strava API setup |
+| `run_wavetables.py` | The shared wavetable code (both modes) |
+| `serum_wavetable.py` | Writes Serum-compatible `.wav` files and converts existing Vital ones |
+
+## Quick start without the Strava API
+
+Download a GPX file of any activity: on Strava, open the activity's "..." menu and choose Export GPX. Garmin Connect and most other apps can export GPX too. Then:
+
+```bash
+pip install -r requirements.txt
+python3 gpx_to_wavetable.py my_run.gpx --out-dir wavs --mode morph progress
+```
+
 ## Running it automatically
 
-`generate_wavetables.py` does the same thing as the notebook without needing Jupyter. Each run makes a Vital `.wav` and a Serum `_serum.wav` for every new run, ride and walk.
+`generate_wavetables.py` does the same thing as the notebook without needing Jupyter. Each run makes a Vital `.wav` and a Serum `_serum.wav` for every new activity with a GPS route. Add `--mode morph progress` to get both kinds. Activities that sync up to 7 days late are still picked up (`--lookback-days`).
 
-1. Install the dependencies: `pip install numpy pandas requests osc_gen`
+1. Install the dependencies: `pip install -r requirements.txt`
 2. Get a refresh token (Part 0 of the notebook), then create `strava_credentials.json` next to the script:
    ```json
    {"client_id": "...", "client_secret": "...", "refresh_token": "..."}
    ```
    The script rewrites this file when Strava issues a new refresh token. It's in `.gitignore`, so it won't be committed.
-3. Put your existing `strava_activities.csv` next to the script. Only activities newer than the latest one in it are processed. Without it, the script processes your whole history on its first run.
+3. Put your existing `strava_activities.csv` next to the script. Activities already in it aren't made again. Without it, the script processes your whole history on its first run.
 4. Try it once by hand:
    ```bash
    python3 generate_wavetables.py --out-dir "/path/to/wavs"
