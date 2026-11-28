@@ -30,7 +30,7 @@ import numpy as np
 from run_wavetables import _detrend, _progress_keyframes, _smooth, _to_metres, wav_transform
 
 NUM_KEYS = 32
-WINDOW = 0.12
+WINDOW = 0.04
 MAP_POINTS = 400
 INGREDIENT_POINTS = 90
 WAVE_SAMPLES = 512

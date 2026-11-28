@@ -72,7 +72,7 @@ def _smooth(v, width):
 
 
 def progress_frames(latlng, altitude, num_frames=256, brightness=0.5, elevation=0.5,
-                    window=0.12, keyframes=32):
+                    window=0.04, keyframes=32):
     """Run-progress wavetable: keyframes built from successive stretches of the route,
     with gradual blends between them filling num_frames.
 
