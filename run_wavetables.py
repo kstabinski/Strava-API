@@ -7,8 +7,8 @@ Two modes:
             each become one frame, and the 16-frame table morphs between them.
 
   progress  The wavetable position follows the run. The route is cut into
-            overlapping stretches (by distance, so stops at traffic lights don't
-            count), and each keyframe is built from its own stretch:
+            stretches (by distance, so stops at traffic lights don't count; by
+            default 20 stretches of 5% each, end to end), and each keyframe is built from its own stretch:
               - how far the road bends sideways from a straight line (smooth shape)
               - the direction of travel (jumps at every corner, adds brightness)
               - the climbs and descents in that stretch
@@ -72,7 +72,7 @@ def _smooth(v, width):
 
 
 def progress_frames(latlng, altitude, num_frames=256, brightness=0.5, elevation=0.5,
-                    window=0.04, keyframes=32):
+                    window=0.05, keyframes=20):
     """Run-progress wavetable: keyframes built from successive stretches of the route,
     with gradual blends between them filling num_frames.
 

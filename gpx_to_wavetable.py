@@ -53,9 +53,9 @@ def main():
                         help="progress mode: 0 = smooth route bends, 1 = sharp corners (default 0.5)")
     parser.add_argument("--elevation", type=float, default=0.5,
                         help="progress mode: how much hills shape each frame (default 0.5)")
-    parser.add_argument("--keyframes", type=int, default=32,
+    parser.add_argument("--keyframes", type=int, default=20,
                         help="progress mode: stretches of the run turned into real frames, with blends "
-                             "in between; more = more detail but more clicking when sweeping (default 32)")
+                             "in between; more = more detail but more clicking when sweeping (default 20)")
     args = parser.parse_args()
     if args.frames is not None and not 2 <= args.frames <= 256:
         sys.exit("--frames must be between 2 and 256 (Serum's limit)")
