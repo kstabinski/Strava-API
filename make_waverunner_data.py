@@ -2,17 +2,20 @@
 """
 Build waverunner.json for the Waverunner page (synth and explainer) on kevinstabinski.com.
 
-Each run is stored as its GPS track only: latitude and longitude in millionths of a degree
-and altitude in tenths of a metre, each as the change from the previous point. That is
-lossless for Strava's and most watches' precision, and small. The page works out the route
-map, stretches, keyframes and synth wavetables itself, the same way it does for a GPX file.
+Each run is stored as its GPS track: latitude and longitude in millionths of a degree and
+altitude in tenths of a metre, plus seconds, heart rate and cadence when the run has them,
+each as the change from the previous point. That is lossless for Strava's and most watches'
+precision, and small. The page works out the route map, stretches, synth wavetables,
+Run the race timing and the heart rate / cadence / pace modulation itself, the same way
+it does for a GPX file.
 
     python3 make_waverunner_data.py --out ../kevinstabinski.com/waverunner.json \\
         --run cherry-blossom "Cherry Blossom 10 Miler" "Apr 2026" strava:18079400374 \\
         --run eugene "Eugene Marathon" "Apr 2026" runs/eugene.gpx
 
 A source is a GPX file or strava:<activity id> (uses strava_credentials.json, like
-generate_wavetables.py, and fetches every GPS point).
+generate_wavetables.py, and fetches every GPS point). Add --points N to thin a track to
+about N points (the site uses 1200 per race to keep the file small).
 """
 
 import argparse
@@ -25,26 +28,68 @@ import numpy as np
 from run_wavetables import _to_metres
 
 
+def from_strava(activity_id, creds_path):
+    import requests
+    from generate_wavetables import get_access_token, load_credentials
+    creds = load_credentials(creds_path)
+    header = {"Authorization": "Bearer " + get_access_token(creds, creds_path)}
+    res = requests.get(f"https://www.strava.com/api/v3/activities/{activity_id}/streams", headers=header, timeout=60,
+                       params={"keys": "time,latlng,altitude,heartrate,cadence", "key_by_type": "true"})
+    res.raise_for_status()
+    s = res.json()
+    if "latlng" not in s or "altitude" not in s:
+        raise ValueError("no GPS/elevation data")
+    get = lambda k: np.asarray(s[k]["data"], float) if k in s else None
+    return {"latlng": get("latlng"), "alt": get("altitude"), "time": get("time"), "hr": get("heartrate"), "cad": get("cadence")}
+
+
+def from_gpx(path):
+    """GPX track points, with time and the heart rate / cadence that watches put in extensions."""
+    import xml.etree.ElementTree as ET
+    from datetime import datetime
+    local = lambda el: el.tag.rsplit("}", 1)[-1]
+    pts = [el for el in ET.parse(path).iter() if local(el) in ("trkpt", "rtept")]
+    rows = []
+    for p in pts:
+        kids = {local(c): c.text for c in p.iter() if c is not p}
+        t = kids.get("time")
+        try:
+            secs = datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp() if t else np.nan
+        except ValueError:
+            secs = np.nan
+        num = lambda k: float(kids[k]) if kids.get(k) not in (None, "") else np.nan
+        rows.append((float(p.get("lat")), float(p.get("lon")), num("ele"), secs, num("hr"), num("cad")))
+    if len(rows) < 2:
+        raise ValueError("no track points")
+    a = np.array(rows, float)
+    mostly = lambda col: col if np.isfinite(col).mean() > 0.5 else None
+    fill = lambda col: None if col is None else np.interp(np.arange(len(col)), np.flatnonzero(np.isfinite(col)), col[np.isfinite(col)])
+    alt = fill(a[:, 2]) if np.isfinite(a[:, 2]).any() else np.zeros(len(a))
+    t = fill(mostly(a[:, 3]))
+    return {"latlng": a[:, :2], "alt": alt, "time": None if t is None else t - t[0], "hr": fill(mostly(a[:, 4])), "cad": fill(mostly(a[:, 5]))}
+
+
 def track_of(source, creds_path):
-    if source.startswith("strava:"):
-        from generate_wavetables import fetch_streams, get_access_token, load_credentials
-        creds = load_credentials(creds_path)
-        header = {"Authorization": "Bearer " + get_access_token(creds, creds_path)}
-        streams = fetch_streams(header, source.split(":", 1)[1])
-        if streams is None:
-            raise ValueError("no GPS/elevation data")
-        return np.asarray(streams[0], float), np.asarray(streams[1], float)
-    from gpx_to_wavetable import read_gpx
-    latlng, altitude, _ = read_gpx(source)
-    return np.asarray(latlng, float), np.asarray(altitude, float)
+    return from_strava(source.split(":", 1)[1], creds_path) if source.startswith("strava:") else from_gpx(source)
 
 
-def encode(latlng, altitude):
-    lat = np.round(latlng[:, 0] * 1e6).astype(np.int64)
-    lng = np.round(latlng[:, 1] * 1e6).astype(np.int64)
-    alt = np.round(altitude * 10).astype(np.int64)
+def thin(track, points):
+    n = len(track["latlng"])
+    if not points or n <= points:
+        return track
+    idx = np.unique(np.linspace(0, n - 1, points).round().astype(int))
+    return {k: (None if v is None else v[idx]) for k, v in track.items()}
+
+
+def encode(track):
     delta = lambda v: [int(v[0])] + np.diff(v).tolist()
-    return {"lat": delta(lat), "lng": delta(lng), "alt": delta(alt)}
+    ll = track["latlng"]
+    out = {"lat": delta(np.round(ll[:, 0] * 1e6).astype(np.int64)), "lng": delta(np.round(ll[:, 1] * 1e6).astype(np.int64)),
+           "alt": delta(np.round(track["alt"] * 10).astype(np.int64))}
+    for key, src in (("time", "time"), ("hr", "hr"), ("cad", "cad")):
+        if track.get(src) is not None:
+            out[key] = delta(np.round(track[src]).astype(np.int64))
+    return out
 
 
 def main():
@@ -54,19 +99,21 @@ def main():
     parser.add_argument("--credentials", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                               "strava_credentials.json"))
     parser.add_argument("--out", default="waverunner.json")
+    parser.add_argument("--points", type=int, default=0, help="thin each track to about this many points")
     args = parser.parse_args()
 
     runs = []
     for run_id, label, sub, source in args.run:
         try:
-            latlng, altitude = track_of(source, args.credentials)
+            track = thin(track_of(source, args.credentials), args.points)
         except (OSError, ValueError) as e:
             print(f"{label}: skipped ({e})", file=sys.stderr)
             continue
-        x, y = _to_metres(latlng)
+        x, y = _to_metres(track["latlng"])
         km = round(float(np.hypot(np.diff(x), np.diff(y)).sum()) / 1000, 2)
-        runs.append({"id": run_id, "day": label, "where": sub, "km": km, "track": encode(latlng, altitude)})
-        print(f"{label}: {km:.2f} km, {len(latlng)} points")
+        runs.append({"id": run_id, "day": label, "where": sub, "km": km, "track": encode(track)})
+        extras = ", ".join(k for k in ("time", "hr", "cad") if track.get(k) is not None) or "no time or heart rate"
+        print(f"{label}: {km:.2f} km, {len(track['latlng'])} points ({extras})")
     if not runs:
         sys.exit("no runs to write")
     with open(args.out, "w") as f:
