@@ -1,0 +1,149 @@
+// Waverunner synth engine. Line-for-line port of waverunner-synth-worklet.js.
+//
+// Voices: up to 8 (poly), or one (mono / legato, last-note priority). Each voice runs six
+// wavetable oscillators with up to 8 unison voices each, a sine sub and noise, then drive and a
+// filter (state-variable 12/24 dB, or a Moog-style ladder with saturation inside its resonance
+// loop), an amp envelope, a mod envelope and four LFOs (free-running or restarted on every note,
+// free or tempo-synced). After the voices: chorus, delay, reverb.
+//
+// Threading: everything here runs on the audio thread. setTables() only swaps pointers; the
+// tables it replaces are handed back through takeRetired() so they can be freed elsewhere.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+#include "Params.h"
+#include "Tables.h"
+
+namespace wr {
+
+// mulberry32: small, fast, and identical in JS, so tests can seed both engines the same way.
+class Random {
+public:
+    explicit Random(uint32_t seed = 0x9E3779B9u) : a_(seed) {}
+    void seed(uint32_t s) { a_ = s; }
+    double next() {   // [0, 1)
+        a_ += 0x6D2B79F5u;
+        uint32_t t = (a_ ^ (a_ >> 15)) * (1u | a_);
+        t = (t + ((t ^ (t >> 7)) * (61u | t))) ^ t;
+        return double(t ^ (t >> 14)) / 4294967296.0;
+    }
+private:
+    uint32_t a_;
+};
+
+// Heart rate, cadence and pace over the run (0..1, by distance) for the metric LFO shapes.
+struct Curves {
+    std::vector<float> hr, cad, pace;   // empty = the run doesn't have it
+};
+
+// What the interface shows: the newest voice's position, filter and envelopes, and the LFOs.
+struct EngineState {
+    double pos = 0;
+    int voices = 0;
+    double cut = 0, res = 0;
+    std::array<double, 4> lfoPhase{}, lfoValue{};   // phase 0..1 and S&H value per LFO
+    std::array<bool, 4> lfoShown{};                  // false: key-synced and no note playing
+    int env1Stage = 0, env2Stage = 0;
+    double env1Level = 0, env2Level = 0;
+};
+
+class Engine {
+public:
+    static constexpr int kBlock = 128;     // the browser's render quantum; block-rate maths runs per block
+    static constexpr int kMaxVoices = 8;
+    static constexpr int kMaxUni = 8;
+
+    explicit Engine(double sampleRate, uint32_t seed = 0x9E3779B9u);
+
+    void setParams(const Params& p) { p_ = p; hasParams_ = true; }
+    const Params& params() const { return p_; }
+    void setTables(const TableSet& t);      // crossfades from the previous tables over 30 ms
+    void setCurves(const Curves& c) { curves_ = c; }   // allocates: call from the audio thread only between blocks you don't mind
+    TableSet takeRetired();                 // tables no longer in use (free them off the audio thread)
+
+    void noteOn(int note, double vel);      // vel 0..1
+    void noteOff(int note);
+    void allOff();
+    void setBend(double semitones) { bend_ = semitones; }
+    void setWheel(double v) { wheel_ = v; }   // 0..1, adds up to half the range to Position
+
+    // Renders n samples (any size), split into blocks of up to 128 samples.
+    void process(float* left, float* right, int n);
+    const EngineState& state() const { return state_; }
+    Random& random() { return rng_; }
+
+private:
+    struct Env { int stage = 0; double level = 0; };
+    struct Voice {
+        int note = -1;
+        double vel = 0;
+        bool gate = false, active = false;
+        int64_t age = 0;
+        Env e1, e2;
+        std::array<double, 8> f{};      // filter state: 2 channels x 4
+        std::array<double, 2> lad{};    // ladder: last output per channel
+        std::array<std::array<double, kMaxUni>, 6> ph{};
+        std::array<double, 6 * kMaxUni> slop{}, drift{}, driftTo{};
+        std::array<double, 8> lfoPh{}, lfoSH{};
+        double subPh = 0, nzL = 0, nzR = 0;
+        double cutSlop = 0, slide = 0, cut = 0, res = 0;
+    };
+    struct Ring {
+        std::vector<float> b;
+        int n = 1, w = 0;
+        void init(int size) { n = size; b.assign(size, 0.0f); w = 0; }
+        void push(double x) { b[w] = float(x); w = (w + 1) % n; }
+        double read(double d) const;
+    };
+    struct Comb {
+        std::vector<float> b;
+        int i = 0;
+        double z = 0;
+        double run(double x, double fb, double damp);
+    };
+    struct Allpass {
+        std::vector<float> b;
+        int i = 0;
+        double run(double x);
+    };
+    using Mod = std::array<double, kNumDests>;   // pos, cutoff, res, pitch, vol, pan
+
+    void processBlock(float* L, float* R, int N);
+    void effects(float* L, float* R, int N, double bpm);
+    double envStep(Env& e, const EnvParams& p, bool gate, double sr);
+    double lfoRate(const LfoParams& L, double bpm) const;
+    double waveValue(int k, double ph) const;
+    double shapeValue(const LfoParams& L, double ph, double sh) const;
+    bool isPoly() const { return p_.voices != VoiceMode::Mono && p_.voices != VoiceMode::Legato; }
+    int limit() const;
+    void trigger(Voice& v, double vel, bool retrigger);
+    double rnd() { return rng_.next(); }
+
+    double sr_;
+    Params p_;
+    bool hasParams_ = false;
+    TableSet tables_{}, old_{}, retired_{};
+    std::array<double, 6> fade_{};
+    std::array<Voice, kMaxVoices> voices_;
+    std::array<double, 8> lfoPh_{}, lfoSH_{};
+    int lastNote_ = -1;
+    std::vector<int> stack_;
+    double pos_ = 0.35, bend_ = 0, wheel_ = 0;
+    int64_t clock_ = 0;
+    std::array<double, kBlock> bufL_{}, bufR_{};
+    Curves curves_;
+    Random rng_;
+    EngineState state_;
+
+    Ring chL_;
+    double chPh_ = 0;
+    Ring dlL_, dlR_;
+    double dTime_ = 0.3, dzL_ = 0, dzR_ = 0;
+    std::array<Comb, 8> rvL_, rvR_;
+    std::array<Allpass, 4> apL_, apR_;
+};
+
+}  // namespace wr

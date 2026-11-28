@@ -1,0 +1,478 @@
+#include "Engine.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace wr {
+
+namespace {
+constexpr double kPi = 3.14159265358979323846;
+constexpr int kSize = kTableSize;
+constexpr double kFadeSec = 0.03;
+
+double clamp(double x, double lo, double hi) { return std::min(hi, std::max(lo, x)); }
+
+double lfoBasic(Shape shape, double ph, double sh) {
+    switch (shape) {
+        case Shape::Tri: return 1 - 4 * std::abs(ph - 0.5);
+        case Shape::Saw: return 2 * ph - 1;
+        case Shape::Square: return ph < 0.5 ? 1 : -1;
+        case Shape::Random: return sh;
+        default: return std::sin(2 * kPi * ph);
+    }
+}
+
+double lookup(const std::vector<float>& arr, double x) {
+    const int n = int(arr.size()) - 1;
+    const double f = std::min(double(n), std::max(0.0, x * n));
+    const int i = std::min(n - 1, int(std::floor(f)));
+    const double t = f - i;
+    return arr[i] + t * (double(arr[i + 1]) - arr[i]);
+}
+}  // namespace
+
+// ---- effects building blocks ---------------------------------------------------------------
+double Engine::Ring::read(double d) const {   // d samples ago (fractional)
+    double r = w - 1 - d;
+    while (r < 0) r += n;
+    const int i = int(std::floor(r));
+    const double t = r - i, a = b[i % n], c = b[(i + 1) % n];
+    return a + t * (c - a);
+}
+double Engine::Comb::run(double x, double fb, double damp) {
+    const double y = b[i];
+    z = y * (1 - damp) + z * damp;
+    b[i] = float(x + z * fb);
+    i = (i + 1) % int(b.size());
+    return y;
+}
+double Engine::Allpass::run(double x) {
+    const double y = b[i];
+    b[i] = float(x + y * 0.5);
+    i = (i + 1) % int(b.size());
+    return y - x;
+}
+
+Engine::Engine(double sampleRate, uint32_t seed) : sr_(sampleRate), p_(Params::init()), rng_(seed) {
+    const double s = sr_ / 44100;
+    chL_.init(int(std::ceil(sr_ * 0.05)));
+    dlL_.init(int(std::ceil(sr_ * 2.6)));
+    dlR_.init(int(std::ceil(sr_ * 2.6)));
+    const int combs[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617}, aps[4] = {556, 441, 341, 225};
+    auto len = [](double v) { return std::max(1, int(std::floor(v + 0.5))); };
+    for (int k = 0; k < 8; ++k) { rvL_[k].b.assign(len(combs[k] * s), 0.0f); rvR_[k].b.assign(len((combs[k] + 23) * s), 0.0f); }
+    for (int k = 0; k < 4; ++k) { apL_[k].b.assign(len(aps[k] * s), 0.0f); apR_[k].b.assign(len((aps[k] + 23) * s), 0.0f); }
+    stack_.reserve(128);
+}
+
+void Engine::setTables(const TableSet& t) {
+    for (int k = 0; k < kNumOscs; ++k) {
+        retired_[k] = std::move(old_[k]);
+        old_[k] = std::move(tables_[k]);
+        tables_[k] = t[k];
+        fade_[k] = old_[k] ? 1 : 0;
+    }
+}
+
+TableSet Engine::takeRetired() {
+    TableSet out;
+    std::swap(out, retired_);
+    return out;
+}
+
+// ---- modulation ----------------------------------------------------------------------------
+double Engine::envStep(Env& e, const EnvParams& p, bool gate, double sr) {
+    // stage 0 off, 1 attack, 2 decay, 3 sustain, 4 release
+    switch (e.stage) {
+        case 1: e.level += 1 / std::max(1.0, p.a * sr); if (e.level >= 1) { e.level = 1; e.stage = 2; } break;
+        case 2: e.level = p.s + (e.level - p.s) * std::exp(-4.6 / std::max(1.0, p.d * sr)); if (std::abs(e.level - p.s) < 1e-4) { e.level = p.s; e.stage = 3; } break;
+        case 3: e.level = p.s; break;
+        case 4: e.level *= std::exp(-4.6 / std::max(1.0, p.r * sr)); if (e.level < 1e-4) { e.level = 0; e.stage = 0; } break;
+    }
+    if (!gate && e.stage > 0 && e.stage < 4) e.stage = 4;
+    return e.level;
+}
+
+double Engine::lfoRate(const LfoParams& L, double bpm) const {
+    return L.sync ? bpm / 60 / divBeats(L.div) : L.rate;
+}
+
+// An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position (brought
+// to full level), Longitude/Elevation/Latitude as their whole-run cycle.
+double Engine::waveValue(int k, double ph) const {
+    const OscTable* tab = tables_[k].get();
+    if (!tab) return 0;
+    const int l = 3, sz = kSize >> l;
+    const float* t = tab->levels[l].data();
+    const int frames = tab->frames;
+    const double fp = std::min(1.0, std::max(0.0, pos_)) * (frames - 1);
+    const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
+    const double ff = frames > 1 ? fp - f0 : 0;
+    const int f1 = frames > 1 ? f0 + 1 : f0;
+    const double x = ph * sz;
+    const int a = int(std::floor(x)) % sz, c = (a + 1) % sz;
+    const double fr = x - std::floor(x);
+    const double s0 = t[f0 * sz + a] + fr * (double(t[f0 * sz + c]) - t[f0 * sz + a]);
+    const double s1 = t[f1 * sz + a] + fr * (double(t[f1 * sz + c]) - t[f1 * sz + a]);
+    const double g = k < 3 ? tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]) : 1;
+    return std::max(-1.0, std::min(1.0, (s0 + ff * (s1 - s0)) * g));
+}
+
+double Engine::shapeValue(const LfoParams& L, double ph, double sh) const {
+    if (L.shape >= Shape::W0 && L.shape <= Shape::W5) return waveValue(int(L.shape) - int(Shape::W0), ph);
+    if (L.shape == Shape::HeartRate || L.shape == Shape::Cadence || L.shape == Shape::Pace) {
+        // heart rate, cadence or pace over the whole run, lowest -1 to highest +1
+        const auto& c = L.shape == Shape::HeartRate ? curves_.hr : L.shape == Shape::Cadence ? curves_.cad : curves_.pace;
+        return c.size() >= 2 ? lookup(c, ph) * 2 - 1 : 0;
+    }
+    return lfoBasic(L.shape, ph, sh);
+}
+
+// ---- notes ---------------------------------------------------------------------------------
+int Engine::limit() const {
+    int n = 1;
+    if (isPoly()) n = p_.voices == VoiceMode::Poly6 ? 6 : p_.voices == VoiceMode::Poly4 ? 4 : 8;
+    return std::max(1, std::min({kMaxVoices, n, p_.cap > 0 ? p_.cap : kMaxVoices}));
+}
+
+void Engine::trigger(Voice& v, double vel, bool retrigger) {
+    v.vel = vel; v.gate = true; v.age = clock_++;
+    if (!retrigger) return;
+    for (size_t i = 0; i < v.slop.size(); ++i) { v.slop[i] = rnd() * 2 - 1; v.drift[i] = v.driftTo[i] = rnd() * 2 - 1; }
+    v.cutSlop = rnd() * 2 - 1;
+    v.e1.stage = 1; v.e2.stage = 1;
+    for (int i = 0; i < 8; ++i) { v.lfoPh[i] = 0; v.lfoSH[i] = rnd() * 2 - 1; }
+    if (!v.active) {
+        v.e1.level = 0; v.e2.level = 0; v.f.fill(0); v.lad.fill(0); v.subPh = 0;
+        for (int k = 0; k < 6; ++k) for (int u = 0; u < kMaxUni; ++u) v.ph[k][u] = k < 3 ? rnd() : 0;
+    }
+    v.active = true;
+}
+
+void Engine::noteOn(int note, double vel) {
+    const double glide = p_.glide;
+    if (!isPoly()) {
+        // One voice, last-note priority. Legato: overlapping notes slide without restarting envelopes.
+        stack_.erase(std::remove(stack_.begin(), stack_.end(), note), stack_.end());
+        if (stack_.size() < stack_.capacity()) stack_.push_back(note);
+        Voice& v = voices_[0];
+        const bool held = v.active && v.gate;
+        const double from = v.active ? v.note + v.slide : lastNote_;
+        v.slide = glide > 0 && from >= 0 && (p_.voices == VoiceMode::Mono || held) ? from - note : 0;
+        v.note = note; lastNote_ = note;
+        trigger(v, vel, !(p_.voices == VoiceMode::Legato && held));
+        for (int i = 1; i < kMaxVoices; ++i) voices_[i].gate = false;
+        return;
+    }
+    const int n = limit();
+    Voice* v = nullptr;
+    for (int i = 0; i < n && !v; ++i) if (voices_[i].active && voices_[i].note == note) v = &voices_[i];
+    for (int i = 0; i < n && !v; ++i) if (!voices_[i].active) v = &voices_[i];
+    if (!v) { v = &voices_[0]; for (int i = 1; i < n; ++i) if (voices_[i].age < v->age) v = &voices_[i]; }
+    // Glide starts from wherever the most recent note is sounding right now (mid-slide included).
+    double from = lastNote_;
+    const Voice* newest = nullptr;
+    for (const auto& x : voices_) if (x.active && x.gate && (!newest || x.age > newest->age)) newest = &x;
+    if (newest) from = newest->note + newest->slide;
+    v->slide = glide > 0 && from >= 0 ? from - note : 0;
+    v->note = note; lastNote_ = note;
+    trigger(*v, vel, true);
+}
+
+void Engine::noteOff(int note) {
+    if (!isPoly()) {
+        stack_.erase(std::remove(stack_.begin(), stack_.end(), note), stack_.end());
+        Voice& v = voices_[0];
+        if (v.note != note) return;
+        if (!stack_.empty()) {   // fall back to the last note still held, sliding if glide is on
+            const int nn = stack_.back();
+            v.slide = p_.glide > 0 ? v.note + v.slide - nn : 0;
+            v.note = nn; lastNote_ = nn;
+        } else v.gate = false;
+        return;
+    }
+    for (auto& v : voices_) if (v.active && v.note == note) v.gate = false;
+}
+
+void Engine::allOff() {
+    stack_.clear();
+    for (auto& v : voices_) v.gate = false;
+}
+
+// ---- audio ---------------------------------------------------------------------------------
+void Engine::process(float* left, float* right, int n) {
+    for (int done = 0; done < n;) {
+        const int N = std::min(kBlock, n - done);
+        processBlock(left + done, right + done, N);
+        done += N;
+    }
+}
+
+void Engine::processBlock(float* L, float* R, int N) {
+    std::fill(L, L + N, 0.0f);
+    std::fill(R, R + N, 0.0f);
+    if (!hasParams_) return;
+    const Params& p = p_;
+    const double sr = sr_, blockSec = N / sr, bpm = p.bpm > 0 ? p.bpm : 120;
+
+    // Smooth Position (about 20 ms) so turning it doesn't zipper.
+    pos_ += (p.pos - pos_) * (1 - std::exp(-blockSec / 0.02));
+
+    // Free-running LFOs (once per block); key-synced ones run per voice below.
+    Mod globalMod{};
+    globalMod[0] = wheel_ * 0.5;
+    for (int i = 0; i < 4; ++i) {
+        const LfoParams& Lf = p.lfo[i];
+        if (Lf.retrig) continue;
+        const double prev = lfoPh_[i];
+        lfoPh_[i] = std::fmod(prev + lfoRate(Lf, bpm) * blockSec, 1.0);
+        if (lfoPh_[i] < prev) lfoSH_[i] = rnd() * 2 - 1;
+        if (Lf.dest != Dest::None && Lf.amt != 0) globalMod[int(Lf.dest) - 1] += Lf.amt * shapeValue(Lf, lfoPh_[i], lfoSH_[i]);
+    }
+
+    // Velocity sensitivity: amp (0..1) and cutoff (0..1: the softest note is up to 4 octaves darker).
+    const double velAmp = p.vel.amp, velCut = p.vel.cut;
+    const double analog = p.analog, driftK = 1 - std::exp(-blockSec / 0.35), retarget = blockSec / 0.6;
+    const double glideK = p.glide > 0 ? std::exp(-blockSec / (p.glide / 4.6)) : 0;
+    const double nzA = 0.02 + 0.98 * p.noise.color * p.noise.color, nzG = std::min(8.0, std::sqrt((2 - nzA) / nzA)) * 0.6;
+    for (int k = 0; k < 6; ++k) if (fade_[k] > 0) fade_[k] = std::max(0.0, fade_[k] - blockSec / kFadeSec);
+
+    double shownPos = clamp(pos_ + globalMod[0], 0, 1);
+    int64_t newest = -1;
+    Voice* newestV = nullptr;
+
+    for (auto& v : voices_) {
+        if (!v.active) continue;
+        double* bl = bufL_.data();
+        double* br = bufR_.data();
+        std::fill(bl, bl + N, 0.0);
+        std::fill(br, br + N, 0.0);
+
+        // Mod envelope (per voice, at 1/16 of the sample rate) and key-synced LFOs.
+        double e2 = 0;
+        for (int i = 0; i < N; i += 16) e2 = envStep(v.e2, p.env2, v.gate, sr / 16);
+        Mod mod = globalMod;
+        if (p.env2.dest != Dest::None) mod[int(p.env2.dest) - 1] += p.env2.amt * e2;
+        for (int i = 0; i < 4; ++i) {
+            const LfoParams& Lf = p.lfo[i];
+            if (!Lf.retrig) continue;
+            const double prev = v.lfoPh[i];
+            v.lfoPh[i] = std::fmod(prev + lfoRate(Lf, bpm) * blockSec, 1.0);
+            if (v.lfoPh[i] < prev) v.lfoSH[i] = rnd() * 2 - 1;
+            if (Lf.dest != Dest::None && Lf.amt != 0) mod[int(Lf.dest) - 1] += Lf.amt * shapeValue(Lf, v.lfoPh[i], v.lfoSH[i]);
+        }
+        const double mPos = mod[0], mCut = mod[1], mRes = mod[2], mPitch = mod[3], mVol = mod[4], mPan = mod[5];
+
+        const double pos = clamp(pos_ + mPos, 0, 1);
+        if (v.age > newest) { newest = v.age; shownPos = pos; newestV = &v; }
+        v.slide *= glideK;
+        if (analog > 0) for (size_t i = 0; i < v.drift.size(); ++i) {
+            if (rnd() < retarget) v.driftTo[i] = rnd() * 2 - 1;
+            v.drift[i] += (v.driftTo[i] - v.drift[i]) * driftK;
+        }
+        const double baseSemi = v.note + v.slide - 69 + bend_ + mPitch * 12;
+
+        for (int k = 0; k < 6; ++k) {
+            const OscParams& o = p.osc[k];
+            const OscTable* tab = tables_[k].get();
+            if (!o.on || !tab || o.level <= 0) continue;
+            const int U = std::max(1, std::min(kMaxUni, o.uni));
+            const int frames = tab->frames;
+            const double fp = pos * (frames - 1);
+            const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
+            const double ff = frames > 1 ? fp - f0 : 0;
+            const int f1 = frames > 1 ? f0 + 1 : f0;
+            // Ingredient frames are always brought to full level, so every stretch of road plays as loud.
+            const double g = (k < 3 ? tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]) : 1) * o.level / std::sqrt(double(U));
+            const double phaseOff = k >= 3 ? pos : 0;   // route oscillators: position sets the phase
+            const OscTable* old = fade_[k] > 0 ? old_[k].get() : nullptr;
+            const double fade = fade_[k];
+            auto& uniPhases = v.ph[k];
+            for (int u = 0; u < U; ++u) {
+                const double spreadPos = U > 1 ? (2.0 * u) / (U - 1) - 1 : 0;
+                const int j = k * kMaxUni + u;
+                // Analog: up to ±6 cents fixed per note and ±10 cents of slow drift at 100%.
+                const double semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5 + analog * (v.slop[j] * 0.06 + v.drift[j] * 0.1);
+                const double freq = 440 * std::pow(2.0, semis / 12), inc = freq / sr;
+                // Pick the biggest band-limited table whose top harmonic stays under Nyquist.
+                const int l = int(std::min(double(kLevels - 1), std::max(0.0, std::ceil(std::log2(std::max(1e-9, (1024 * freq) / (sr / 2)))))));
+                const int sz = kSize >> l;
+                const float* t = tab->levels[l].data();
+                const int b0 = f0 * sz, b1 = f1 * sz;
+                const float* ot = old ? old->levels[l].data() : nullptr;
+                const double ofp = old ? pos * (old->frames - 1) : 0;
+                const int of0 = old ? std::min(int(std::floor(ofp)), std::max(0, old->frames - 2)) : 0;
+                const double off = old && old->frames > 1 ? ofp - of0 : 0;
+                const int ob0 = of0 * sz, ob1 = (old && old->frames > 1 ? of0 + 1 : of0) * sz;
+                const double pan = clamp(o.pan + spreadPos * o.spread + mPan, -1, 1);
+                const double gl = g * std::cos((pan + 1) * kPi / 4), gr = g * std::sin((pan + 1) * kPi / 4);
+                double ph = uniPhases[u], fd = fade;
+                const double fdStep = blockSec / kFadeSec / N;
+                for (int i = 0; i < N; ++i) {
+                    double x = ph + phaseOff;
+                    x -= std::floor(x);
+                    x *= sz;
+                    const int a = int(x);
+                    const double fr = x - a;
+                    const int c = a + 1 == sz ? 0 : a + 1;
+                    const double s0 = t[b0 + a] + fr * (double(t[b0 + c]) - t[b0 + a]);
+                    double s = s0;
+                    if (b1 != b0) { const double s1 = t[b1 + a] + fr * (double(t[b1 + c]) - t[b1 + a]); s = s0 + ff * (s1 - s0); }
+                    if (ot && fd > 0) {
+                        const double o0 = ot[ob0 + a] + fr * (double(ot[ob0 + c]) - ot[ob0 + a]);
+                        const double o1 = ot[ob1 + a] + fr * (double(ot[ob1 + c]) - ot[ob1 + a]);
+                        s = s * (1 - fd) + (o0 + off * (o1 - o0)) * fd;
+                        fd -= fdStep;
+                    }
+                    bl[i] += s * gl; br[i] += s * gr;
+                    ph += inc; if (ph >= 1) ph -= 1;
+                }
+                uniPhases[u] = ph;
+            }
+        }
+
+        // Sub: a sine one or two octaves down, in the centre. Noise: white through a one-pole
+        // low-pass (Colour), separate left and right so it sounds wide.
+        if (p.sub.level > 0) {
+            const double inc = 440 * std::pow(2.0, (baseSemi + p.sub.oct * 12) / 12) / sr, gs = p.sub.level * 0.7;
+            double ph = v.subPh;
+            for (int i = 0; i < N; ++i) { const double s = std::sin(2 * kPi * ph) * gs; bl[i] += s; br[i] += s; ph += inc; if (ph >= 1) ph -= 1; }
+            v.subPh = ph;
+        }
+        if (p.noise.level > 0) {
+            const double gn = p.noise.level * nzG * 0.5;
+            for (int i = 0; i < N; ++i) {
+                v.nzL += nzA * (rnd() * 2 - 1 - v.nzL);
+                v.nzR += nzA * (rnd() * 2 - 1 - v.nzR);
+                bl[i] += v.nzL * gn; br[i] += v.nzR * gn;
+            }
+        }
+
+        // Filter.
+        const auto& F = p.filter;
+        if (F.type != FilterType::Off) {
+            // Analog: each voice's cutoff is off by up to a third of an octave at 100%.
+            const double cutoff = std::min(sr * 0.45, std::max(20.0, F.cutoff * std::pow(2.0, (F.keytrack * (v.note - 60)) / 12 + mCut * 6 + analog * v.cutSlop / 3 + velCut * 4 * (v.vel - 1))));
+            const double res = std::min(0.98, std::max(0.0, F.res + mRes));
+            v.cut = cutoff; v.res = std::min(1.0, res);
+            auto& st = v.f;
+            if (F.type == FilterType::Ladder) {
+                // Moog-style ladder: four one-pole stages, with the resonance fed back through a tanh, so
+                // it thickens when driven, loses some low end as resonance rises and can sing at the top.
+                const double gw = std::tan(kPi * cutoff / sr), G = gw / (1 + gw), k = res * 4.1, drive = 1 + F.drive * 4, comp = 1 + k * 0.45;
+                for (int ch = 0; ch < 2; ++ch) {
+                    double* buf = ch ? br : bl;
+                    const int o = ch * 4;
+                    double y4 = v.lad[ch];
+                    for (int i = 0; i < N; ++i) {
+                        double x = std::tanh(buf[i] * drive - k * y4);
+                        for (int s = 0; s < 4; ++s) { const double vv = (x - st[o + s]) * G, y = vv + st[o + s]; st[o + s] = y + vv; x = y; }
+                        y4 = x;
+                        buf[i] = y4 * comp / drive;
+                    }
+                    v.lad[ch] = y4;
+                }
+            } else {
+                // Drive, then a TPT state-variable filter (two in series for 24 dB).
+                const double gg = std::tan(kPi * cutoff / sr), kk = 2 - 2 * res * 0.98;
+                const double a1 = 1 / (1 + gg * (gg + kk)), a2 = gg * a1, a3 = gg * a2;
+                const double drive = 1 + F.drive * 8;
+                const int stages = F.type == FilterType::LP24 ? 2 : 1;
+                for (int ch = 0; ch < 2; ++ch) {
+                    double* buf = ch ? br : bl;
+                    for (int i = 0; i < N; ++i) {
+                        double x = F.drive > 0 ? std::tanh(buf[i] * drive) / std::tanh(drive) : buf[i];
+                        for (int sIdx = 0; sIdx < stages; ++sIdx) {
+                            const int j = ch * 4 + sIdx * 2;
+                            const double v3 = x - st[j + 1], v1 = a1 * st[j] + a2 * v3, v2 = st[j + 1] + a2 * st[j] + a3 * v3;
+                            st[j] = 2 * v1 - st[j]; st[j + 1] = 2 * v2 - st[j + 1];
+                            x = F.type == FilterType::HP12 ? x - kk * v1 - v2 : F.type == FilterType::BP12 ? v1 : v2;
+                        }
+                        buf[i] = x;
+                    }
+                }
+            }
+        }
+
+        // Amp envelope (per sample) and output.
+        // Velocity: at Vel 100% a soft note is near silent; at 0% every note is full volume.
+        const double vol = std::max(0.0, std::min(2.0, 1 + mVol)) * (1 - velAmp + velAmp * v.vel);
+        for (int i = 0; i < N; ++i) {
+            const double e1 = envStep(v.e1, p.env1, v.gate, sr) * vol;
+            L[i] = float(L[i] + bl[i] * e1);
+            R[i] = float(R[i] + br[i] * e1);
+        }
+        if (v.e1.stage == 0) v.active = false;
+    }
+
+    effects(L, R, N, bpm);
+
+    const double m = p.master;
+    for (int i = 0; i < N; ++i) { L[i] = float(std::tanh(L[i] * m)); R[i] = float(std::tanh(R[i] * m)); }
+
+    // What the interface shows.
+    EngineState& s = state_;
+    s.pos = shownPos;
+    s.voices = 0;
+    for (const auto& x : voices_) s.voices += x.active ? 1 : 0;
+    s.cut = newestV ? newestV->cut : 0;
+    s.res = newestV ? newestV->res : 0;
+    for (int i = 0; i < 4; ++i) {
+        const bool synced = p.lfo[i].retrig;
+        s.lfoShown[i] = !synced || newestV;
+        s.lfoPhase[i] = synced ? (newestV ? newestV->lfoPh[i] : 0) : lfoPh_[i];
+        s.lfoValue[i] = synced ? (newestV ? newestV->lfoSH[i] : 0) : lfoSH_[i];
+    }
+    s.env1Stage = newestV ? newestV->e1.stage : 0;
+    s.env1Level = newestV ? newestV->e1.level : 0;
+    s.env2Stage = newestV ? newestV->e2.stage : 0;
+    s.env2Level = newestV ? newestV->e2.level : 0;
+}
+
+// Chorus (Juno-style: two taps swept in opposite directions), delay (stereo or ping-pong, free or
+// tempo-synced, darkening repeats), reverb (Freeverb-style combs and allpasses).
+void Engine::effects(float* L, float* R, int N, double bpm) {
+    const auto& fx = p_.fx;
+    const double sr = sr_;
+    if (fx.chorus.on && fx.chorus.mix > 0) {
+        const auto& c = fx.chorus;
+        const double inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;
+        for (int i = 0; i < N; ++i) {
+            chL_.push((double(L[i]) + R[i]) * 0.5);
+            chPh_ += inc; if (chPh_ >= 1) chPh_ -= 1;
+            const double tri = 1 - 4 * std::abs(chPh_ - 0.5);
+            const double wl = chL_.read(base + dep * tri), wr = chL_.read(base - dep * tri);
+            L[i] = float((L[i] + mix * wl) / (1 + mix * 0.5));
+            R[i] = float((R[i] + mix * wr) / (1 + mix * 0.5));
+        }
+    }
+    if (fx.delay.on && fx.delay.mix > 0) {
+        const auto& d = fx.delay;
+        const double want = std::min(2.5, std::max(0.01, d.sync ? divBeats(d.div) * 60 / bpm : d.time));
+        const double fb = std::min(0.95, d.fb), mix = d.mix, damp = 0.35;
+        for (int i = 0; i < N; ++i) {
+            dTime_ += (want - dTime_) * 0.0005;
+            const double ds = dTime_ * sr, rl = dlL_.read(ds), rr = dlR_.read(ds);
+            dzL_ = rl * (1 - damp) + dzL_ * damp;
+            dzR_ = rr * (1 - damp) + dzR_ * damp;
+            if (d.pingpong) { dlL_.push((double(L[i]) + R[i]) * 0.5 + dzR_ * fb); dlR_.push(dzL_ * fb); }
+            else { dlL_.push(L[i] + dzL_ * fb); dlR_.push(R[i] + dzR_ * fb); }
+            L[i] = float(L[i] + rl * mix);
+            R[i] = float(R[i] + rr * mix);
+        }
+    }
+    if (fx.reverb.on && fx.reverb.mix > 0) {
+        const auto& rv = fx.reverb;
+        const double fb = 0.7 + rv.size * 0.28, damp = rv.damp * 0.4, wet = rv.mix * 3, dry = 1 - rv.mix * 0.4;
+        for (int i = 0; i < N; ++i) {
+            const double x = (double(L[i]) + R[i]) * 0.015;
+            double a = 0, b = 0;
+            for (int k = 0; k < 8; ++k) { a += rvL_[k].run(x, fb, damp); b += rvR_[k].run(x, fb, damp); }
+            for (int k = 0; k < 4; ++k) { a = apL_[k].run(a); b = apR_[k].run(b); }
+            L[i] = float(L[i] * dry + a * wet);
+            R[i] = float(R[i] * dry + b * wet);
+        }
+    }
+}
+
+}  // namespace wr

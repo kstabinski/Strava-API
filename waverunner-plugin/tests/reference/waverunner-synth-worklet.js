@@ -1,0 +1,423 @@
+/* Waverunner synth engine (AudioWorklet).
+
+   Voices: up to 8 (poly), or one (mono / legato, last-note priority). Each voice runs six
+   wavetable oscillators with up to 8 unison voices each, a sine sub and noise, then drive
+   and a filter (state-variable 12/24 dB, or a Moog-style ladder with saturation inside its
+   resonance loop), an amp envelope, a mod envelope and four LFOs (free-running or restarted
+   on every note, and free or tempo-synced). After the voices: chorus, delay, reverb.
+
+   Analog: every oscillator and unison voice gets its own small fixed tuning error per note
+   and a slow random pitch drift, and each voice's filter cutoff is off by a little.
+
+   LFO shapes include the run itself: Bend/Heading/Hills/Longitude/Elevation/Latitude waves,
+   and the run's heart rate, cadence and pace from start to finish as one cycle.
+   Tables arrive from waverunner-tables.js already band-limited. */
+
+const SIZE = 2048, LEVELS = 9, MAX_UNI = 8, MAX_VOICES = 8, FADE_SEC = 0.03;
+// Tempo divisions in beats (quarter notes): T = triplet, D = dotted.
+const DIV_BEATS = { "4 bars": 16, "2 bars": 8, "1 bar": 4, "1/2": 2, "1/4D": 1.5, "1/4": 1, "1/4T": 2 / 3, "1/8D": 0.75, "1/8": 0.5, "1/8T": 1 / 3, "1/16": 0.25, "1/16T": 1 / 6 };
+
+class Voice {
+  constructor() {
+    this.note = -1; this.vel = 0; this.gate = false; this.active = false; this.age = 0;
+    this.e1 = { stage: 0, level: 0 }; this.e2 = { stage: 0, level: 0 };
+    this.f = new Float64Array(8);  // filter state: 2 channels x 4 (SVF uses 2 stages x 2, ladder 4 poles)
+    this.lad = new Float64Array(2); // ladder: last output per channel, for the resonance feedback
+    this.ph = Array.from({ length: 6 }, () => new Float64Array(MAX_UNI));
+    this.slop = new Float64Array(6 * MAX_UNI);     // fixed tuning error per note, -1..1
+    this.drift = new Float64Array(6 * MAX_UNI);    // slow wander, -1..1
+    this.driftTo = new Float64Array(6 * MAX_UNI);
+    this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8);   // key-synced LFOs
+    this.subPh = 0; this.nzL = 0; this.nzR = 0;
+    this.cutSlop = 0; this.slide = 0; this.cut = 0; this.res = 0;
+  }
+}
+
+function envStep(e, p, gate, sr) {
+  // stage 0 off, 1 attack, 2 decay, 3 sustain, 4 release
+  switch (e.stage) {
+    case 1: e.level += 1 / Math.max(1, p.a * sr); if (e.level >= 1) { e.level = 1; e.stage = 2; } break;
+    case 2: e.level = p.s + (e.level - p.s) * Math.exp(-4.6 / Math.max(1, p.d * sr)); if (Math.abs(e.level - p.s) < 1e-4) { e.level = p.s; e.stage = 3; } break;
+    case 3: e.level = p.s; break;
+    case 4: e.level *= Math.exp(-4.6 / Math.max(1, p.r * sr)); if (e.level < 1e-4) { e.level = 0; e.stage = 0; } break;
+  }
+  if (!gate && e.stage > 0 && e.stage < 4) e.stage = 4;
+  return e.level;
+}
+
+function lfoValue(shape, ph, sh) {
+  switch (shape) {
+    case "tri": return 1 - 4 * Math.abs(ph - 0.5);
+    case "saw": return 2 * ph - 1;
+    case "square": return ph < 0.5 ? 1 : -1;
+    case "sh": return sh;
+    default: return Math.sin(2 * Math.PI * ph);
+  }
+}
+const lfoRate = (L, bpm) => (L.sync ? bpm / 60 / (DIV_BEATS[L.div] || 1) : L.rate);
+const lookup = (arr, x) => { const n = arr.length - 1, f = Math.min(n, Math.max(0, x * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i; return arr[i] + t * (arr[i + 1] - arr[i]); };
+
+// ---- effects ----------------------------------------------------------------------------------
+class Ring {
+  constructor(n) { this.b = new Float32Array(n); this.n = n; this.w = 0; }
+  push(x) { this.b[this.w] = x; this.w = (this.w + 1) % this.n; }
+  read(d) {  // d samples ago (fractional)
+    let r = this.w - 1 - d; while (r < 0) r += this.n;
+    const i = Math.floor(r), t = r - i, a = this.b[i % this.n], b = this.b[(i + 1) % this.n];
+    return a + t * (b - a);
+  }
+}
+class Comb {
+  constructor(n) { this.b = new Float32Array(n); this.i = 0; this.z = 0; }
+  run(x, fb, damp) { const y = this.b[this.i]; this.z = y * (1 - damp) + this.z * damp; this.b[this.i] = x + this.z * fb; this.i = (this.i + 1) % this.b.length; return y; }
+}
+class Allpass {
+  constructor(n) { this.b = new Float32Array(n); this.i = 0; }
+  run(x) { const y = this.b[this.i]; this.b[this.i] = x + y * 0.5; this.i = (this.i + 1) % this.b.length; return y - x; }
+}
+
+class WaverunnerSynth extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.p = null;
+    this.tables = new Array(6).fill(null);   // { levels, gain, frames }
+    this.old = new Array(6).fill(null);
+    this.fade = new Float64Array(6);
+    this.voices = Array.from({ length: MAX_VOICES }, () => new Voice());
+    this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1; this.stack = [];
+    this.pos = 0.35; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
+    this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
+    this.curves = null;
+    // Effects
+    const sr = sampleRate, s = sr / 44100;
+    this.chL = new Ring(Math.ceil(sr * 0.05)); this.chPh = 0;
+    this.dlL = new Ring(Math.ceil(sr * 2.6)); this.dlR = new Ring(Math.ceil(sr * 2.6)); this.dTime = 0.3; this.dzL = 0; this.dzR = 0;
+    const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], aps = [556, 441, 341, 225];
+    this.rvL = combs.map((n) => new Comb(Math.round(n * s))); this.rvR = combs.map((n) => new Comb(Math.round((n + 23) * s)));
+    this.apL = aps.map((n) => new Allpass(Math.round(n * s))); this.apR = aps.map((n) => new Allpass(Math.round((n + 23) * s)));
+    this.port.onmessage = ({ data }) => this.onMessage(data);
+  }
+
+  // An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position
+  // (brought to full level), Longitude/Elevation/Latitude as their whole-run cycle.
+  waveValue(k, ph) {
+    const tab = this.tables[k];
+    if (!tab) return 0;
+    const l = 3, sz = SIZE >> l, t = tab.levels[l];
+    const fp = Math.min(1, Math.max(0, this.pos)) * (tab.frames - 1);
+    const f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0, f1 = tab.frames > 1 ? f0 + 1 : f0;
+    const x = ph * sz, a = Math.floor(x) % sz, fr = x - Math.floor(x), c = (a + 1) % sz;
+    const s0 = t[f0 * sz + a] + fr * (t[f0 * sz + c] - t[f0 * sz + a]);
+    const s1 = t[f1 * sz + a] + fr * (t[f1 * sz + c] - t[f1 * sz + a]);
+    const g = k < 3 ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1;
+    return Math.max(-1, Math.min(1, (s0 + ff * (s1 - s0)) * g));
+  }
+  shapeValue(L, ph, sh) {
+    const k = L.shape.length === 2 && L.shape[0] === "w" ? +L.shape[1] : -1;
+    if (k >= 0) return this.waveValue(k, ph);
+    if (L.shape.startsWith("m:")) {   // heart rate, cadence or pace over the whole run, lowest -1 to highest +1
+      const c = this.curves && this.curves[L.shape.slice(2)];
+      return c ? lookup(c, ph) * 2 - 1 : 0;
+    }
+    return lfoValue(L.shape, ph, sh);
+  }
+
+  onMessage(m) {
+    if (m.type === "params") { this.p = m.p; }
+    else if (m.type === "tables") {
+      m.oscs.forEach((t, k) => { this.old[k] = this.tables[k]; this.tables[k] = t; this.fade[k] = this.old[k] ? 1 : 0; });
+    } else if (m.type === "curves") this.curves = m.curves;
+    else if (m.type === "noteOn") this.noteOn(m.note, m.vel);
+    else if (m.type === "noteOff") this.noteOff(m.note);
+    else if (m.type === "allOff") { this.stack = []; this.voices.forEach((v) => { v.gate = false; }); }
+    else if (m.type === "bend") this.bend = m.value;
+    else if (m.type === "wheel") this.wheel = m.value;
+  }
+
+  mode() { const v = this.p ? this.p.voices : "8"; return v === "mono" || v === "legato" ? v : "poly"; }
+  limit() { const p = this.p || {}; const n = this.mode() === "poly" ? +p.voices || 8 : 1; return Math.max(1, Math.min(MAX_VOICES, n, p.cap || MAX_VOICES)); }
+
+  trigger(v, vel, retrigger) {
+    v.vel = vel; v.gate = true; v.age = this.clock++;
+    if (!retrigger) return;
+    for (let i = 0; i < v.slop.length; i++) { v.slop[i] = Math.random() * 2 - 1; v.drift[i] = v.driftTo[i] = Math.random() * 2 - 1; }
+    v.cutSlop = Math.random() * 2 - 1;
+    v.e1.stage = 1; v.e2.stage = 1;
+    for (let i = 0; i < 8; i++) { v.lfoPh[i] = 0; v.lfoSH[i] = Math.random() * 2 - 1; }
+    if (!v.active) {
+      v.e1.level = 0; v.e2.level = 0; v.f.fill(0); v.lad.fill(0); v.subPh = 0;
+      for (let k = 0; k < 6; k++) for (let u = 0; u < MAX_UNI; u++) v.ph[k][u] = k < 3 ? Math.random() : 0;
+    }
+    v.active = true;
+  }
+
+  noteOn(note, vel) {
+    const glide = this.p ? this.p.glide : 0, mode = this.mode();
+    if (mode !== "poly") {
+      // One voice, last-note priority. Legato: overlapping notes slide without restarting envelopes.
+      this.stack = this.stack.filter((n) => n !== note); this.stack.push(note);
+      const v = this.voices[0], held = v.active && v.gate;
+      const from = v.active ? v.note + v.slide : this.lastNote;
+      v.slide = glide > 0 && from >= 0 && (mode === "mono" || held) ? from - note : 0;
+      v.note = note; this.lastNote = note;
+      this.trigger(v, vel, !(mode === "legato" && held));
+      for (let i = 1; i < MAX_VOICES; i++) this.voices[i].gate = false;
+      return;
+    }
+    const n = this.limit(), pool = this.voices.slice(0, n);
+    let v = pool.find((x) => x.active && x.note === note) || pool.find((x) => !x.active) || pool.reduce((a, b) => (a.age < b.age ? a : b));
+    // Glide starts from wherever the most recent note is sounding right now (mid-slide included).
+    let from = this.lastNote, newest = null;
+    for (const x of this.voices) if (x.active && x.gate && (!newest || x.age > newest.age)) newest = x;
+    if (newest) from = newest.note + newest.slide;
+    v.slide = glide > 0 && from >= 0 ? from - note : 0;
+    v.note = note; this.lastNote = note;
+    this.trigger(v, vel, true);
+  }
+
+  noteOff(note) {
+    if (this.mode() !== "poly") {
+      this.stack = this.stack.filter((n) => n !== note);
+      const v = this.voices[0];
+      if (v.note !== note) return;
+      if (this.stack.length) {   // fall back to the last note still held, sliding if glide is on
+        const nn = this.stack[this.stack.length - 1];
+        v.slide = this.p.glide > 0 ? v.note + v.slide - nn : 0;
+        v.note = nn; this.lastNote = nn;
+      } else v.gate = false;
+      return;
+    }
+    for (const v of this.voices) if (v.active && v.note === note) v.gate = false;
+  }
+
+  process(inputs, outputs) {
+    const out = outputs[0], L = out[0], R = out[1] || out[0], N = L.length, p = this.p;
+    if (!p) return true;
+    const blockSec = N / sampleRate, bpm = p.bpm || 120;
+
+    // Smooth Position (about 20 ms) so turning it doesn't zipper.
+    this.pos += (p.pos - this.pos) * (1 - Math.exp(-blockSec / 0.02));
+
+    // Free-running LFOs (once per block); key-synced ones run per voice below.
+    const globalMod = { pos: this.wheel * 0.5, cutoff: 0, res: 0, pitch: 0, vol: 0, pan: 0 };
+    p.lfo.forEach((Lf, i) => {
+      if (Lf.retrig) return;
+      const prev = this.lfoPh[i];
+      this.lfoPh[i] = (prev + lfoRate(Lf, bpm) * blockSec) % 1;
+      if (this.lfoPh[i] < prev) this.lfoSH[i] = Math.random() * 2 - 1;
+      if (Lf.dest !== "none" && Lf.amt) globalMod[Lf.dest] += Lf.amt * this.shapeValue(Lf, this.lfoPh[i], this.lfoSH[i]);
+    });
+
+    // Velocity sensitivity: amp (0..1) and cutoff (0..1: the softest note is up to 4 octaves darker).
+    const velAmp = p.vel ? p.vel.amp : 0.75, velCut = p.vel ? p.vel.cut : 0;
+    const analog = p.analog || 0, driftK = 1 - Math.exp(-blockSec / 0.35), retarget = blockSec / 0.6;
+    const glideK = p.glide > 0 ? Math.exp(-blockSec / (p.glide / 4.6)) : 0;
+    const sub = p.sub || { level: 0, oct: -1 }, noise = p.noise || { level: 0, color: 0.5 };
+    const nzA = 0.02 + 0.98 * noise.color * noise.color, nzG = Math.min(8, Math.sqrt((2 - nzA) / nzA)) * 0.6;
+    for (let k = 0; k < 6; k++) if (this.fade[k] > 0) this.fade[k] = Math.max(0, this.fade[k] - blockSec / FADE_SEC);
+    L.fill(0); if (R !== L) R.fill(0);
+
+    let shownPos = Math.min(1, Math.max(0, this.pos + globalMod.pos)), newest = -1, newestV = null;
+
+    for (const v of this.voices) {
+      if (!v.active) continue;
+      const bl = this.bufL, br = this.bufR;
+      bl.fill(0); br.fill(0);
+
+      // Mod envelope (per voice, sampled at block rate) and key-synced LFOs.
+      let e2 = 0;
+      for (let i = 0; i < N; i += 16) e2 = envStep(v.e2, p.env2, v.gate, sampleRate / 16);
+      const mod = { ...globalMod };
+      if (p.env2.dest !== "none") mod[p.env2.dest] += p.env2.amt * e2;
+      p.lfo.forEach((Lf, i) => {
+        if (!Lf.retrig) return;
+        const prev = v.lfoPh[i];
+        v.lfoPh[i] = (prev + lfoRate(Lf, bpm) * blockSec) % 1;
+        if (v.lfoPh[i] < prev) v.lfoSH[i] = Math.random() * 2 - 1;
+        if (Lf.dest !== "none" && Lf.amt) mod[Lf.dest] += Lf.amt * this.shapeValue(Lf, v.lfoPh[i], v.lfoSH[i]);
+      });
+
+      const pos = Math.min(1, Math.max(0, this.pos + mod.pos));
+      if (v.age > newest) { newest = v.age; shownPos = pos; newestV = v; }
+      v.slide *= glideK;
+      if (analog > 0) for (let i = 0; i < v.drift.length; i++) {
+        if (Math.random() < retarget) v.driftTo[i] = Math.random() * 2 - 1;
+        v.drift[i] += (v.driftTo[i] - v.drift[i]) * driftK;
+      }
+      const baseSemi = v.note + v.slide - 69 + this.bend + mod.pitch * 12;
+
+      for (let k = 0; k < 6; k++) {
+        const o = p.osc[k], tab = this.tables[k];
+        if (!o.on || !tab || o.level <= 0) continue;
+        const U = Math.max(1, Math.min(MAX_UNI, o.uni | 0));
+        const fp = pos * (tab.frames - 1), f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0;
+        const f1 = tab.frames > 1 ? f0 + 1 : f0;
+        // Ingredient frames are always brought to full level, so every stretch of road plays as loud.
+        const g = (k < 3 ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1) * o.level / Math.sqrt(U);
+        const phaseOff = k >= 3 ? pos : 0;       // route oscillators: position sets the phase
+        const old = this.fade[k] > 0 ? this.old[k] : null, fade = this.fade[k];
+        const uniPhases = v.ph[k];
+        for (let u = 0; u < U; u++) {
+          const spreadPos = U > 1 ? (2 * u) / (U - 1) - 1 : 0;
+          const j = k * MAX_UNI + u;
+          // Analog: up to ±6 cents fixed per note and ±10 cents of slow drift at 100%.
+          const semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5 + analog * (v.slop[j] * 0.06 + v.drift[j] * 0.1);
+          const freq = 440 * Math.pow(2, semis / 12), inc = freq / sampleRate;
+          // Pick the biggest band-limited table whose top harmonic stays under Nyquist.
+          const l = Math.min(LEVELS - 1, Math.max(0, Math.ceil(Math.log2(Math.max(1e-9, (1024 * freq) / (sampleRate / 2))))));
+          const sz = SIZE >> l, t = tab.levels[l], b0 = f0 * sz, b1 = f1 * sz;
+          const ot = old ? old.levels[l] : null, ofp = old ? pos * (old.frames - 1) : 0;
+          const of0 = old ? Math.min(Math.floor(ofp), Math.max(0, old.frames - 2)) : 0, off = old && old.frames > 1 ? ofp - of0 : 0;
+          const ob0 = of0 * sz, ob1 = (old && old.frames > 1 ? of0 + 1 : of0) * sz;
+          const pan = Math.min(1, Math.max(-1, o.pan + spreadPos * o.spread + mod.pan));
+          const gl = g * Math.cos((pan + 1) * Math.PI / 4), gr = g * Math.sin((pan + 1) * Math.PI / 4);
+          let ph = uniPhases[u], fd = fade;
+          const fdStep = blockSec / FADE_SEC / N;
+          for (let i = 0; i < N; i++) {
+            let x = ph + phaseOff; x -= Math.floor(x); x *= sz;
+            const a = x | 0, fr = x - a, c = a + 1 === sz ? 0 : a + 1;
+            const s0 = t[b0 + a] + fr * (t[b0 + c] - t[b0 + a]);
+            let s = s0;
+            if (b1 !== b0) { const s1 = t[b1 + a] + fr * (t[b1 + c] - t[b1 + a]); s = s0 + ff * (s1 - s0); }
+            if (ot && fd > 0) {
+              const o0 = ot[ob0 + a] + fr * (ot[ob0 + c] - ot[ob0 + a]);
+              const o1 = ot[ob1 + a] + fr * (ot[ob1 + c] - ot[ob1 + a]);
+              s = s * (1 - fd) + (o0 + off * (o1 - o0)) * fd;
+              fd -= fdStep;
+            }
+            bl[i] += s * gl; br[i] += s * gr;
+            ph += inc; if (ph >= 1) ph -= 1;
+          }
+          uniPhases[u] = ph;
+        }
+      }
+
+      // Sub: a sine one or two octaves down, in the centre. Noise: white through a one-pole
+      // low-pass (Colour), separate left and right so it sounds wide.
+      if (sub.level > 0) {
+        const inc = 440 * Math.pow(2, (baseSemi + sub.oct * 12) / 12) / sampleRate, gs = sub.level * 0.7;
+        let ph = v.subPh;
+        for (let i = 0; i < N; i++) { const s = Math.sin(2 * Math.PI * ph) * gs; bl[i] += s; br[i] += s; ph += inc; if (ph >= 1) ph -= 1; }
+        v.subPh = ph;
+      }
+      if (noise.level > 0) {
+        const gn = noise.level * nzG * 0.5;
+        for (let i = 0; i < N; i++) {
+          v.nzL += nzA * (Math.random() * 2 - 1 - v.nzL); v.nzR += nzA * (Math.random() * 2 - 1 - v.nzR);
+          bl[i] += v.nzL * gn; br[i] += v.nzR * gn;
+        }
+      }
+
+      // Filter.
+      const F = p.filter;
+      if (F.type !== "off") {
+        // Analog: each voice's cutoff is off by up to a third of an octave at 100%.
+        const cutoff = Math.min(sampleRate * 0.45, Math.max(20, F.cutoff * Math.pow(2, (F.keytrack * (v.note - 60)) / 12 + mod.cutoff * 6 + analog * v.cutSlop / 3 + velCut * 4 * (v.vel - 1))));
+        const res = Math.min(0.98, Math.max(0, F.res + mod.res));
+        v.cut = cutoff; v.res = Math.min(1, res);
+        const st = v.f;
+        if (F.type === "ladder") {
+          // Moog-style ladder: four one-pole stages, with the resonance fed back through a tanh, so
+          // it thickens when driven, loses some low end as resonance rises and can sing at the top.
+          const gw = Math.tan(Math.PI * cutoff / sampleRate), G = gw / (1 + gw), k = res * 4.1, drive = 1 + F.drive * 4, comp = 1 + k * 0.45;
+          for (let ch = 0; ch < 2; ch++) {
+            const buf = ch ? br : bl, o = ch * 4;
+            let y4 = v.lad[ch];
+            for (let i = 0; i < N; i++) {
+              let x = Math.tanh(buf[i] * drive - k * y4);
+              for (let s = 0; s < 4; s++) { const vv = (x - st[o + s]) * G, y = vv + st[o + s]; st[o + s] = y + vv; x = y; }
+              y4 = x;
+              buf[i] = y4 * comp / drive;
+            }
+            v.lad[ch] = y4;
+          }
+        } else {
+          // Drive, then a TPT state-variable filter (two in series for 24 dB).
+          const gg = Math.tan(Math.PI * cutoff / sampleRate), kk = 2 - 2 * res * 0.98;
+          const a1 = 1 / (1 + gg * (gg + kk)), a2 = gg * a1, a3 = gg * a2;
+          const drive = 1 + F.drive * 8, stages = F.type === "lp24" ? 2 : 1;
+          for (let ch = 0; ch < 2; ch++) {
+            const buf = ch ? br : bl;
+            for (let i = 0; i < N; i++) {
+              let x = F.drive > 0 ? Math.tanh(buf[i] * drive) / Math.tanh(drive) : buf[i];
+              for (let sIdx = 0; sIdx < stages; sIdx++) {
+                const j = ch * 4 + sIdx * 2;
+                const v3 = x - st[j + 1], v1 = a1 * st[j] + a2 * v3, v2 = st[j + 1] + a2 * st[j] + a3 * v3;
+                st[j] = 2 * v1 - st[j]; st[j + 1] = 2 * v2 - st[j + 1];
+                x = F.type === "hp12" ? x - kk * v1 - v2 : F.type === "bp12" ? v1 : v2;
+              }
+              buf[i] = x;
+            }
+          }
+        }
+      }
+
+      // Amp envelope (per sample) and output.
+      // Velocity: at Vel 100% a soft note is near silent; at 0% every note is full volume.
+      const vol = Math.max(0, Math.min(2, 1 + mod.vol)) * (1 - velAmp + velAmp * v.vel);
+      for (let i = 0; i < N; i++) {
+        const e1 = envStep(v.e1, p.env1, v.gate, sampleRate) * vol;
+        L[i] += bl[i] * e1; R[i] += br[i] * e1;
+      }
+      if (v.e1.stage === 0) v.active = false;
+    }
+
+    this.effects(L, R, N, p, bpm, blockSec);
+
+    const m = p.master;
+    for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * m); if (R !== L) R[i] = Math.tanh(R[i] * m); }
+
+    // Tell the page what's happening, for the map, displays and the explainer.
+    this.lastPost += blockSec;
+    if (this.lastPost > 1 / 30) {
+      this.lastPost = 0;
+      const lfos = p.lfo.map((Lf, i) => (Lf.retrig ? (newestV ? [newestV.lfoPh[i], newestV.lfoSH[i]] : null) : [this.lfoPh[i], this.lfoSH[i]]));
+      this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length,
+        cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0, lfos,
+        env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0] });
+    }
+    return true;
+  }
+
+  // Chorus (Juno-style: two taps swept in opposite directions), delay (stereo or ping-pong,
+  // free or tempo-synced, darkening repeats), reverb (Freeverb-style combs and allpasses).
+  effects(L, R, N, p, bpm, blockSec) {
+    const fx = p.fx;
+    if (!fx) return;
+    const sr = sampleRate;
+    if (fx.chorus && fx.chorus.on && fx.chorus.mix > 0) {
+      const c = fx.chorus, inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;
+      for (let i = 0; i < N; i++) {
+        this.chL.push((L[i] + R[i]) * 0.5);
+        this.chPh += inc; if (this.chPh >= 1) this.chPh -= 1;
+        const tri = 1 - 4 * Math.abs(this.chPh - 0.5);
+        const wl = this.chL.read(base + dep * tri), wr = this.chL.read(base - dep * tri);
+        L[i] = (L[i] + mix * wl) / (1 + mix * 0.5); R[i] = (R[i] + mix * wr) / (1 + mix * 0.5);
+      }
+    }
+    if (fx.delay && fx.delay.on && fx.delay.mix > 0) {
+      const d = fx.delay, want = Math.min(2.5, Math.max(0.01, d.sync ? (DIV_BEATS[d.div] || 0.5) * 60 / bpm : d.time));
+      const fb = Math.min(0.95, d.fb), mix = d.mix, damp = 0.35;
+      for (let i = 0; i < N; i++) {
+        this.dTime += (want - this.dTime) * 0.0005;
+        const ds = this.dTime * sr, rl = this.dlL.read(ds), rr = this.dlR.read(ds);
+        this.dzL = rl * (1 - damp) + this.dzL * damp; this.dzR = rr * (1 - damp) + this.dzR * damp;
+        if (d.pingpong) { this.dlL.push((L[i] + R[i]) * 0.5 + this.dzR * fb); this.dlR.push(this.dzL * fb); }
+        else { this.dlL.push(L[i] + this.dzL * fb); this.dlR.push(R[i] + this.dzR * fb); }
+        L[i] += rl * mix; R[i] += rr * mix;
+      }
+    }
+    if (fx.reverb && fx.reverb.on && fx.reverb.mix > 0) {
+      const rv = fx.reverb, fb = 0.7 + rv.size * 0.28, damp = rv.damp * 0.4, wet = rv.mix * 3, dry = 1 - rv.mix * 0.4;
+      for (let i = 0; i < N; i++) {
+        const x = (L[i] + R[i]) * 0.015;
+        let a = 0, b = 0;
+        for (let k = 0; k < 8; k++) { a += this.rvL[k].run(x, fb, damp); b += this.rvR[k].run(x, fb, damp); }
+        for (let k = 0; k < 4; k++) { a = this.apL[k].run(a); b = this.apR[k].run(b); }
+        L[i] = L[i] * dry + a * wet; R[i] = R[i] * dry + b * wet;
+      }
+    }
+  }
+}
+
+registerProcessor("waverunner-synth", WaverunnerSynth);

@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+/* Renders reference output with the website's own engine (the snapshot in tests/reference/),
+   for the C++ parity test to compare against:
+
+     node tests/reference.js <out dir>
+
+   Writes <out dir>/scenarios.json (what to play), <out dir>/*.f32 (the website's audio, left
+   then right, 32-bit float), tables-*.f32 (every oscillator's band-limited tables and gains)
+   and curves.json (heart rate / pace curves). Math.random is replaced by the same seeded
+   generator the C++ engine uses, so the analog drift, random LFOs and noise line up too. */
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+const here = __dirname, ref = path.join(here, "reference"), out = process.argv[2];
+if (!out) { console.error("usage: node tests/reference.js <out dir>"); process.exit(2); }
+fs.mkdirSync(out, { recursive: true });
+const src = (f) => fs.readFileSync(path.join(ref, f), "utf8");
+const SR = 48000, BLOCK = 128, SEED = 12345;
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ---- the website's code, each in its own sandbox -------------------------------------------
+const coreCtx = vm.createContext({});
+coreCtx.self = coreCtx;
+vm.runInContext(src("waverunner-core.js"), coreCtx);
+const W = coreCtx.WaverunnerCore;
+
+function tableWorker() {
+  const ctx = vm.createContext({});
+  ctx.self = ctx;
+  ctx.importScripts = (f) => vm.runInContext(src(f), ctx);
+  let reply = null;
+  ctx.postMessage = (m) => { reply = m; };
+  vm.runInContext(src("waverunner-tables.js"), ctx);
+  let req = 0;
+  return (run, grain) => {
+    ctx.onmessage({ data: { reqId: ++req, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain } });
+    if (reply.type !== "tables") throw new Error(reply.message);
+    return reply.oscs;
+  };
+}
+
+function newSynth(seed) {
+  const ctx = vm.createContext({ sampleRate: SR, __rand: mulberry32(seed) });
+  vm.runInContext(`class AudioWorkletProcessor { constructor() { this.port = { postMessage() {}, onmessage: null }; } }
+    function registerProcessor(name, cls) { globalThis.__proc = cls; }
+    Math.random = __rand;`, ctx);
+  vm.runInContext(src("waverunner-synth-worklet.js"), ctx);
+  return new ctx.__proc();
+}
+
+// ---- data -----------------------------------------------------------------------------------
+const data = JSON.parse(fs.readFileSync(path.join(here, "../data/waverunner.json"), "utf8"));
+data.runs.forEach((r) => { r.track = W.decodeTrack(r.track); });
+const runs = Object.fromEntries(data.runs.map((r) => [r.id, r]));
+const { init: INIT, presets } = JSON.parse(fs.readFileSync(path.join(here, "../data/presets.json"), "utf8"));
+const merge = (base, over) => {
+  const o = JSON.parse(JSON.stringify(base));
+  (function walk(a, b) { for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k]) walk(a[k], b[k]); else if (Array.isArray(b[k])) b[k].forEach((v, i) => { if (v && typeof v === "object") walk(a[k][i], v); else a[k][i] = v; }); else a[k] = b[k]; } })(o, over);
+  return o;
+};
+const curvesOf = (run) => {
+  const b = W.bodyCurves(run.track, 512), f32 = (a) => (a ? Float32Array.from(a) : null);
+  return { body: b, curves: { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace) } };
+};
+
+// ---- tables and curves ----------------------------------------------------------------------
+const writeF32 = (file, chunks) => {
+  const total = chunks.reduce((s, c) => s + c.length, 0), buf = new Float32Array(total);
+  let o = 0;
+  for (const c of chunks) { buf.set(c, o); o += c.length; }
+  fs.writeFileSync(path.join(out, file), Buffer.from(buf.buffer));
+};
+const tableChecks = [];
+const worker = tableWorker();
+for (const [id, grain] of [["cherry-blossom", 0.05], ["eugene", 0.05], ["marine-corps", 0.05], ["philly", 0.05], ["eugene", 0.01], ["eugene", 0.4]]) {
+  const oscs = worker(runs[id], grain), chunks = [];
+  for (const o of oscs) { chunks.push(...o.levels, o.gain); }
+  const file = `tables-${id}-${grain}.f32`;
+  writeF32(file, chunks);
+  tableChecks.push({ run: id, grain, file });
+}
+const curves = {};
+for (const id in runs) {
+  const b = W.bodyCurves(runs[id].track, 512);
+  curves[id] = { time: b.time, hr: b.hr, cad: b.cad, pace: b.pace, totalSecs: b.totalSecs };
+}
+fs.writeFileSync(path.join(out, "curves.json"), JSON.stringify(curves));
+
+// ---- audio scenarios ------------------------------------------------------------------------
+// The same phrase for every patch: a chord, a lower note under it (overlapping, so mono and legato
+// patches glide), then releases, and a tail for the envelopes and effects.
+const phrase = [
+  { block: 0, type: "noteOn", note: 60, vel: 0.8 }, { block: 0, type: "noteOn", note: 64, vel: 0.65 }, { block: 0, type: "noteOn", note: 67, vel: 0.9 },
+  { block: 150, type: "noteOn", note: 48, vel: 0.5 },
+  { block: 250, type: "noteOff", note: 60 }, { block: 250, type: "noteOff", note: 64 }, { block: 250, type: "noteOff", note: 67 },
+  { block: 330, type: "noteOff", note: 48 },
+];
+const runIds = Object.keys(runs);
+const scenarios = presets.map((p, i) => ({ name: "preset: " + p.name, run: runIds[i % runIds.length], patch: merge(INIT, p.patch), events: phrase, blocks: 480 }));
+const custom = (name, run, over, events, blocks = 480) => scenarios.push({ name, run, patch: merge(INIT, over), events, blocks });
+custom("run shapes as LFOs", "eugene", {
+  lfo: [{ shape: "w0", rate: 3, dest: "pos", amt: 0.4 }, { shape: "w4", rate: 1.5, dest: "cutoff", amt: 0.3, retrig: true },
+    { shape: "m:hr", rate: 2, dest: "pitch", amt: 0.02 }, { shape: "m:pace", rate: 0.7, dest: "pan", amt: 0.6, sync: true, div: "1/8T" }],
+  osc: [{}, {}, { on: true }, { on: true, level: 0.3 }, {}, { on: true, level: 0.3, uni: 4 }], bpm: 97 }, phrase);
+custom("high-pass, then band-pass", "philly", { filter: { type: "hp12", cutoff: 900, res: 0.6, drive: 0.5 } },
+  [...phrase, { block: 200, type: "params", patch: { filter: { type: "bp12", cutoff: 1500, res: 0.7, drive: 0 } } }]);
+custom("sub, noise and velocity", "cherry-blossom", { sub: { level: 0.5, oct: -2 }, noise: { level: 0.3, color: 0.7 }, vel: { amp: 1, cut: 0.8 }, analog: 1 },
+  [{ block: 0, type: "noteOn", note: 57, vel: 0.2 }, { block: 60, type: "noteOn", note: 69, vel: 1 }, { block: 120, type: "noteOff", note: 57 },
+    { block: 200, type: "noteOff", note: 69 }, { block: 220, type: "noteOn", note: 45, vel: 0.6 }, { block: 300, type: "noteOff", note: 45 }]);
+custom("pitch bend and mod wheel", "marine-corps", { glide: 0.05 },
+  [...phrase, { block: 80, type: "bend", value: 2 }, { block: 160, type: "wheel", value: 0.7 }, { block: 240, type: "bend", value: -1.5 }]);
+custom("grain change mid-note (table crossfade)", "eugene", {},
+  [...phrase, { block: 120, type: "params", patch: { grain: 0.2 } }, { block: 120, type: "tables", grain: 0.2 }]);
+custom("voice stealing at a cap of 4", "philly", { cap: 4, env1: { r: 1.5 } },
+  [60, 62, 64, 65, 67, 69].map((n, i) => ({ block: i * 30, type: "noteOn", note: n, vel: 0.7 }))
+    .concat([60, 62, 64, 65, 67, 69].map((n) => ({ block: 260, type: "noteOff", note: n }))));
+custom("ladder at full resonance", "cherry-blossom", { filter: { type: "ladder", cutoff: 800, res: 0.98, drive: 0.8 }, voices: "mono" }, phrase);
+custom("unsynced delay, chorus and reverb", "eugene", {
+  fx: { chorus: { on: true, rate: 1.3, depth: 0.9, mix: 0.7 }, delay: { on: true, sync: false, time: 0.21, fb: 0.6, pingpong: false, mix: 0.4 }, reverb: { on: true, size: 0.9, damp: 0.7, mix: 0.5 } } },
+  phrase, 700);
+
+const t0 = Date.now();
+scenarios.forEach((sc, i) => {
+  const synth = newSynth(SEED + i), tables = worker(runs[sc.run], sc.patch.grain);
+  const send = (patch) => synth.onMessage({ type: "params", p: { ...patch, cap: patch.cap || 8 } });
+  let patch = sc.patch;
+  send(patch);
+  synth.onMessage({ type: "tables", oscs: tables });
+  synth.onMessage({ type: "curves", curves: curvesOf(runs[sc.run]).curves });
+  const L = new Float32Array(sc.blocks * BLOCK), R = new Float32Array(sc.blocks * BLOCK);
+  const oL = new Float32Array(BLOCK), oR = new Float32Array(BLOCK);
+  for (let b = 0; b < sc.blocks; b++) {
+    for (const e of sc.events) {
+      if (e.block !== b) continue;
+      if (e.type === "params") { patch = merge(patch, e.patch); send(patch); }
+      else if (e.type === "tables") synth.onMessage({ type: "tables", oscs: worker(runs[sc.run], e.grain) });
+      else synth.onMessage(e);
+    }
+    synth.process([], [[oL, oR]]);
+    L.set(oL, b * BLOCK); R.set(oR, b * BLOCK);
+  }
+  sc.seed = SEED + i;
+  sc.file = `audio-${i}.f32`;
+  writeF32(sc.file, [L, R]);
+});
+fs.writeFileSync(path.join(out, "scenarios.json"), JSON.stringify({ sampleRate: SR, block: BLOCK, tables: tableChecks, scenarios }, null, 1));
+console.log(`Reference: ${tableChecks.length} table sets, ${scenarios.length} scenarios in ${((Date.now() - t0) / 1000).toFixed(1)} s -> ${out}`);
