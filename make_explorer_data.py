@@ -2,7 +2,7 @@
 """
 Build data.json for the Route Wave Explorer page (explorer/index.html).
 
-Each run becomes the route map, its 16 stretches with their bend / heading / hill
+Each run becomes the route map, its 32 stretches with their bend / heading / hill
 ingredients, the progress-mode keyframes, and morph mode's longitude / elevation /
 latitude waves, all computed with the same code that makes the wavetables.
 
@@ -29,7 +29,7 @@ import numpy as np
 
 from run_wavetables import _detrend, _progress_keyframes, _smooth, _to_metres, wav_transform
 
-NUM_KEYS = 16
+NUM_KEYS = 32
 WINDOW = 0.12
 MAP_POINTS = 400
 INGREDIENT_POINTS = 90
