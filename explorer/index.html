@@ -118,7 +118,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 11px; }
     <section class="panel" aria-labelledby="map-h">
       <h2 id="map-h">Where in the run</h2>
       <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the current stretches highlighted"></svg>
-      <p class="cap">Dots mark where each of the 16 stretches starts. The highlighted stretches are the two keyframes this frame is blended from; the stronger one counts more. Dashed: the straight line the nearest stretch is measured against.</p>
+      <p class="cap">Dots mark where each stretch starts. The highlighted stretches are the two keyframes this frame is blended from; the stronger one counts more. Dashed: the straight line the nearest stretch is measured against.</p>
     </section>
     <section class="panel" aria-labelledby="wave-h">
       <h2 id="wave-h">The frame at this position</h2>
@@ -147,7 +147,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 11px; }
   </section>
 
   <section class="notes" aria-label="Notes">
-    <p>How a frame is made: each keyframe mixes half of A, half of B and half of C (each compared with the biggest of its kind in the whole run), squeezed into one 2048-sample cycle and scaled to full volume. Between each pair of keyframes are 16 frames that blend gradually from one to the next, which keeps WT POS sweeps from clicking.</p>
+    <p>How a frame is made: each keyframe mixes half of A, half of B and half of C (each compared with the biggest of its kind in the whole run), squeezed into one 2048-sample cycle and scaled to full volume. The frames between each pair of keyframes blend gradually from one to the next, which keeps WT POS sweeps from clicking. With the defaults there are 20 keyframes, each from 5% of the route, end to end.</p>
     <p>Some keyframes are stored upside down so they match their neighbour. A held note sounds the same either way; it only matters for smooth sweeps.</p>
     <p>Each run is turned into a 256-frame wavetable for Serum or Vital: frame 1 is the start of the run and frame 256 the finish. Sound here plays a 512-sample version of each frame, so it previews the tone rather than matching the synth exactly.</p>
   </section>
@@ -155,7 +155,8 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 11px; }
 
 <script>
 (() => {
-  const NK = 16, NF = 256;
+  const NF = 256;
+  let NK = 20;
   const $ = (id) => document.getElementById(id);
   const pos = $("pos"), posOut = $("pos-out"), status = $("status");
   const NS = "http://www.w3.org/2000/svg";
@@ -251,8 +252,9 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 11px; }
     posOut.textContent = p + " / " + NF;
     const a = run.stretches[i], b = run.stretches[i + 1];
     const wa = Math.round((1 - t) * 100), wb = 100 - wa;
-    status.innerHTML = t < 0.001
-      ? `Keyframe <b>${i + 1}</b>: stretch ${i + 1} only, <span class="num">${a.km[0].toFixed(1)}\u2013${a.km[1].toFixed(1)} km</span> of ${run.km.toFixed(1)} km.`
+    const only = t < 0.001 ? [i, a] : t > 0.999 ? [i + 1, b] : null;
+    status.innerHTML = only
+      ? `Keyframe <b>${only[0] + 1}</b>: stretch ${only[0] + 1} only, <span class="num">${only[1].km[0].toFixed(1)}\u2013${only[1].km[1].toFixed(1)} km</span> of ${run.km.toFixed(1)} km.`
       : `Blend of stretch <b>${i + 1}</b> (<span class="num">${wa}%</span>, ${a.km[0].toFixed(1)}\u2013${a.km[1].toFixed(1)} km) and stretch <b>${i + 2}</b> (<span class="num">${wb}%</span>, ${b.km[0].toFixed(1)}\u2013${b.km[1].toFixed(1)} km) of ${run.km.toFixed(1)} km.`;
     drawMap(i, t, nearest);
     drawWave(f);
@@ -321,6 +323,7 @@ svg text { fill: var(--muted); font-family: var(--font-data); font-size: 11px; }
 
   function selectRun(id) {
     run = data.runs.find((r) => r.id === id) || data.runs[0];
+    NK = run.keys.length;  // keyframes come from the data, so the page follows make_explorer_data.py
     document.querySelectorAll("#runs button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === run.id)));
     render();
   }
