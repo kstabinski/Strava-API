@@ -34,7 +34,23 @@
   // The stretch the road oscillators read: it starts pos * (1 - grain) along the run.
   const stretch = () => { const w = Math.min(1, Math.max(0.001, view.grain)); const s = Math.min(1, Math.max(0, view.pos)) * (1 - w); return [s, s + w]; };
 
+  // The map: the activity in 3D (route3d.js), framed on the section with some of the route either
+  // side, the section lit and the dashed straight line from its start to its end, at their
+  // heights, that Bend, Heading and Hills are measured against. Drag to turn it; double-click puts
+  // it back.
+  // Seen from higher than the header's view: the panel is tall.
+  const MAP3D_YAW = 0, MAP3D_PITCH = 0.85;
+  const map3d = { model: null, run: null, yaw: MAP3D_YAW, pitch: MAP3D_PITCH };
   function drawMap() {
+    const R3 = window.WaverunnerRoute3D, cv = $("map3d");
+    if (R3 && cv) {
+      if (map3d.run !== run) { map3d.run = run; map3d.model = R3.prepare(run.track); }
+      const [s0, s1] = stretch(), w = s1 - s0, m = Math.max(0.01, w * 0.3);
+      R3.render(cv, map3d.model, { look: "ridge", yaw: map3d.yaw, pitch: map3d.pitch, s0, s1, chord: true, focus: [s0 - m, s1 + m], pad: 14 });
+      const km = (v) => (v * run.km).toFixed(1);
+      cv.setAttribute("aria-label", `The section from ${km(s0)} to ${km(s1)} km in 3D, lit, with the dashed straight line from its start to its end. Drag to turn it.`);
+      return;
+    }
     const svg = $("map"), [Wd, H] = canvas(svg), pad = 14, route = run.route;
     const shown = route.filter(Boolean), xs = shown.map((p) => p[0]), ys = shown.map((p) => p[1]);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
@@ -121,6 +137,22 @@
     frame.className = "fig fig-" + id;
     svg.before(frame); frame.append(svg);
     svg.setAttribute("preserveAspectRatio", "none");
+  }
+  // The flat map gives way to the 3D one (the website keeps its flat map).
+  if (window.WaverunnerRoute3D) {
+    const cv = document.createElement("canvas");
+    cv.id = "map3d"; cv.setAttribute("role", "img"); cv.tabIndex = 0;
+    $("map").hidden = true; $("map").after(cv);
+    let drag = null;
+    cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; e.preventDefault(); });
+    cv.addEventListener("pointermove", (e) => { if (!drag) return; map3d.yaw += (e.clientX - drag.x) * 0.012; map3d.pitch = Math.min(1.3, Math.max(0.15, map3d.pitch + (e.clientY - drag.y) * 0.006)); drag = { x: e.clientX, y: e.clientY }; schedule(); });
+    const end = () => { drag = null; };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); cv.addEventListener("lostpointercapture", end);
+    cv.addEventListener("dblclick", () => { map3d.yaw = MAP3D_YAW; map3d.pitch = MAP3D_PITCH; schedule(); });
+    cv.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: -0.15, ArrowRight: 0.15 }[e.key];
+      if (d) { map3d.yaw += d; schedule(); e.preventDefault(); e.stopPropagation(); }
+    });
   }
   // The activity oscillators' captions are just their names on the site (the figure explains them):
   // here they also say what each is, as the oscillator cards used to.

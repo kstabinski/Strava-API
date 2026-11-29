@@ -10,7 +10,9 @@
 
    opts: yaw and pitch (radians: turn around the vertical, and the camera's angle above the
    ground), s0 and s1 (the section, 0..1 along the activity), look ("curtain", "fence" or
-   "ridge"), and colors. */
+   "ridge"), focus ([a, b], 0..1: frame just that part of the activity; the rest runs off the
+   edges), chord (draw the straight line from the section's start to its end, at their heights,
+   and its shadow on the ground), and colors. */
 (() => {
   "use strict";
   const N = 420;   // points along the route, evenly spaced by distance
@@ -83,9 +85,11 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, W, H);
     const p = project(m, yaw, pitch);
-    // Fit the route and its feet into the canvas, centered.
+    // Fit the route and its feet into the canvas, centered (or just the part in focus).
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let k = 0; k < m.n; k++) {
+    const fa = opts.focus ? Math.max(0, Math.floor(opts.focus[0] * (m.n - 1))) : 0;
+    const fb = opts.focus ? Math.min(m.n - 1, Math.ceil(opts.focus[1] * (m.n - 1))) : m.n - 1;
+    for (let k = fa; k <= fb; k++) {
       x0 = Math.min(x0, p.tx[k]); x1 = Math.max(x1, p.tx[k]);
       y0 = Math.min(y0, p.ty[k], p.gy[k]); y1 = Math.max(y1, p.ty[k], p.gy[k]);
     }
@@ -138,6 +142,16 @@
     g.beginPath();
     for (let k = k0; k <= Math.min(m.n - 1, k1); k++) (k > k0 ? g.lineTo : g.moveTo).call(g, SX(k), TY(k));
     g.strokeStyle = `rgb(${col.hi})`; g.lineWidth = 3.4 * dpr; g.stroke();
+
+    // The straight line the section is measured against, from its start to its end, and its shadow.
+    if (opts.chord) {
+      const kb = Math.min(m.n - 1, k1);
+      g.setLineDash([5 * dpr, 4 * dpr]); g.lineWidth = 1.4 * dpr;
+      g.beginPath(); g.moveTo(SX(k0), GY(k0)); g.lineTo(SX(kb), GY(kb)); g.strokeStyle = `rgba(${col.ink},0.28)`; g.stroke();
+      g.beginPath(); g.moveTo(SX(k0), TY(k0)); g.lineTo(SX(kb), TY(kb)); g.strokeStyle = `rgba(${col.ink},0.9)`; g.stroke();
+      g.setLineDash([]);
+      g.beginPath(); g.arc(SX(kb), TY(kb), 2.6 * dpr, 0, Math.PI * 2); g.fillStyle = `rgba(${col.ink},0.75)`; g.fill();
+    }
 
     // Where the section starts: a dot on the route, with a line down to the ground.
     g.beginPath(); g.moveTo(SX(k0), GY(k0)); g.lineTo(SX(k0), TY(k0));

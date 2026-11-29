@@ -21,14 +21,14 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
    profile with the grain window, the global knobs, and the output's level meter. */
 .panel.synth { padding: 10px 10px 8px; gap: 6px; }
 .syn-head {
-  grid-template-columns: 420px minmax(0, 1fr) auto 102px; gap: 6px 16px; align-items: stretch;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; gap: 6px; align-items: stretch;   /* the oscillators' columns */
   grid-template-areas: "title title title title" "map prof knobs out";
   grid-template-rows: auto 93px;
 }
 .syn-head-main { display: contents; }
 .syn-sub-row { display: none; }
 .syn-title-row { grid-area: title; gap: 6px 10px; flex-wrap: nowrap; min-width: 0; }
-#syn-global-knobs { grid-area: knobs; align-self: center; flex-wrap: nowrap; gap: 6px 10px; }
+#syn-global-knobs { grid-area: knobs; align-self: center; flex-wrap: nowrap; gap: 6px 10px; justify-content: space-evenly; }
 .keys-wrap { overflow: hidden; }
 .syn-title-row h2 {
   font-family: "Nasalization", "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
@@ -106,6 +106,10 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .explain-body .osc-about { max-width: 300px; font-size: 12.5px; text-wrap: balance; color: var(--ink-soft); }   /* both three even lines */
 .explain-body .fig { position: relative; min-height: 0; }
 .explain-body .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The 3D map in "Where in the activity" (explainer.js), in place of the flat one. */
+.explain-body .fig > #map3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.explain-body .fig > #map3d:active { cursor: grabbing; }
+.explain-body .fig > #map3d:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The map. */
 .explain-body .pair > .panel:first-child { grid-area: map; grid-template-rows: auto minmax(0, 1fr) auto; }
 /* The section oscillators and the activity oscillators, side by side in equal columns: each opens
@@ -165,7 +169,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .k-edit::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--ink); }
 
 /* The route map: no box, as tall as the header. */
-.rb-map { grid-area: map; position: relative; min-height: 0; margin: -2px 0 -2px -2px; }
+.rb-map { grid-area: map; position: relative; min-height: 0; }
 /* The activity in 3D fills whatever height the header has, rather than setting it. */
 .rb-map #syn-map { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
 #route3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; border-radius: 3px; }
@@ -186,7 +190,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 #profile { position: absolute; left: 0; right: 0; top: 18px; bottom: 0; width: 100%; height: calc(100% - 18px); display: block; }
 
 /* The output: a peak meter (0, -12, -24 and -48 dB marked), with Master beside it. */
-.output { grid-area: out; display: flex; gap: 6px; min-height: 0; }
+.output { grid-area: out; display: flex; gap: 6px; min-height: 0; justify-content: center; }
 .output[hidden] { display: none; }
 .meter { flex: none; position: relative; display: flex; gap: 3px; width: 46px; padding-right: 25px; }
 /* Master, beside the meter it sets. */

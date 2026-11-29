@@ -105,6 +105,16 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   });
   check(geo.under && geo.wide > 0.98 && geo.border === "0px", "the title row runs the header's full width, with the activity in 3D under it and no box (" + geo.wide.toFixed(2) + ")");
   check(geo.beside, "the elevation profile sits beside the 3D view");
+  // The header's parts sit over the oscillators: 3D over Bend, the profile over Heading, the knobs
+  // over Hills, and the meter and Master over Sub & noise.
+  const over = await page.evaluate(() => {
+    const out = document.getElementById("output"), was = out.hidden; out.hidden = false;   // shown once sound plays
+    const r = (q) => document.querySelector(q).getBoundingClientRect();
+    const cards = [...document.querySelectorAll("#syn-oscs > .osc")].slice(0, 3).concat(document.querySelector("#syn-oscs > .subnoise")).map((e) => e.getBoundingClientRect());
+    return [["#rb-map", 0], ["#rb-profile", 1], ["#syn-global-knobs", 2], [".output", 3]].map(([q, i]) => { const a = r(q), b = cards[i];
+      return b ? Math.max(Math.abs(a.left - b.left), Math.abs(a.right - b.right)) : 999; }).concat(out.hidden = was, []).slice(0, 4);
+  });
+  check(over.every((d) => d <= 2), "the 3D view, profile, knobs and meter each sit over their oscillator (off by " + over.map(Math.round).join(",") + " px)");
   // The activity in 3D: drawn, described, turned by dragging and the arrow keys, put back by a double-click.
   const v3 = () => page.evaluate(() => { const c = document.getElementById("route3d"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let lit = 0, amber = 0;
     for (let i = 0; i < d.length; i += 16) { if (d[i + 3] > 0) lit++; if (d[i] > 200 && d[i + 1] > 110 && d[i + 1] < 160 && d[i + 2] < 90) amber++; }
@@ -459,8 +469,15 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("The \u24d8 opens the explainer, drawn live");
   await page.click("#explain-open");
   check(await page.isVisible("#explain") && await page.getAttribute("#explain-open", "aria-expanded") === "true", "the \u24d8 opens How a race becomes a wavetable");
-  const drawn = () => page.evaluate(() => ["map", "ing-bend", "ing-turn", "ing-hill", "axis-lon", "axis-ele", "axis-lat"].map((id) => document.getElementById(id).querySelectorAll("path").length));
-  check((await drawn()).every((n) => n > 0), "the map and all six oscillators' figures are drawn: " + (await drawn()).join(","));
+  const drawn = () => page.evaluate(() => ["ing-bend", "ing-turn", "ing-hill", "axis-lon", "axis-ele", "axis-lat"].map((id) => document.getElementById(id).querySelectorAll("path").length));
+  check((await drawn()).every((n) => n > 0), "all six oscillators' figures are drawn: " + (await drawn()).join(","));
+  // "Where in the activity" is the activity in 3D, framed on the section, lit, with the dashed line.
+  const m3 = () => page.evaluate(() => { const c = document.getElementById("map3d"); if (!c) return null; const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let lit = 0, amber = 0;
+    for (let i = 0; i < d.length; i += 16) { if (d[i + 3] > 0) lit++; if (d[i] > 200 && d[i + 1] > 110 && d[i + 1] < 160 && d[i + 2] < 90) amber++; }
+    return { lit, amber, flatHidden: document.getElementById("map").hidden, w: c.width, label: c.getAttribute("aria-label"), url: c.toDataURL().length }; });
+  const e3 = await m3();
+  check(e3 && e3.flatHidden && e3.w > 100 && e3.lit > 500 && e3.amber > 100, "the explainer's map is the activity in 3D, its section lit (" + (e3 && e3.amber) + " amber samples)");
+  check(/^The section from [\d.]+ to [\d.]+ km in 3D/.test(e3 && e3.label || ""), "and says which section it shows: " + (e3 && e3.label));
   const caps = await page.$$eval("#explain .trio .cap", (c) => c.map((x) => x.textContent.trim()));
   check(await page.textContent("#explain-h") === "How an activity becomes a wavetable" && await page.textContent("#ing-h") === "The section oscillators" && await page.textContent("#axes-h") === "The activity oscillators", "the explainer's title and the two oscillator headings read as written");
   // The two descriptions wrap to the same number of lines, at every window size checked below too.
