@@ -5,6 +5,7 @@
 #include "BinaryData.h"
 #include "Gpx.h"
 #include "PluginEditor.h"
+#include "WebEditor.h"
 
 namespace wr {
 
@@ -211,6 +212,7 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
         }
     }
 
+    playInterfaceEvents();
     float* L = buffer.getWritePointer(0);
     float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
     int from = 0;
@@ -262,6 +264,26 @@ void WaverunnerProcessor::handleMidi(const juce::MidiMessage& m) {
         down_.fill(false);
         held_.fill(false);
     }
+}
+
+void WaverunnerProcessor::fromInterface(UiEvent type, int note, float value) {
+    const auto w = uiFifo_.write(1);   // single writer: the message thread
+    if (w.blockSize1 > 0) uiQueue_[size_t(w.startIndex1)] = {type, juce::jlimit(0, 127, note), value};
+}
+
+void WaverunnerProcessor::playInterfaceEvents() {
+    const auto r = uiFifo_.read(uiFifo_.getNumReady());
+    auto play = [this](const Queued& q) {
+        switch (q.type) {
+            case UiEvent::NoteOn: handleMidi(juce::MidiMessage::noteOn(1, q.note, juce::jlimit(0.0f, 1.0f, q.value))); break;
+            case UiEvent::NoteOff: handleMidi(juce::MidiMessage::noteOff(1, q.note)); break;
+            case UiEvent::AllOff: handleMidi(juce::MidiMessage::allNotesOff(1)); break;
+            case UiEvent::Bend: engine_->setBend(double(q.value)); break;
+            case UiEvent::Wheel: engine_->setWheel(double(q.value)); break;
+        }
+    };
+    for (int i = 0; i < r.blockSize1; ++i) play(uiQueue_[size_t(r.startIndex1 + i)]);
+    for (int i = 0; i < r.blockSize2; ++i) play(uiQueue_[size_t(r.startIndex2 + i)]);
 }
 
 EngineState WaverunnerProcessor::engineState() const {
@@ -410,7 +432,13 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     }
 }
 
-juce::AudioProcessorEditor* WaverunnerProcessor::createEditor() { return new WaverunnerEditor(*this); }
+juce::AudioProcessorEditor* WaverunnerProcessor::createEditor() {
+#if JUCE_WEB_BROWSER
+    return new WebEditor(*this);        // the website's interface
+#else
+    return new WaverunnerEditor(*this); // a plain one, for builds without a web view
+#endif
+}
 
 }  // namespace wr
 

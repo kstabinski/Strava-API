@@ -5,6 +5,11 @@
                         parity test renders with these and checks the C++ engine matches.
      data/waverunner.json  the built-in races
      data/presets.json     the website's Init patch and presets, as plain JSON
+     ui/site/           the website's synth interface, which the plugin window shows:
+                          waverunner-synth-ui.js, waverunner-core.js, waverunner-tables.js (unchanged)
+                          synth-section.html  the synth's markup from waverunner.html
+                          waverunner.css      waverunner.html's own styles
+                          base.css            the site's colours and body style, from styles.css
 
    Run it again whenever the website's synth changes:  node tools/sync_from_site.js ../kevinstabinski.com */
 "use strict";
@@ -23,6 +28,26 @@ for (const f of ["waverunner-core.js", "waverunner-tables.js", "waverunner-synth
 }
 fs.writeFileSync(path.join(here, "data/waverunner.json"), read("waverunner.json"));
 
+// The interface.
+const siteUi = path.join(here, "ui/site");
+fs.mkdirSync(siteUi, { recursive: true });
+for (const f of ["waverunner-synth-ui.js", "waverunner-core.js", "waverunner-tables.js"]) fs.writeFileSync(path.join(siteUi, f), read(f));
+const page = read("waverunner.html");
+const between = (text, a, b, from = 0) => {
+  const i = text.indexOf(a, from); if (i < 0) throw new Error("couldn't find " + a);
+  const j = text.indexOf(b, i); if (j < 0) throw new Error("couldn't find " + b);
+  return [i, j + b.length];
+};
+const [s0, s1] = between(page, '<section class="panel synth" id="synth"', "</section>");
+const synth = page.slice(s0, s1);
+if (!synth.includes('id="syn-keys"')) throw new Error("the synth section looks incomplete");
+fs.writeFileSync(path.join(siteUi, "synth-section.html"), synth + "\n");
+const [c0, c1] = between(page, "<style>", "</style>");
+fs.writeFileSync(path.join(siteUi, "waverunner.css"), '@charset "utf-8";\n' + page.slice(c0 + 7, c1 - 8).trim() + "\n");
+const css = read("styles.css");
+const rule = (sel) => { const [a, b] = between(css, sel + "{", "\n  }"); return css.slice(a, b); };
+fs.writeFileSync(path.join(siteUi, "base.css"), '@charset "utf-8";\n' + "/* From kevinstabinski.com styles.css: the colours and the body style. */\n" + rule(":root") + "\n" + rule("body") + "\n");
+
 // The presets live inside the page script; evaluate just the patch section.
 const ui = read("waverunner-synth-ui.js");
 const start = ui.indexOf("  const osc = (on");
@@ -30,4 +55,4 @@ const end = ui.indexOf("  // Anything loaded from the browser");
 if (start < 0 || end < 0) throw new Error("couldn't find the patch section in waverunner-synth-ui.js");
 const { INIT, PRESETS } = new Function(ui.slice(start, end) + "\nreturn { INIT, PRESETS };")();
 fs.writeFileSync(path.join(here, "data/presets.json"), JSON.stringify({ init: INIT, presets: Object.entries(PRESETS).map(([name, patch]) => ({ name, patch })) }, null, 1) + "\n");
-console.log(`Synced from ${site}: ${Object.keys(PRESETS).length} presets, engine snapshot in tests/reference/`);
+console.log(`Synced from ${site}: ${Object.keys(PRESETS).length} presets, engine snapshot in tests/reference/, interface in ui/site/`);

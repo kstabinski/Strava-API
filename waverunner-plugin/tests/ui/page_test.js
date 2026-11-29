@@ -1,0 +1,140 @@
+/* The plugin page in a browser, with a stand-in for the plugin (window.__JUCE__):
+
+     node tests/ui/page_test.js [screenshot.png]
+
+   Serves ui/ and data/waverunner.json the way the plugin's resource provider does, then checks
+   the page builds the website's synth, sends the right messages to the plugin, and shows what the
+   plugin sends back (engine state, host automation, races). Needs Playwright with Chromium. */
+"use strict";
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const { chromium } = require("playwright");
+
+const root = path.join(__dirname, "../..");
+const files = (p) => (p === "/" ? path.join(root, "ui/index.html") : p === "/waverunner.json" ? path.join(root, "data/waverunner.json") : path.join(root, "ui", p));
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2" };
+const server = http.createServer((req, res) => {
+  const f = files(decodeURIComponent(req.url.split("?")[0]));
+  if (!f.startsWith(root) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { "Content-Type": types[path.extname(f)] || "application/octet-stream" });
+  fs.createReadStream(f).pipe(res);
+});
+
+let failures = 0, checks = 0;
+const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FAIL " + what); } };
+
+(async () => {
+  await new Promise((ok) => server.listen(0, ok));
+  const url = `http://localhost:${server.address().port}/`;
+  const presets = JSON.parse(fs.readFileSync(path.join(root, "data/presets.json"), "utf8"));
+  const patch = JSON.parse(JSON.stringify(presets.init));
+  patch.pos = 0.42;
+
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1180, height: 900 } });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  await page.addInitScript(({ patch }) => {
+    window.__sent = [];
+    const listeners = {};
+    window.__JUCE__ = {
+      backend: {
+        addEventListener: (id, fn) => { (listeners[id] = listeners[id] || []).push(fn); },
+        emitEvent: (id, obj) => { window.__sent.push(JSON.parse(JSON.stringify(obj))); },
+      },
+      initialisationData: {
+        patch: [JSON.stringify(patch)],
+        storage: [JSON.stringify({ "waverunner-user-presets": JSON.stringify({ "Mine": patch }) })],
+        race: [{ type: "race", key: "race:eugene", label: "Eugene Marathon", km: 42.1 }],
+      },
+    };
+  }, { patch });
+  await page.goto(url);
+  await page.waitForFunction(() => window.__sent.some((m) => m.type === "ready"), null, { timeout: 20000 });
+  await page.waitForFunction(() => document.querySelectorAll("#syn-oscs canvas").length === 6);
+  const sent = () => page.evaluate(() => window.__sent);
+  const clearSent = () => page.evaluate(() => { window.__sent = []; });
+
+  console.log("Loads the website's synth with the plugin's patch and race");
+  check(await page.inputValue("#race") === "race:eugene", "race picker shows Eugene");
+  check((await page.$$eval("#race option", (o) => o.length)) === 4, "four built-in races");
+  check(await page.getAttribute("#syn-global-knobs .k-dial >> nth=0", "aria-valuenow") === "0.42", "Position comes from the plugin's patch");
+  check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
+  check((await sent()).some((m) => m.type === "params"), "sends its patch to the plugin on start");
+  check((await page.$$eval("#syn-preset option", (o) => o.map((x) => x.textContent))).includes("Mine"), "user presets come from the plugin");
+  await page.waitForFunction(() => /Position 42%/.test(document.querySelector("#syn-readout").textContent));
+  check(true, "readout");
+
+  console.log("Playing and turning knobs sends messages to the plugin");
+  await clearSent();
+  const key = page.locator('.key[data-note="60"]');
+  await key.scrollIntoViewIfNeeded();
+  const kb = await key.boundingBox();
+  await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height * 0.9); await page.mouse.down();
+  await page.waitForTimeout(50); await page.mouse.up();
+  let m = await sent();
+  const on = m.find((x) => x.type === "noteOn");
+  check(on && on.note === 60 && on.vel > 0.5, "noteOn 60 with velocity from where the key was clicked");
+  check(m.some((x) => x.type === "noteOff" && x.note === 60), "noteOff 60");
+  check(!m.some((x) => x.type === "tables" || x.type === "curves"), "no tables or curves sent (the plugin builds its own)");
+  await clearSent();
+  const dial = page.locator("#syn-global-knobs .k-dial").first();
+  await dial.scrollIntoViewIfNeeded();
+  const d = await dial.boundingBox();
+  await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2); await page.mouse.down();
+  await page.mouse.move(d.x + d.width / 2, d.y + d.height / 2 - 40, { steps: 5 }); await page.mouse.up();
+  m = await sent();
+  const params = m.filter((x) => x.type === "params").map((x) => JSON.parse(x.json));
+  check(params.length >= 1 && params[params.length - 1].pos > 0.5, "dragging Position sends the new patch");
+  await page.keyboard.press("a");   // computer keyboard plays too
+  check((await sent()).some((x) => x.type === "noteOn" && x.note === 60), "computer keyboard A plays C4");
+
+  console.log("Shows what the plugin sends");
+  const cutDial = page.locator("#syn-mods .k-dial").first();
+  const cutId = await cutDial.getAttribute("id");
+  const host = { ...patch, filter: { ...patch.filter, cutoff: 777 } };
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  check(await page.getAttribute("#syn-mods .k-dial >> nth=0", "aria-valuenow") === "777", "automated cutoff shows on the knob");
+  check(await page.getAttribute("#syn-mods .k-dial >> nth=0", "id") === cutId, "a number change doesn't rebuild the controls");
+  await clearSent();
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, filter: { ...host.filter, type: "ladder" } }));
+  check(await page.$eval("#syn-mods select", (s) => s.value) === "ladder", "a filter type change from the host shows");
+  check(!(await sent()).some((x) => x.type === "params"), "host patches aren't echoed back");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [[0.25, 0], null, [0.5, 0.1], [0.1, -0.5]], env1: [2, 0.7], env2: [3, 0.2] }));
+  await page.waitForFunction(() => /Position 80%/.test(document.querySelector("#syn-readout").textContent));
+  check(true, "engine state moves the readout");
+  const gpxTrack = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "data/waverunner.json"), "utf8")).runs[0].track);
+  await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Morning Run", km: 16.2, track }), gpxTrack);
+  check(await page.inputValue("#race") === "gpx", "a loaded GPX shows in the race picker");
+  check((await page.textContent("#race option[value=gpx]")).startsWith("Your GPX: Morning Run"), "with its name");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "status", text: "That file isn't valid GPX.", error: true }));
+  check(await page.textContent("#race-status") === "That file isn't valid GPX.", "plugin messages show in the status line");
+
+  console.log("Race picker, presets and links go to the plugin");
+  await clearSent();
+  await page.selectOption("#race", "race:philly");
+  await page.click("#gpx");
+  await page.click("#paste");
+  await page.click("#syn-save"); await page.fill("#syn-save-name", "Test patch"); await page.press("#syn-save-name", "Enter");
+  await page.click("#syn-share");
+  m = await sent();
+  check(m.some((x) => x.type === "race" && x.id === "philly"), "choosing a race asks the plugin");
+  check(m.some((x) => x.type === "chooseGpx"), "Load GPX asks the plugin");
+  check(m.some((x) => x.type === "pasteLink"), "Paste link asks the plugin");
+  const store = m.find((x) => x.type === "store");
+  check(store && store.key === "waverunner-user-presets" && "Test patch" in JSON.parse(store.value), "saving a preset stores it in the plugin");
+  const copy = m.find((x) => x.type === "copy");
+  check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
+
+  if (process.argv[2]) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: process.argv[2], fullPage: true });
+  }
+  check(errors.length === 0, "no errors in the page: " + errors.join("; "));
+  console.log(failures ? `${failures} of ${checks} checks failed` : `All ${checks} checks passed`);
+  await browser.close();
+  server.close();
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

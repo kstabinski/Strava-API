@@ -222,8 +222,8 @@ void ParamReader::read(Params& p) const {
 void writeParams(juce::AudioProcessorValueTreeState& state, const Params& p) {
     for (const auto& d : ParamTable::get().defs()) {
         auto* param = state.getParameter(d.id);
-        const float v = juce::jlimit(d.min, d.max, float(d.get(p)));
-        param->setValueNotifyingHost(param->convertTo0to1(v));
+        const float norm = param->convertTo0to1(juce::jlimit(d.min, d.max, float(d.get(p))));
+        if (!juce::exactlyEqual(norm, param->getValue())) param->setValueNotifyingHost(norm);   // only what changed, so the host records no more than that
     }
 }
 

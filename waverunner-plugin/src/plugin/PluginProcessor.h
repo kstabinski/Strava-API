@@ -74,6 +74,14 @@ public:
     juce::String applyLink(const juce::String& text);           // a share link or patch JSON; empty on success
 
     juce::String status() const;                                // for the editor's status line
+    juce::String lastError() const { const juce::ScopedLock l(raceLock_); return lastError_; }
+    int raceVersion() const { return raceVersion_.load(); }     // changes whenever the race does
+    std::shared_ptr<const Track> raceTrack() const { const juce::ScopedLock l(raceLock_); return race_.track; }
+
+    // Notes and wheels from the interface (the on-screen and computer keyboards). Message thread
+    // only; the audio thread plays them at the start of its next block.
+    enum class UiEvent : uint8_t { NoteOn, NoteOff, AllOff, Bend, Wheel };
+    void fromInterface(UiEvent type, int note = 0, float value = 0);
     EngineState engineState() const;                            // last block's position, voices, etc.
 
     // For tests: make the engine's analog drift and noise repeatable, and see whether the
@@ -89,6 +97,7 @@ private:
     void adoptTables();                     // audio thread: take finished tables if there are any
     bool tablesCurrent() const;
     void handleMidi(const juce::MidiMessage& m);
+    void playInterfaceEvents();
     void render(float* L, float* R, int n);
 
     juce::AudioProcessorValueTreeState state_;
@@ -127,6 +136,10 @@ private:
     EngineState shown_;
 
     std::unique_ptr<Builder> builder_;
+
+    struct Queued { UiEvent type; int note; float value; };
+    juce::AbstractFifo uiFifo_{256};
+    std::array<Queued, 256> uiQueue_{};
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WaverunnerProcessor)
 };

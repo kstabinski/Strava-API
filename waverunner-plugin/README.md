@@ -2,13 +2,13 @@
 
 The Waverunner wavetable synth from [kevinstabinski.com](https://kevinstabinski.com/waverunner.html), as a VST3 and AU instrument.
 
-**Status: phase 2 of 4.** The plugin works, with a plain interface for now.
+**Status: phase 3 of 4.** The plugin has the website's interface. Next: testing it in Ableton.
 
 | Phase | What | Where it's built |
 | --- | --- | --- |
 | 1 ✅ | C++ engine, wavetable builder and route maths, tested against the website | anywhere with CMake |
 | 2 ✅ | Plugin: automatable parameters, MIDI, host tempo, saving with the project, GPX loading, share links | Linux (VST3, standalone); Mac (VST3, AU, standalone) |
-| 3 | The website's interface inside the plugin (JUCE 8 WebView) | Mac |
+| 3 ✅ | The website's interface inside the plugin (JUCE 8 web view) | Linux (tested); Mac (WKWebView) |
 | 4 | Testing in Ableton | Mac |
 
 ## Build it on a Mac
@@ -17,7 +17,7 @@ You need:
 - Xcode, from the App Store. Open it once so it finishes installing.
 - Xcode's command-line tools.
 - CMake.
-- Node.js, which only the parity test needs.
+- Node.js, which only the tests need.
 
 With [Homebrew](https://brew.sh), you can install the tools from Terminal:
 
@@ -76,7 +76,7 @@ You built it on your own Mac, so macOS doesn't block it. Copying it to someone e
 You need the JUCE dependencies. On Ubuntu, install them with:
 
 ```bash
-sudo apt install libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfontconfig1-dev libfreetype-dev
+sudo apt install libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfontconfig1-dev libfreetype-dev libwebkit2gtk-4.1-dev libgtk-3-dev
 ```
 
 Then build and test:
@@ -97,16 +97,28 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 ## Using it
 
+**The window is the website's synth.** It's the same interface as kevinstabinski.com/waverunner.html, served from inside the plugin, so it works offline:
+- The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
+- Above it is a bar with the race picker, **Load GPX...**, **Paste link** and **Host tempo**.
+- The computer keyboard and the on-screen piano play the synth too.
+
+**It stays in sync with Ableton.**
+- Turning a knob in the window moves that one host parameter, so Ableton records automation for that knob and nothing else.
+- Automation, undo and reopening a project move the knobs in the window.
+
+**Your saved presets** (**Save** in the window) are kept in a file, `~/Library/Application Support/Kev's Kitchen/Waverunner/storage.json` on a Mac. Every copy of the plugin on your computer shares them. They're separate from the website's presets, which live in your browser.
+
+
 **Races.**
 - The four races from the website are built in.
 - **Load GPX...**, or dropping a `.gpx` file on the window, plays your own run, including heart rate and cadence if your watch recorded them.
 - A loaded GPX is saved inside your Ableton project, so the project reopens with it on any computer.
 
-**Presets.** The website's presets are in the **Preset** menu. They aren't host "programs", because some hosts select program 1 when a project reopens, which would overwrite your sound.
+**Presets.** The website's presets are in the window's **Preset** menu. They aren't host "programs", because some hosts select program 1 when a project reopens, which would overwrite your sound.
 
 **Share links work both ways.**
 - **Copy link** makes a kevinstabinski.com link with the current patch, and the race if it's a built-in one.
-- **Paste link** loads a link copied from the website, or a patch's JSON.
+- **Paste link** (in the bar above the synth) loads a link copied from the website, or a patch's JSON.
 
 **Automation.** All 126 settings can be automated. They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Chorus, Delay and Reverb.
 
@@ -116,14 +128,15 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - The sustain pedal works too. That's new: the website doesn't have one.
 - All Notes Off works.
 
-**Tempo.** Synced LFOs and the delay follow Ableton's tempo. To use the BPM knob instead, turn off **Use host tempo**. LFOs follow the tempo but aren't locked to the bar: they free-run as on the website.
+**Tempo.** Synced LFOs and the delay follow Ableton's tempo. To use the BPM knob instead, turn off **Host tempo** (the automatable parameter is called **Use host tempo**). LFOs follow the tempo but aren't locked to the bar: they free-run as on the website.
 
 **Grain.** Changing Grain rebuilds the wavetables in the background (50–80 ms), and the old ones keep playing until the new ones are ready. When Ableton renders offline (Freeze, Export), each block waits for the right tables, so bounces are exact.
 
 **Differences from the website.**
 - Host parameters are 32-bit, so values can differ from the website's by about one part in a million, which is inaudible.
 - MIDI velocity has 127 steps.
-- There's no piano and no explainer.
+- There's no explainer ("How a race becomes a wavetable").
+- **Connect MIDI** is hidden, because MIDI comes from Ableton.
 
 ## What's here
 
@@ -138,15 +151,21 @@ src/plugin/    the JUCE plugin
   PluginProcessor   host parameters, MIDI, tempo, threads, state, races, links
   ParamTable        every patch field as a host parameter, with the website's ranges and knob curves
   Gpx               GPX reading (port of the website's parseGPX)
-  PluginEditor      the phase 2 interface
+  WebEditor         the window: a web view showing ui/, served from inside the plugin
+  UiBridge          the messages between the page and the plugin (testable without a web view)
+  PluginEditor      a plain interface, used only by builds without a web view
+ui/            the window's page
+  index.html, host.js, plugin.css   the race bar and the bridge (window.WaverunnerHost)
+  site/          the website's synth interface, unchanged (copied by tools/sync_from_site.js)
+  fonts/         Figtree and DM Serif Display (SIL Open Font License, licences alongside)
 data/          the built-in races and the website's presets (copied by tools/sync_from_site.js)
-tests/         parity.cpp (C++ vs the website's engine), plugin_tests.cpp, host_check.cpp
+tests/         parity.cpp (C++ vs the website's engine), plugin_tests.cpp, host_check.cpp, ui/page_test.js
 tools/         wr_render (preset + race -> WAV), sync_from_site.js
 ```
 
 ## Tests
 
-`ctest` runs four suites.
+`ctest` runs five suites.
 
 **parity:** the C++ engine against the website's own JavaScript engine (the snapshot in `tests/reference/`).
 - It renders 20 scenarios: every preset, plus cases for the run-shape and metric LFOs, the filter types, sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, and the effects.
@@ -167,7 +186,20 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - It reads watch extensions, namespaces and gaps, plus route files, and refuses bad or tiny files.
   - Saving and reopening a project gives back the same bytes, including a loaded GPX.
 - Share links round-trip with the website's format.
-- The editor opens.
+- The bridge to the window, without a web view:
+  - A knob turned in the window changes only that parameter, inside a gesture, and isn't echoed back.
+  - Automation reaches the window once.
+  - Keys in the window play notes.
+  - Races, GPX files, saved presets and the host-tempo switch all work.
+  - Junk messages are ignored.
+- The window's files are in the plugin and served as UTF-8, and nothing else is served.
+
+**ui-page** (when Playwright is installed): the window's page in Chromium, with a stand-in for the plugin.
+- It builds the website's synth with the plugin's patch and race, and hides Connect MIDI.
+- Keys, the computer keyboard and knobs send the right messages.
+- The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
+- The race picker, Load GPX, Paste link, Save and Copy link all reach the plugin.
+- There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.
 - It's an instrument with stereo out and 126 automatable parameters, each with a name and readable values.
@@ -175,15 +207,18 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - Parameters can be changed from another thread while it plays.
 - State restores exactly into a new instance.
 - It survives 20 create/delete cycles.
+- `wr_host_check <plugin> --show-editor 20` also opens the plugin's window for 20 seconds with a chord playing, and reports how many parameters changed while it was open. Click **Randomize** to see the window drive the plugin.
 
-For a picture of the interface, run `wr_plugin_tests --snapshot editor.png`. On Linux it needs a display, for example through `xvfb-run`.
+On Linux, the window needs a display with a window manager. `xvfb-run` alone isn't enough for the plugin's window, but it is for the standalone app.
 
 ## Keeping it in step with the website
 
 When the website's synth changes:
-1. Run `node tools/sync_from_site.js ../kevinstabinski.com` to copy the new engine snapshot, presets and races.
+1. Run `node tools/sync_from_site.js ../kevinstabinski.com` to copy the new engine snapshot, presets, races and interface.
 2. Make the same change in `src/core/`.
 3. Run the tests.
+
+The website's `waverunner-synth-ui.js` has a small optional hook for the plugin (`window.WaverunnerHost`). On the website nothing sets it, and the synth behaves exactly as before.
 
 ## Numbers
 

@@ -1,6 +1,9 @@
 // Loads the built plugin the way a DAW does (through JUCE's VST3 or AU hosting) and checks it:
 //
-//   wr_host_check <path to Waverunner.vst3 or .component>
+//   wr_host_check <path to Waverunner.vst3 or .component> [--show-editor SECONDS]
+//
+// --show-editor opens the plugin's window for that long (to look at it or take a screenshot),
+// playing a chord, and checks the window's interface loaded.
 //
 //   - it scans as an instrument with MIDI in, no audio in and stereo out
 //   - every parameter has a name, a range and readable values
@@ -53,7 +56,8 @@ Played play(juce::AudioPluginInstance& p, double sr, int block) {
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
-    if (argc < 2) { std::printf("usage: wr_host_check <plugin file>\n"); return 2; }
+    if (argc < 2) { std::printf("usage: wr_host_check <plugin file> [--show-editor SECONDS]\n"); return 2; }
+    const int showFor = argc >= 4 && juce::String(argv[2]) == "--show-editor" ? juce::String(argv[3]).getIntValue() : 0;
     juce::ScopedJuceInitialiser_GUI juce;
     juce::AudioPluginFormatManager formats;
     juce::addDefaultFormatsToManager(formats);
@@ -159,6 +163,44 @@ int main(int argc, char** argv) {
             if (q && i % 2) { q->prepareToPlay(44100 + i * 1000, 64 << (i % 4)); q->releaseResources(); }
         }
         CHECK(ok, "an instance failed: %s", error.toRawUTF8());
+    }
+
+    if (showFor > 0) {
+        std::printf("Showing the plugin window for %d s\n", showFor);
+        p->setPlayConfigDetails(0, 2, 48000, 512);
+        p->prepareToPlay(48000, 512);
+        std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
+        CHECK(ed != nullptr, "the plugin has no window");
+        if (ed) {
+            juce::DocumentWindow w("Waverunner", juce::Colours::black, 0);
+            w.setUsingNativeTitleBar(false);   // works without a window manager (CI, virtual displays)
+            w.setContentNonOwned(ed.get(), true);
+            w.setTopLeftPosition(0, 0);
+            w.setVisible(true);
+            // Keep the audio going with a chord held, so the displays move.
+            std::atomic<bool> stop{false};
+            std::thread audio([&] {
+                juce::AudioBuffer<float> buf(2, 512);
+                for (int n = 0; !stop; ++n) {
+                    juce::MidiBuffer midi;
+                    if (n == 20) for (int note : {50, 57, 62, 65}) midi.addEvent(juce::MidiMessage::noteOn(1, note, 0.8f), 0);
+                    p->processBlock(buf, midi);
+                    juce::Thread::sleep(10);
+                }
+            });
+            auto snapshot = [&] { juce::String s; for (auto* q : params) s << q->getValue() << ","; return s; };
+            const auto before = snapshot();
+            juce::MessageManager::getInstance()->runDispatchLoopUntil(showFor * 1000);
+            int changed = 0;
+            const auto after = juce::StringArray::fromTokens(snapshot(), ",", ""), was = juce::StringArray::fromTokens(before, ",", "");
+            for (int i = 0; i < after.size(); ++i) changed += after[i] != was[i] ? 1 : 0;
+            std::printf("  %d parameters changed while the window was open\n", changed);
+            stop = true;
+            audio.join();
+            w.clearContentComponent();
+            p->editorBeingDeleted(ed.get());
+        }
+        p->releaseResources();
     }
 
     p.reset();

@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <map>
 
 #if defined(__GNUC__)
 #pragma GCC diagnostic ignored "-Wfloat-equal"   // the tests compare audio exactly on purpose
@@ -17,6 +18,8 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Gpx.h"
+#include "UiBridge.h"
+#include "WebEditor.h"
 #include "ParamTable.h"
 #include "PluginProcessor.h"
 #include "core/Engine.h"
@@ -102,24 +105,9 @@ std::vector<float> renderPhrase(WaverunnerProcessor& p, int blocks, int block) {
 }
 }  // namespace
 
-int main(int argc, char** argv) {
+int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     juce::ScopedJuceInitialiser_GUI juce;
-
-    // wr_plugin_tests --snapshot out.png: a picture of the editor, for checking the layout.
-    if (argc == 3 && juce::String(argv[1]) == "--snapshot") {
-        auto p = makeProcessor();
-        p->applyPreset(5);
-        std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
-        const auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, 2.0f);
-        juce::File out(juce::File::getCurrentWorkingDirectory().getChildFile(juce::String(argv[2])));
-        out.deleteFile();
-        juce::FileOutputStream os(out);
-        const bool ok = juce::PNGImageFormat().writeImageToStream(img, os);
-        p->editorBeingDeleted(ed.get());
-        std::printf("%s %s\n", ok ? "Wrote" : "Couldn't write", out.getFullPathName().toRawUTF8());
-        return ok ? 0 : 1;
-    }
 
     std::printf("Presets through the host parameters\n");
     {
@@ -310,12 +298,100 @@ int main(int argc, char** argv) {
         CHECK(b->applyLink("{\"master\": 0.3, \"voices\": \"mono\"}").isEmpty() && paramsFrom(b->state()).voices == VoiceMode::Mono, "patch JSON paste");
     }
 
-    std::printf("Editor\n");
+    std::printf("Interface bridge (the page's messages, without a web view)\n");
     {
+        const auto tmp = juce::File::createTempFile(".json");
+        UiBridge::storageOverride() = tmp;
         auto p = makeProcessor();
-        std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
-        CHECK(ed != nullptr && ed->getWidth() >= 720, "editor didn't open");
-        p->editorBeingDeleted(ed.get());
+        std::vector<juce::var> sent;
+        int gpxAsked = 0;
+        UiBridge bridge(*p, [&](const juce::var& m) { sent.push_back(m); }, [&] { ++gpxAsked; });
+        auto of = [&](const char* type) { std::vector<juce::var> out; for (auto& m : sent) if (m["type"].toString() == type) out.push_back(m); return out; };
+        auto msg = [](std::initializer_list<std::pair<const char*, juce::var>> f) { auto* o = new juce::DynamicObject(); for (auto& [k, v] : f) o->setProperty(k, v); return juce::var(o); };
+
+        // Count what the host would see: value changes and gestures per parameter.
+        struct Counter : juce::AudioProcessorParameter::Listener {
+            std::map<int, int> changes, begins, ends;
+            void parameterValueChanged(int i, float) override { ++changes[i]; }
+            void parameterGestureChanged(int i, bool starting) override { ++(starting ? begins : ends)[i]; }
+        } counter;
+        for (auto* q : p->getParameters()) q->addListener(&counter);
+
+        bridge.handle(msg({{"type", "ready"}}));
+        CHECK(of("patch").size() == 1 && of("race").size() == 1 && of("hostTempo").size() == 1, "ready: patch, race and host tempo sent");
+        CHECK(of("race")[0]["key"].toString() == "race:cherry-blossom", "ready: the current race");
+
+        // The page turns the cutoff knob: only Cutoff changes, inside a gesture, and nothing comes back.
+        Params fromPage = paramsFrom(p->state());
+        fromPage.filter.cutoff = 900;
+        sent.clear();
+        bridge.handle(msg({{"type", "params"}, {"json", juce::String(fromPage.toJson().dump())}}));
+        const int cutIdx = p->state().getParameter("cutoff")->getParameterIndex();
+        CHECK(counter.changes.size() == 1 && counter.changes.count(cutIdx), "only Cutoff told the host it changed (%zu parameters did)", counter.changes.size());
+        CHECK(counter.begins[cutIdx] == 1 && counter.ends[cutIdx] == 0, "Cutoff's gesture started");
+        CHECK(std::abs(paramsFrom(p->state()).filter.cutoff - 900) < 0.01, "cutoff is 900");
+        bridge.tick();
+        CHECK(of("patch").empty(), "the page's own change isn't sent back to it");
+        CHECK(of("state").size() == 1 && of("state")[0]["lfos"].size() == 4, "engine state sent each tick");
+        juce::Thread::sleep(350);
+        bridge.tick();
+        CHECK(counter.ends[cutIdx] == 1, "Cutoff's gesture ended after the knob stopped");
+
+        // The host automates resonance: the page is told.
+        sent.clear();
+        setParam(*p, "res", 0.6f);
+        bridge.tick();
+        CHECK(of("patch").size() == 1 && std::abs(Json::parse(of("patch")[0]["json"].toString().toStdString())["filter"]["res"].asNumber() - 0.6) < 1e-6,
+              "automation reaches the page");
+        bridge.tick();
+        CHECK(of("patch").size() == 1, "and only once");
+
+        // Keys on the page play the synth.
+        juce::AudioBuffer<float> buf(2, 128);
+        juce::MidiBuffer none;
+        bridge.handle(msg({{"type", "noteOn"}, {"note", 64}, {"vel", 0.9}}));
+        p->processBlock(buf, none);
+        CHECK(p->engineState().voices == 1, "a key on the page plays a note");
+        bridge.handle(msg({{"type", "allOff"}}));
+        p->processBlock(buf, none);
+        CHECK(p->engineState().env1Stage == 4, "all notes off releases it");
+
+        // Races and GPX.
+        sent.clear();
+        bridge.handle(msg({{"type", "race"}, {"id", "philly"}}));
+        bridge.tick();
+        CHECK(of("race").size() == 1 && of("race")[0]["key"].toString() == "race:philly", "choosing a race");
+        bridge.handle(msg({{"type", "chooseGpx"}}));
+        CHECK(gpxAsked == 1, "Load GPX opens a file chooser");
+        sent.clear();
+        bridge.handle(msg({{"type", "gpxText"}, {"name", "run"}, {"text", garminGpx(cherry)}}));
+        bridge.tick();
+        CHECK(of("race").size() == 1 && of("race")[0]["key"].toString() == "gpx" && of("race")[0]["track"].toString().length() > 1000, "a dropped GPX goes back to the page with its track");
+        bridge.handle(msg({{"type", "gpxText"}, {"name", "bad"}, {"text", "nope"}}));
+        CHECK(!of("status").empty() && bool(of("status").back()["error"]), "a bad GPX shows an error");
+
+        // Saved presets go to a file shared by every copy of the plugin.
+        bridge.handle(msg({{"type", "store"}, {"key", "waverunner-user-presets"}, {"value", "{\"A\":{}}"}}));
+        CHECK(Json::parse(UiBridge::storageJson().toStdString())["waverunner-user-presets"].asString() == "{\"A\":{}}", "presets saved to the file");
+        bridge.handle(msg({{"type", "hostTempo"}, {"on", false}}));
+        CHECK(p->state().getRawParameterValue("hostTempo")->load() < 0.5f, "host tempo switch");
+        bridge.handle(msg({{"type", "params"}, {"json", "not json"}}));
+        bridge.handle(msg({{"type", "nonsense"}}));
+        CHECK(true, "junk messages are ignored");
+
+        for (auto* q : p->getParameters()) q->removeListener(&counter);
+        tmp.deleteFile();
+        UiBridge::storageOverride() = juce::File();
+    }
+
+    std::printf("Interface files\n");
+    {
+        for (const char* f : {"/", "/host.js", "/site/waverunner-synth-ui.js", "/site/synth-section.html", "/fonts/figtree.woff2", "/waverunner.json"}) {
+            const auto r = WebEditor::resource(f);
+            CHECK(r && r->data.size() > 100, "%s is in the plugin", f);
+        }
+        CHECK(WebEditor::resource("/index.html")->mimeType.contains("utf-8"), "text is served as UTF-8");
+        CHECK(!WebEditor::resource("/../../etc/passwd") && !WebEditor::resource("/nothing.js"), "anything else is refused");
     }
 
     std::printf(failures ? "%d of %d checks failed\n" : "All %d checks passed\n", failures ? failures : checks, checks);

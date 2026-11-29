@@ -37,6 +37,14 @@ if(NODE)
   add_test(NAME parity COMMAND wr_parity ${CMAKE_SOURCE_DIR}/data ${CMAKE_BINARY_DIR}/ref)
   set_tests_properties(reference PROPERTIES FIXTURES_SETUP ref)
   set_tests_properties(parity PROPERTIES FIXTURES_REQUIRED ref)
+  # The plugin's interface page in a browser, with a stand-in for the plugin (needs Playwright).
+  execute_process(COMMAND npm root -g OUTPUT_VARIABLE NPM_GLOBAL OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+  execute_process(COMMAND ${CMAKE_COMMAND} -E env NODE_PATH=${NPM_GLOBAL} ${NODE} -e "require('playwright')"
+                  RESULT_VARIABLE NO_PLAYWRIGHT OUTPUT_QUIET ERROR_QUIET)
+  if(NO_PLAYWRIGHT EQUAL 0)
+    add_test(NAME ui-page COMMAND ${NODE} ${CMAKE_SOURCE_DIR}/tests/ui/page_test.js)
+    set_tests_properties(ui-page PROPERTIES ENVIRONMENT NODE_PATH=${NPM_GLOBAL})
+  endif()
 endif()
 
 # ---- the plugin (JUCE) ---------------------------------------------------------------------
@@ -71,22 +79,32 @@ if(WR_PLUGIN)
     NEEDS_MIDI_INPUT TRUE
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
-    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS TRUE   # the computer keyboard plays the synth
+    NEEDS_WEB_BROWSER TRUE
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     COPY_PLUGIN_AFTER_BUILD ${WR_COPY_PLUGIN})
 
-  juce_add_binary_data(WaverunnerData SOURCES data/waverunner.json data/presets.json)
+  # The races, presets, and the interface page with the website's synth code (ui/site, copied by
+  # tools/sync_from_site.js). Every file needs a different name: the page finds them by name.
+  juce_add_binary_data(WaverunnerData SOURCES
+    data/waverunner.json data/presets.json
+    ui/index.html ui/host.js ui/plugin.css
+    ui/site/base.css ui/site/waverunner.css ui/site/synth-section.html
+    ui/site/waverunner-core.js ui/site/waverunner-synth-ui.js ui/site/waverunner-tables.js
+    ui/fonts/figtree.woff2 ui/fonts/dm-serif-display.woff2 ui/fonts/OFL-Figtree.txt ui/fonts/OFL-DMSerifDisplay.txt)
   set_target_properties(WaverunnerData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
   target_sources(Waverunner PRIVATE
     src/plugin/Gpx.cpp
     src/plugin/ParamTable.cpp
     src/plugin/PluginEditor.cpp
-    src/plugin/PluginProcessor.cpp)
+    src/plugin/PluginProcessor.cpp
+    src/plugin/UiBridge.cpp
+    src/plugin/WebEditor.cpp)
   target_include_directories(Waverunner PRIVATE src/plugin)
   target_compile_definitions(Waverunner PUBLIC
-    JUCE_WEB_BROWSER=0          # phase 3 turns this on for the website interface
+    JUCE_WEB_BROWSER=1          # the website's interface, in a web view
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_REPORT_APP_USAGE=0)
@@ -100,6 +118,9 @@ if(WR_PLUGIN)
   target_include_directories(wr_plugin_tests PRIVATE src/plugin $<TARGET_PROPERTY:Waverunner,INCLUDE_DIRECTORIES>)
   target_compile_definitions(wr_plugin_tests PRIVATE $<TARGET_PROPERTY:Waverunner,COMPILE_DEFINITIONS>)
   target_link_libraries(wr_plugin_tests PRIVATE Waverunner WaverunnerData waverunner_core juce::juce_recommended_config_flags)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    juce_link_with_embedded_linux_subprocess(wr_plugin_tests)   # the web view's helper process, as in the plugin
+  endif()
   add_test(NAME plugin COMMAND wr_plugin_tests)
 
   # A small host that loads the built plugin like a DAW does and checks it.
@@ -107,8 +128,8 @@ if(WR_PLUGIN)
   # framework it needs (CoreAudioKit). VST3 hosting needs no extra frameworks.
   juce_add_console_app(wr_host_check PRODUCT_NAME "wr_host_check" PLUGINHOST_AU TRUE)
   target_sources(wr_host_check PRIVATE tests/host_check.cpp)
-  target_compile_definitions(wr_host_check PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
-  target_link_libraries(wr_host_check PRIVATE juce::juce_audio_processors juce::juce_recommended_config_flags)
+  target_compile_definitions(wr_host_check PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_MODAL_LOOPS_PERMITTED=1)
+  target_link_libraries(wr_host_check PRIVATE juce::juce_audio_processors juce::juce_gui_basics juce::juce_recommended_config_flags)
   add_dependencies(wr_host_check Waverunner_VST3)
   add_test(NAME host-vst3 COMMAND wr_host_check "$<GENEX_EVAL:$<TARGET_PROPERTY:Waverunner_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
   if(APPLE)

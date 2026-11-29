@@ -1,0 +1,23 @@
+@charset "utf-8";
+/* The plugin window: the website's synth, filling the window, with the race bar above it. */
+@font-face { font-family: "Figtree"; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-style: normal; }
+@font-face { font-family: "DM Serif Display"; src: url("fonts/dm-serif-display.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+
+html, body { background: var(--bg); }
+body { overflow-x: hidden; user-select: none; -webkit-user-select: none; }
+input, select, textarea { user-select: text; -webkit-user-select: text; }
+.app.plugin { max-width: none; padding: 12px 14px 16px; gap: 10px; }
+.race-bar { padding: 8px 12px; }
+.race-bar .row { gap: 8px 12px; }
+.race-bar select { min-width: 16rem; }
+#race-status { margin: 0; }
+.tempo { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--ink-soft); cursor: pointer; }
+.tempo input { accent-color: var(--accent); width: 15px; height: 15px; margin: 0; }
+#race-status.err { color: var(--accent); }
+
+.drop-hint {
+  position: fixed; inset: 10px; z-index: 10; display: grid; place-items: center;
+  border: 2px dashed var(--accent); border-radius: 4px; background: rgba(12, 9, 7, 0.82);
+  color: var(--ink); font-size: 1.2rem; pointer-events: none;
+}
+.drop-hint[hidden] { display: none; }
