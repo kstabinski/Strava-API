@@ -820,6 +820,9 @@
   let octave = 4;
   // Computer keyboard, laid out like Ableton's: A W S E D F T G Y H U J K O L P ;
   const QWERTY = "awsedftgyhujkolp;";
+  // In a plugin host, notes come only from the host (its MIDI, and its own computer keyboard when
+  // that's switched on there), so the computer keyboard doesn't play the synth directly.
+  const COMPUTER_KEYS = !(HOST && HOST.computerKeyboard === false);
   const NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
   const keysBox = $("syn-keys");
   // The full 88-key piano, A0 to C8. The octave buttons and Z/X only move which keys the
@@ -839,7 +842,7 @@
   }
   function markRange() {
     const first = 12 * (octave + 1), last = first + QWERTY.length - 1;
-    keysBox.querySelectorAll(".key").forEach((k) => { const n = +k.dataset.note; k.classList.toggle("qw", n >= first && n <= last); });
+    keysBox.querySelectorAll(".key").forEach((k) => { const n = +k.dataset.note; k.classList.toggle("qw", COMPUTER_KEYS && n >= first && n <= last); });
     $("syn-oct").textContent = `Keys C${octave}\u2013E${octave + 1}`;
   }
   // Mouse and touch: press a key, or hold and slide across the piano for a glissando.
@@ -871,7 +874,7 @@
   let compVel = 100;   // computer-keyboard velocity, changed with C and V like Ableton
   const typing = (t) => t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable);
   window.addEventListener("keydown", (e) => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
+    if (!COMPUTER_KEYS || e.repeat || e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return;
     const key = e.key.toLowerCase();
     if (key === "c" || key === "v") { compVel = Math.max(1, Math.min(127, compVel + (key === "v" ? 20 : -20))); showVel(compVel / 127); return; }
     if (key === "z") { allOff(); held.clear(); octave = Math.max(0, octave - 1); markRange(); return; }

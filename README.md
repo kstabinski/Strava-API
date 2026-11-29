@@ -20,6 +20,8 @@ Every wavetable is saved twice: `<name>.wav` for Vital and `<name>_serum.wav` fo
 | `run_wavetables.py` | The shared wavetable code (both modes) |
 | `serum_wavetable.py` | Writes Serum-compatible `.wav` files and converts existing Vital ones |
 | `explorer/` + `make_explorer_data.py` | An interactive page that shows how progress mode turns a run into frames |
+| `make_waverunner_data.py` | Builds the races for the Waverunner synth (website and plugin) from GPX files or Strava |
+| `apple_health_routes.py` | Turns chosen workouts from an Apple Health export into small GPX files, with heart rate, ends trimmed and dates removed |
 
 ## Quick start without the Strava API
 
@@ -71,3 +73,14 @@ To put it on a website, upload `index.html` and `data.json` to the same folder o
 ```html
 <iframe src="https://YOUR-PAGE-URL/explorer/" width="100%" height="1700" style="border:0" title="Route Wave Explorer"></iframe>
 ```
+
+## Workouts from Apple Health
+
+Apple Health's export (Health app > your picture > Export All Health Data) unzips to a folder with `export.xml`, which can be gigabytes and holds every reading your phone and watch ever made, and `workout-routes/`, one GPX per workout but without heart rate. `apple_health_routes.py` reads that folder on your own computer and writes a small GPX for each workout you choose. Each file has heart rate from `export.xml`, rough cadence where the watch recorded it, the first and last 300 m cut off, and the date replaced by 2000-01-01, with the timing kept. Only those files need sharing.
+
+```bash
+python3 apple_health_routes.py ~/Downloads/apple_health_export --list
+python3 apple_health_routes.py ~/Downloads/apple_health_export --pick 2025-06-14 --out ~/Desktop/waverunner-routes
+```
+
+`--type hiking` (or running, cycling, walking) narrows the list; a day with two workouts takes the start time too (`--pick 2025-06-14T07:05`); `--trim 0` keeps the ends and `--keep-dates` the real times.

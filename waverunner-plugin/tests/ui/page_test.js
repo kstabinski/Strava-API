@@ -63,7 +63,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your run"; }), "loading a GPX is the run menu's last choice");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
   const menuW = await page.$eval("#race", (s) => s.getBoundingClientRect().width);
-  check(menuW > 120 && menuW < 220, "the run menu is as wide as the race it shows (" + Math.round(menuW) + " px)");
+  check(menuW > 60 && menuW < 140, "the run menu is as wide as the race it shows (" + Math.round(menuW) + " px)");
+  const names = await page.$$eval("#race optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
+  check(names.join("|") === "Cherry Blossom=Cherry Blossom 10 Miler|Eugene=Eugene Marathon|Marine Corps=Marine Corps Marathon|Philly=Philly Marathon", "races are named without their distance, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
     const g = r.querySelector(".patch-group"), at = (sel) => [...r.querySelectorAll("button, select")].findIndex((x) => x.matches(sel));
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
@@ -137,8 +139,12 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   m = await sent();
   const params = m.filter((x) => x.type === "params").map((x) => JSON.parse(x.json));
   check(params.length >= 1 && params[params.length - 1].pos > 0.5, "dragging Position sends the new patch");
-  await page.keyboard.press("a");   // computer keyboard plays too
-  check((await sent()).some((x) => x.type === "noteOn" && x.note === 60), "computer keyboard A plays C4");
+  // Notes come only from the host: the window's own computer keyboard plays nothing (Ableton's
+  // Computer MIDI Keyboard, when it's on, reaches the synth as MIDI).
+  await page.click(".syn-title-row h2");
+  await clearSent();
+  for (const k of ["a", "w", "z", "x", "c", "v", "k"]) await page.keyboard.press(k);
+  check(!(await sent()).some((x) => x.type === "noteOn"), "the computer keyboard doesn't play the synth in the plugin");
 
   console.log("Shows what the plugin sends");
   const cutDial = page.locator("#syn-mods .k-dial").first();
@@ -177,8 +183,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67], vels: [0.25, 1] }));
   const shades = await page.$$eval('.key[data-note="48"], .key[data-note="67"]', (k) => k.map((x) => getComputedStyle(x).backgroundColor));
   check(shades[0] !== shades[1], "shaded by how hard they were played (" + shades.join(" vs ") + ")");
-  const qw = await page.$eval(".key.white.qw", (k) => [getComputedStyle(k).backgroundColor, getComputedStyle(k).boxShadow]);
-  check(qw[0] === "rgb(233, 220, 203)" && /inset/.test(qw[1]), "the computer keyboard's range is an underline, not a tint");
+  check((await page.$$(".key.qw")).length === 0, "and the piano marks no computer-keyboard range");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[67]", "and go out when released");
   const gpxTrack = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "data/waverunner.json"), "utf8")).runs[0].track);

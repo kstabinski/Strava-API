@@ -35,6 +35,7 @@
     grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
     macroDests: true,   // the LFOs and the mod envelope can turn the macros
     typedValues: true,  // double-click a knob's value to type one
+    computerKeyboard: false,   // notes come only from the host (Ableton's own computer keyboard included)
     send(m) {
       if (m.type === "params") {
         const { cap, ...p } = m.p, edited = !wholePatch && lastPatch && JSON.stringify(p) !== JSON.stringify(lastPatch);
@@ -83,13 +84,16 @@
   const W = () => window.WaverunnerCore;
   // One menu for the run: the built-in races, then your own (the GPX you loaded, and loading one).
   const LOAD = "load-gpx";
+  // The menu names a race by its name or place, without the distance ("Cherry Blossom 10 Miler"
+  // is "Cherry Blossom"), to keep the header short. The full name is the choice's tooltip.
+  const shortName = (name) => String(name).replace(/\s+(half[ -]marathon|marathon|ultra|\d+(?:\.\d+)?\s*(?:-?\s*milers?|-?\s*miles?|k|km))$/i, "").trim() || String(name);
   function fillRaces() {
     const sel = $("race");
     sel.textContent = "";
     const group = (label) => { const g = document.createElement("optgroup"); g.label = label; sel.appendChild(g); return g; };
     const option = (parent, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; parent.appendChild(o); };
     const races = group("My races");
-    for (const r of runs) option(races, "race:" + r.id, r.day);
+    for (const r of runs) { option(races, "race:" + r.id, shortName(r.day)); races.lastChild.title = r.day; }
     const yours = group("Your run");
     if (gpx) option(yours, "gpx", `Your GPX: ${gpx.day}`);
     option(yours, LOAD, "Load a GPX file\u2026");
