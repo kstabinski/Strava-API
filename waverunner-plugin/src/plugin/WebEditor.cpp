@@ -57,7 +57,7 @@ WebEditor::WebEditor(WaverunnerProcessor& p)
     web_.goToURL(juce::WebBrowserComponent::getResourceProviderRoot());
     setResizable(true, true);
     setResizeLimits(760, 520, 2600, 2400);
-    setSize(1180, 860);
+    setSize(1180, 880);   // the synth at about full size (it scales to fit any size)
     startTimerHz(30);
 }
 

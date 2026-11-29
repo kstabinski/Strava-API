@@ -66,18 +66,18 @@ void UiBridge::sendRace() {
     emit_(raceMessage());
 }
 
-void UiBridge::sendHostTempo() {
-    hostTempoShown_ = proc_.state().getRawParameterValue("hostTempo")->load() > 0.5f ? 1 : 0;
-    emit_(object({{"type", "hostTempo"}, {"on", hostTempoShown_ == 1}}));
-}
-
 void UiBridge::writeFromPage(const Params& p) {
     const auto& defs = ParamTable::get().defs();
     const auto now = juce::Time::getMillisecondCounter();
     for (size_t i = 0; i < defs.size(); ++i) {
         auto* param = proc_.state().getParameter(defs[i].id);
-        const float norm = param->convertTo0to1(juce::jlimit(defs[i].min, defs[i].max, float(defs[i].get(p))));
-        if (std::abs(norm - param->getValue()) < 1e-7f) continue;
+        // Compare values, not 0..1 positions: a stepped control (octave, voices) automated to an
+        // in-between position already stands for this value, and rewriting it would record
+        // automation just for opening the window.
+        const float target = juce::jlimit(defs[i].min, defs[i].max, float(defs[i].get(p)));
+        const float current = param->convertFrom0to1(param->getValue());
+        if (std::abs(target - current) <= 1e-6f * std::max(1.0f, std::abs(target))) continue;
+        const float norm = param->convertTo0to1(target);
         if (!inGesture_[i]) { param->beginChangeGesture(); inGesture_[i] = true; }
         param->setValueNotifyingHost(norm);
         touched_[i] = now;
@@ -132,15 +132,11 @@ void UiBridge::handle(const juce::var& m) {
         const auto f = storageFile();
         f.getParentDirectory().createDirectory();
         if (!f.replaceWithText(juce::String(all.dump()))) say("Couldn't save to " + f.getFullPathName(), true);
-    } else if (type == "hostTempo") {
-        if (auto* p = proc_.state().getParameter("hostTempo")) p->setValueNotifyingHost(bool(m["on"]) ? 1.0f : 0.0f);
-        sendHostTempo();
     } else if (type == "ready") {
         // The page has (re)loaded: give it everything.
         known_ = currentPatch(proc_.state());
         emit_(object({{"type", "patch"}, {"json", juce::String(known_)}}));
         sendRace();
-        sendHostTempo();
         const auto err = proc_.lastError();
         errorShown_ = err;
         if (err.isNotEmpty()) say(err, true);
@@ -152,8 +148,10 @@ void UiBridge::tick() {
     const auto s = proc_.engineState();
     juce::Array<juce::var> lfos;
     for (size_t i = 0; i < 4; ++i) lfos.add(s.lfoShown[i] ? pair(s.lfoPhase[i], s.lfoValue[i]) : juce::var());
+    juce::Array<juce::var> notes;   // keys held from Ableton (or the window), to light up on the piano
+    for (int n = 0; n < 128; ++n) if (proc_.keyDown(n)) notes.add(n);
     emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"lfos", lfos},
-                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}}));
+                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes}}));
 
     // Parameters the host changed.
     const auto cur = currentPatch(proc_.state());
@@ -162,8 +160,6 @@ void UiBridge::tick() {
         emit_(object({{"type", "patch"}, {"json", juce::String(cur)}}));
     }
     if (proc_.raceVersion() != raceShown_) sendRace();
-    const int hostTempo = proc_.state().getRawParameterValue("hostTempo")->load() > 0.5f ? 1 : 0;
-    if (hostTempo != hostTempoShown_) sendHostTempo();
     const auto err = proc_.lastError();
     if (err != errorShown_) { errorShown_ = err; if (err.isNotEmpty()) say(err, true); }
     endGestures(false);

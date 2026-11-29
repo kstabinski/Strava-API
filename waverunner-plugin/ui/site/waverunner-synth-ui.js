@@ -347,15 +347,16 @@
     scopes.length = 0; allKnobs.length = 0;
 
     let lastGrain = P.grain;
-    glob.append(
+    glob.append(...[
       knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
       knob({ label: "Grain", big: true, min: 0.01, max: 0.4, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
       knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
       knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: (x) => (x < 0.001 ? "Off" : sec(x)) }),
-      knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: String }),
+      // In the plugin, the project's tempo sets the BPM.
+      HOST ? null : knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: String }),
       knob({ label: "Master", min: 0, max: 1, def: INIT.master, get: () => P.master, set: (v) => { P.master = v; }, fmt: pct }),
       select("Voices", VOICES, () => P.voices, (v) => { P.voices = v; if (engine.node) engine.node.port.postMessage({ type: "allOff" }); }),
-    );
+    ].filter(Boolean));
     onChange = () => { if (P.grain !== lastGrain) { lastGrain = P.grain; requestTables(120); } };
 
     OSC.forEach((O, k) => {

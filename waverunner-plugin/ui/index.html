@@ -9,18 +9,15 @@
 <link rel="stylesheet" href="plugin.css">
 </head>
 <body>
-<!-- The plugin window: the race bar, then the website's synth (site/synth-section.html, loaded by host.js). -->
+<!-- The plugin window: the website's synth (site/synth-section.html, loaded by host.js). host.js
+     moves the race controls into the synth's header and the status line beside its title. -->
 <main class="app plugin">
-  <section class="panel race-bar" aria-label="Choose a run">
-    <div class="row">
-      <span class="label">Run</span>
-      <select id="race" aria-label="Race"></select>
-      <button type="button" id="gpx">Load GPX&hellip;</button>
-      <button type="button" id="paste" title="Load a patch from a Waverunner link you've copied">Paste link</button>
-      <label class="tempo" title="Synced LFOs and the delay follow the host's tempo. Turn this off to use the BPM knob."><input type="checkbox" id="host-tempo" checked> Host tempo</label>
-      <span class="cap" id="race-status" aria-live="polite">Loading&hellip;</span>
-    </div>
-  </section>
+  <div class="race-tools" id="race-tools" role="group" aria-label="Choose a run">
+    <select id="race" aria-label="Race"></select>
+    <button type="button" id="gpx">Load GPX&hellip;</button>
+    <button type="button" id="paste" title="Load a patch from a Waverunner link you've copied">Paste link</button>
+  </div>
+  <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
   <div id="synth-slot"></div>
 </main>
 <div class="drop-hint" id="drop-hint" hidden>Drop a GPX file to play your run</div>

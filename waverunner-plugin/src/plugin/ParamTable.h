@@ -41,11 +41,9 @@ public:
     explicit ParamReader(const juce::AudioProcessorValueTreeState& state);
     // Overwrites every parameter-backed field of p.
     void read(Params& p) const;
-    bool hostTempo() const { return hostTempo_ && hostTempo_->load() > 0.5f; }
 
 private:
     std::vector<std::atomic<float>*> raw_;
-    std::atomic<float>* hostTempo_ = nullptr;
 };
 
 // Message thread: sets every parameter to the patch's values (and tells the host).

@@ -62,6 +62,11 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check((await page.$$eval("#race option", (o) => o.length)) === 4, "four built-in races");
   check(await page.getAttribute("#syn-global-knobs .k-dial >> nth=0", "aria-valuenow") === "0.42", "Position comes from the plugin's patch");
   check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
+  check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("BPM"), "no BPM knob (the project's tempo sets it)");
+  check(!(await page.isVisible(".syn-play > .row")) && !(await page.isVisible(".syn-info")), "just the piano, no help text");
+  check(await page.$eval(".syn-sub-row", (r) => !!r.querySelector("#race")), "race picker is in the synth's header");
+  const fits = await page.evaluate(() => document.querySelector("main").getBoundingClientRect().bottom <= innerHeight + 1);
+  check(fits, "the whole synth fits the window without scrolling");
   check((await sent()).some((m) => m.type === "params"), "sends its patch to the plugin on start");
   check((await page.$$eval("#syn-preset option", (o) => o.map((x) => x.textContent))).includes("Mine"), "user presets come from the plugin");
   await page.waitForFunction(() => /Position 42%/.test(document.querySelector("#syn-readout").textContent));
@@ -105,6 +110,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [[0.25, 0], null, [0.5, 0.1], [0.1, -0.5]], env1: [2, 0.7], env2: [3, 0.2] }));
   await page.waitForFunction(() => /Position 80%/.test(document.querySelector("#syn-readout").textContent));
   check(true, "engine state moves the readout");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
+  check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[48,67]", "notes from the host light the piano");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [67] }));
+  check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[67]", "and go out when released");
   const gpxTrack = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "data/waverunner.json"), "utf8")).runs[0].track);
   await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Morning Run", km: 16.2, track }), gpxTrack);
   check(await page.inputValue("#race") === "gpx", "a loaded GPX shows in the race picker");
@@ -127,6 +136,27 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(store && store.key === "waverunner-user-presets" && "Test patch" in JSON.parse(store.value), "saving a preset stores it in the plugin");
   const copy = m.find((x) => x.type === "copy");
   check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
+  check(/Link copied/.test(await page.textContent("#race-status")), "the synth's messages show in the status line");
+  for (const [w, h] of [[900, 640], [1600, 1000]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(200);
+    const ok = await page.evaluate(() => document.querySelector("main").getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
+    check(ok, `fits a ${w}x${h} window too`);
+    // Scaled, the mouse still lands where it should: a key plays its own note, harder lower down...
+    await clearSent();
+    const k = await page.locator('.key[data-note="72"]').boundingBox();
+    await page.mouse.move(k.x + k.width / 2, k.y + k.height * 0.92); await page.mouse.down(); await page.mouse.up();
+    const hit = (await sent()).find((x) => x.type === "noteOn");
+    check(hit && hit.note === 72 && hit.vel > 0.75, `${w}x${h}: clicking C5 low on the key plays C5 hard (got ${hit && hit.note} at ${hit && hit.vel})`);
+    // ...and dragging the filter graph to the right raises the cutoff.
+    await clearSent();
+    const g = await page.locator(".fgraph").boundingBox();
+    await page.mouse.move(g.x + g.width * 0.3, g.y + g.height * 0.5); await page.mouse.down();
+    await page.mouse.move(g.x + g.width * 0.8, g.y + g.height * 0.5, { steps: 4 }); await page.mouse.up();
+    const cuts = (await sent()).filter((x) => x.type === "params").map((x) => JSON.parse(x.json).filter.cutoff);
+    check(cuts.length > 1 && cuts[cuts.length - 1] > cuts[0] * 4, `${w}x${h}: dragging the filter graph right raises the cutoff (${cuts[0]} to ${cuts[cuts.length - 1]})`);
+  }
+  await page.setViewportSize({ width: 1180, height: 900 });
 
   if (process.argv[2]) {
     await page.evaluate(() => window.scrollTo(0, 0));

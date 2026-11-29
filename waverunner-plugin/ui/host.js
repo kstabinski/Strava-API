@@ -8,9 +8,9 @@
    Messages, all on the event "waverunner":
      page -> plugin   params {json}, noteOn {note, vel}, noteOff {note}, allOff, bend {value},
                       wheel {value}, race {id}, chooseGpx, gpxText {name, text}, pasteLink,
-                      copy {text}, store {key, value}, hostTempo {on}, ready
-     plugin -> page   state {...}, patch {json}, race {key, label, km, track?}, status {text, error?},
-                      hostTempo {on}
+                      copy {text}, store {key, value}, ready
+     plugin -> page   state {..., notes: [held keys]}, patch {json}, race {key, label, km, track?},
+                      status {text, error?}
 */
 (() => {
   "use strict";
@@ -101,7 +101,7 @@
     }
     current = m.key;
     fillRaces();
-    say(`${run.day}, ${run.km.toFixed(1)} km`);
+    say("");
     window.dispatchEvent(new CustomEvent("waverunner:run", { detail: run }));
   }
   function say(text, error) {
@@ -110,15 +110,38 @@
     s.classList.toggle("err", !!error);
   }
 
+  // ---- notes from Ableton on the piano --------------------------------------------------------
+  let lit = new Set();
+  function showKeys(notes) {
+    const now = new Set(notes);
+    for (const n of lit) if (!now.has(n)) { const k = document.querySelector(`.key[data-note="${n}"]`); if (k) k.classList.remove("midi"); }
+    for (const n of now) if (!lit.has(n)) { const k = document.querySelector(`.key[data-note="${n}"]`); if (k) k.classList.add("midi"); }
+    lit = now;
+  }
+
+  // ---- fit the window -------------------------------------------------------------------------
+  // The synth is laid out at the website's desktop width (1180 px, plugin.css) and scaled to fill
+  // the window: down when the window is smaller, up when it's bigger, so nothing ever scrolls.
+  // A transform scales text and boxes together in every web view (CSS zoom doesn't in WebKit,
+  // which keeps small text from shrinking, so labels overlap).
+  let fitQueued = false;
+  function fit() {
+    fitQueued = false;
+    const main = document.querySelector("main"), w = main.offsetWidth, h = main.offsetHeight;
+    const z = Math.max(0.4, Math.min(2, (window.innerWidth - 2) / w, (window.innerHeight - 2) / h));
+    main.style.transform = `translate(${Math.max(0, (window.innerWidth - w * z) / 2).toFixed(1)}px, 0) scale(${z.toFixed(4)})`;
+  }
+  const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fit); } };
+  window.addEventListener("resize", queueFit);
+
   // ---- messages from the plugin ---------------------------------------------------------------
   let pendingRace = first("race") || null;
   function fromPlugin(m) {
     if (!m || typeof m !== "object") return;
-    if (m.type === "state") { if (host.onState) host.onState(m); }
+    if (m.type === "state") { if (host.onState) host.onState(m); showKeys(m.notes || []); }
     else if (m.type === "patch") { patchJson = m.json; if (host.setPatch) host.setPatch(JSON.parse(m.json)); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
-    else if (m.type === "hostTempo") $("host-tempo").checked = !!m.on;
   }
   if (backend) backend.addEventListener("waverunner", fromPlugin);
   host.receive = fromPlugin;   // for tests without the plugin
@@ -130,7 +153,6 @@
   });
   $("gpx").addEventListener("click", () => toPlugin({ type: "chooseGpx" }));
   $("paste").addEventListener("click", () => toPlugin({ type: "pasteLink" }));
-  $("host-tempo").addEventListener("change", (e) => toPlugin({ type: "hostTempo", on: e.target.checked }));
 
   // Drop a GPX file anywhere on the window.
   let dragDepth = 0;
@@ -162,6 +184,11 @@
     try {
       const section = await (await fetch("site/synth-section.html")).text();
       $("synth-slot").outerHTML = section;
+      // The race controls go in the synth's header, beside the position readout (instead of the
+      // website's "What do these do?"), and the status beside its title.
+      const info = document.querySelector(".syn-info");
+      if (info) info.replaceWith($("race-tools")); else document.querySelector(".syn-sub-row").appendChild($("race-tools"));
+      document.querySelector(".syn-title-row h2").after($("race-status"));
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
       const data = await (await fetch("waverunner.json")).json();
@@ -170,6 +197,11 @@
       if (pendingRace) showRace(pendingRace);
       pendingRace = null;
       toPlugin({ type: "ready" });
+      // The synth's own messages (preset saved, link copied...) show in the same status line.
+      const synStatus = $("syn-status");
+      new MutationObserver(() => { if (synStatus.textContent) say(synStatus.textContent); }).observe(synStatus, { childList: true, characterData: true, subtree: true });
+      new ResizeObserver(queueFit).observe(document.querySelector("main"));
+      queueFit();
     } catch (err) {
       say("The interface didn't load: " + err.message, true);
     }

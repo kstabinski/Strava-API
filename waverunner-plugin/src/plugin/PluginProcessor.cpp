@@ -194,10 +194,11 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
 
     reader_.read(params_);
     params_.cap = 8;
-    if (reader_.hostTempo())
-        if (auto* head = getPlayHead())
-            if (auto pos = head->getPosition())
-                if (auto bpm = pos->getBpm(); bpm && *bpm > 0) params_.bpm = *bpm;
+    // Synced LFOs and the delay follow the project's tempo (120 if the host doesn't say).
+    params_.bpm = 120;
+    if (auto* head = getPlayHead())
+        if (auto pos = head->getPosition())
+            if (auto bpm = pos->getBpm(); bpm && *bpm > 0) params_.bpm = *bpm;
     if (params_.voices != lastVoices_) { engine_->allOff(); lastVoices_ = params_.voices; }
     engine_->setParams(params_);
     grainNow_.store(float(params_.grain));
@@ -223,6 +224,12 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     }
     if (from < n) render(L + from, R ? R + from : nullptr, n - from);
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear(ch, 0, n);
+
+    std::array<uint64_t, 2> keys{};
+    for (size_t note = 0; note < 128; ++note)
+        if (down_[note] || held_[note]) keys[note / 64] |= uint64_t(1) << (note % 64);
+    keysShown_[0].store(keys[0], std::memory_order_relaxed);
+    keysShown_[1].store(keys[1], std::memory_order_relaxed);
 
     const juce::SpinLock::ScopedTryLockType l(stateLock_);
     if (l.isLocked()) shown_ = engine_->state();
@@ -284,6 +291,11 @@ void WaverunnerProcessor::playInterfaceEvents() {
     };
     for (int i = 0; i < r.blockSize1; ++i) play(uiQueue_[size_t(r.startIndex1 + i)]);
     for (int i = 0; i < r.blockSize2; ++i) play(uiQueue_[size_t(r.startIndex2 + i)]);
+}
+
+bool WaverunnerProcessor::keyDown(int note) const {
+    if (note < 0 || note > 127) return false;
+    return (keysShown_[size_t(note / 64)].load(std::memory_order_relaxed) >> (note % 64)) & 1;
 }
 
 EngineState WaverunnerProcessor::engineState() const {
@@ -389,7 +401,6 @@ void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     for (auto* p : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p)) exact.set(rp->paramID.toStdString(), double(rp->getValue()));
     s.set("params", exact);
-    s.set("hostTempo", state_.getRawParameterValue("hostTempo")->load() > 0.5f);
     Json race = Json::object();
     {
         const juce::ScopedLock l(raceLock_);
@@ -414,7 +425,6 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     }
     if (s["plugin"].asString() != "Waverunner") return;
     writeParams(state_, Params::fromJson(s["patch"], Params::init()));
-    if (auto* p = state_.getParameter("hostTempo")) p->setValueNotifyingHost(s["hostTempo"].asBool(true) ? 1.0f : 0.0f);
     for (const auto& [id, v] : s["params"].members())
         if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));

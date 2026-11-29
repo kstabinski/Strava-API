@@ -45,7 +45,6 @@ private:
     void writeFromPage(const Params& p);
     void endGestures(bool all);
     void sendRace();
-    void sendHostTempo();
 
     WaverunnerProcessor& proc_;
     Emit emit_;
@@ -53,7 +52,6 @@ private:
     std::string known_;             // the patch the page has
     int raceShown_ = -1;
     juce::String errorShown_;
-    int hostTempoShown_ = -1;
     std::vector<bool> inGesture_;
     std::vector<juce::uint32> touched_;
 };

@@ -83,6 +83,7 @@ public:
     enum class UiEvent : uint8_t { NoteOn, NoteOff, AllOff, Bend, Wheel };
     void fromInterface(UiEvent type, int note = 0, float value = 0);
     EngineState engineState() const;                            // last block's position, voices, etc.
+    bool keyDown(int note) const;                               // held, by a key or the sustain pedal (any thread)
 
     // For tests: make the engine's analog drift and noise repeatable, and see whether the
     // engine has the tables for the current race and Grain.
@@ -132,6 +133,7 @@ private:
     VoiceMode lastVoices_ = VoiceMode::Poly8;
     bool sustain_ = false;
     std::array<bool, 128> down_{}, held_{};    // keys down; notes kept on by the sustain pedal
+    std::array<std::atomic<uint64_t>, 2> keysShown_{};   // down_ | held_ as bits, for the interface
     mutable juce::SpinLock stateLock_;
     EngineState shown_;
 

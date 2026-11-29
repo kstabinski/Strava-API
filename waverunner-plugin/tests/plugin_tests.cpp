@@ -120,8 +120,10 @@ int main() {
             const double d = patchDiff(got, want, "", where);
             CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
         }
-        CHECK(ParamTable::get().defs().size() == 125, "expected 125 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 126, "expected 126 host parameters, got %d", p->getParameters().size());
+        // Every patch field except BPM: the project's tempo sets that.
+        CHECK(ParamTable::get().defs().size() == 124, "expected 124 patch parameters, got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 124, "expected 124 host parameters, got %d", p->getParameters().size());
+        CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
 
     std::printf("Processor vs engine, and sample-accurate MIDI\n");
@@ -131,7 +133,6 @@ int main() {
             // so the processor's engine starts from the same state as the one below.
             auto p = std::make_unique<WaverunnerProcessor>();
             p->applyPreset(preset);
-            setParam(*p, "hostTempo", 0);
             p->setPlayConfigDetails(0, 2, 48000, 128);
             p->prepareToPlay(48000, 128);
             CHECK(p->tablesReady(), "prepareToPlay didn't wait for the tables");
@@ -317,8 +318,13 @@ int main() {
         } counter;
         for (auto* q : p->getParameters()) q->addListener(&counter);
 
+        // A stepped control left at an in-between position by automation (octave +1.4 means +1).
+        p->state().getParameter("osc1Oct")->setValueNotifyingHost(0.73f);
+        counter.changes.clear();
+        bridge.handle(msg({{"type", "params"}, {"json", juce::String(paramsFrom(p->state()).toJson().dump())}}));
+        CHECK(counter.changes.empty(), "the page sending back the plugin's own patch changes nothing (%zu did)", counter.changes.size());
         bridge.handle(msg({{"type", "ready"}}));
-        CHECK(of("patch").size() == 1 && of("race").size() == 1 && of("hostTempo").size() == 1, "ready: patch, race and host tempo sent");
+        CHECK(of("patch").size() == 1 && of("race").size() == 1, "ready: patch and race sent");
         CHECK(of("race")[0]["key"].toString() == "race:cherry-blossom", "ready: the current race");
 
         // The page turns the cutoff knob: only Cutoff changes, inside a gesture, and nothing comes back.
@@ -356,6 +362,30 @@ int main() {
         p->processBlock(buf, none);
         CHECK(p->engineState().env1Stage == 4, "all notes off releases it");
 
+        // Notes from Ableton light up the piano: held keys go to the page with the engine state.
+        juce::MidiBuffer chord;
+        for (int note : {48, 60, 67}) chord.addEvent(juce::MidiMessage::noteOn(1, note, 0.7f), 5);
+        p->processBlock(buf, chord);
+        sent.clear();
+        bridge.tick();
+        auto held = [&] { std::vector<int> v; for (auto& n : *of("state").back()["notes"].getArray()) v.push_back(int(n)); return v; };
+        CHECK((held() == std::vector<int>{48, 60, 67}), "held notes sent to the page");
+        juce::MidiBuffer pedal;
+        pedal.addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), 0);
+        pedal.addEvent(juce::MidiMessage::noteOff(1, 48), 1);
+        pedal.addEvent(juce::MidiMessage::noteOff(1, 60), 2);
+        p->processBlock(buf, pedal);
+        sent.clear();
+        bridge.tick();
+        CHECK((held() == std::vector<int>{48, 60, 67}), "notes held by the sustain pedal stay lit");
+        juce::MidiBuffer up;
+        up.addEvent(juce::MidiMessage::controllerEvent(1, 64, 0), 0);
+        up.addEvent(juce::MidiMessage::noteOff(1, 67), 1);
+        p->processBlock(buf, up);
+        sent.clear();
+        bridge.tick();
+        CHECK(held().empty(), "and go out when released"); 
+
         // Races and GPX.
         sent.clear();
         bridge.handle(msg({{"type", "race"}, {"id", "philly"}}));
@@ -373,8 +403,6 @@ int main() {
         // Saved presets go to a file shared by every copy of the plugin.
         bridge.handle(msg({{"type", "store"}, {"key", "waverunner-user-presets"}, {"value", "{\"A\":{}}"}}));
         CHECK(Json::parse(UiBridge::storageJson().toStdString())["waverunner-user-presets"].asString() == "{\"A\":{}}", "presets saved to the file");
-        bridge.handle(msg({{"type", "hostTempo"}, {"on", false}}));
-        CHECK(p->state().getRawParameterValue("hostTempo")->load() < 0.5f, "host tempo switch");
         bridge.handle(msg({{"type", "params"}, {"json", "not json"}}));
         bridge.handle(msg({{"type", "nonsense"}}));
         CHECK(true, "junk messages are ignored");

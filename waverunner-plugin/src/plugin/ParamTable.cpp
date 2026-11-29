@@ -80,7 +80,6 @@ ParamTable::ParamTable() {
     num("grain", "Grain", 0.01f, 0.4f, Curve::Log, FIELD(grain), [](float v) { return juce::String(v * 100, v < 0.1f ? 1 : 0) + "%"; });
     num("analog", "Analog", 0, 1, Curve::Linear, FIELD(analog), pct);
     num("glide", "Glide", 0, 1, Curve::Linear, FIELD(glide), [](float v) { return v < 0.001f ? juce::String("Off") : sec(v); });
-    integer("bpm", "BPM", 40, 240, IFIELD(bpm), plain);
     num("master", "Master", 0, 1, Curve::Linear, FIELD(master), pct);
     choice("voices", "Voices", kVoices, EFIELD(voices, VoiceMode));
 
@@ -202,8 +201,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamTable::layout() const {
         const juce::String g = defs_[i].group;
         auto group = std::make_unique<juce::AudioProcessorParameterGroup>(g.removeCharacters(" ").toLowerCase(), g, " | ");
         for (; i < defs_.size() && defs_[i].group == g; ++i) group->addChild(make(defs_[i]));
-        if (g == "Global")   // not part of a patch: follow the host's tempo for synced LFOs and the delay
-            group->addChild(std::make_unique<juce::AudioParameterBool>(juce::ParameterID{"hostTempo", 1}, "Use host tempo", true));
         layout.add(std::move(group));
     }
     return layout;
@@ -211,7 +208,6 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamTable::layout() const {
 
 ParamReader::ParamReader(const juce::AudioProcessorValueTreeState& state) {
     for (const auto& d : ParamTable::get().defs()) raw_.push_back(state.getRawParameterValue(d.id));
-    hostTempo_ = state.getRawParameterValue("hostTempo");
 }
 
 void ParamReader::read(Params& p) const {
