@@ -959,6 +959,8 @@
     if (pr) applyPatch(merge(INIT, pr));
   });
   fillPresets();
+  // A host that changes the stored presets itself (the plugin's Undo) redraws the menu with this.
+  if (HOST) HOST.refreshPresets = fillPresets;
 
   const form = $("syn-save-form"), actions = root.querySelector(".syn-actions");
   $("syn-save").addEventListener("click", () => {

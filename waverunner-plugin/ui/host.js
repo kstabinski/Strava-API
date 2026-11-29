@@ -660,16 +660,22 @@
   pop.addEventListener("keyup", (e) => e.stopPropagation());
   document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !$("share-wrap").contains(e.target)) openShare(false); });
 
-  // ---- Undo: Randomize, a preset, a pasted link ---------------------------------------------------
+  // ---- Undo: Randomize, a preset, a pasted link; deleting or saving over your preset ---------------
   // Each replaces the whole patch at once (in Ableton's own undo every knob is a step of its own),
   // so the status line offers Undo for a few seconds after. Undo steps back through a run of them
   // (Randomize, Randomize, Randomize...) and Redo forward again. Turning a knob in between means
   // you're keeping what you have: the offer goes, rather than undo your change with it.
+  // Deleting one of your presets, or saving over one, can be undone the same way. Those steps
+  // touch only that one preset (never the patch, or presets saved since), so a knob turned later
+  // leaves them in place.
   const undo = (() => {
-    const back = [], fwd = [], SHOW_MS = 8000, MAX = 30;
+    const back = [], fwd = [], SHOW_MS = 8000, MAX = 30, USER = "waverunner-user-presets";
     const sel = () => $("syn-preset");
     let presetNow = "", timer = 0, held = false, link = null;
     const snap = (what) => ({ patch: JSON.parse(JSON.stringify(lastPatch)), preset: presetNow, what });
+    const mine = () => { try { const u = JSON.parse(host.storage.getItem(USER) || "{}"); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
+    // One of your presets as it is now (null: there's none of that name), to put back later.
+    const snapPreset = (name, what) => { const u = mine(); return { name, value: Object.prototype.hasOwnProperty.call(u, name) ? JSON.stringify(u[name]) : null, preset: sel().value, what }; };
     function show() {
       $("undo").hidden = !back.length; $("redo").hidden = !fwd.length;
       clearTimeout(timer);
@@ -680,9 +686,23 @@
       if ($("status-line").contains(document.activeElement) && document.activeElement.matches(".undo-btn")) sel().focus();
       $("undo").hidden = $("redo").hidden = true;
     }
-    function forget() { back.length = fwd.length = 0; link = null; hide(); }
-    function did(before) { back.push(before); if (back.length > MAX) back.shift(); fwd.length = 0; show(); }
+    function forget() {
+      // A preset deleted or saved over just now stays undoable; older steps go with the rest.
+      const keep = (a) => { const k = a.filter((s) => s.name !== undefined && Date.now() - s.at < SHOW_MS); a.length = 0; a.push(...k); };
+      keep(back); keep(fwd); link = null;
+      if (back.length || fwd.length) show(); else hide();
+    }
+    function did(before) { before.at = Date.now(); back.push(before); if (back.length > MAX) back.shift(); fwd.length = 0; show(); }
     function apply(s) {
+      if (s.name !== undefined) {   // one of your presets: put it back as it was (or take it away again)
+        const u = mine();
+        if (s.value === null) delete u[s.name]; else u[s.name] = JSON.parse(s.value);
+        host.storage.setItem(USER, JSON.stringify(u));
+        if (host.refreshPresets) host.refreshPresets(s.preset);
+        const p = sel(); if (p.value !== s.preset) p.value = "";
+        presetNow = p.value; $("syn-del").hidden = !presetNow.startsWith("u:");
+        return;
+      }
       lastPatch = s.patch; patchJson = JSON.stringify(s.patch);
       wholePatch = true;
       try { if (host.setPatch) host.setPatch(JSON.parse(patchJson)); } finally { wholePatch = false; }
@@ -694,7 +714,8 @@
     }
     function step(from, to, verb) {
       const s = from.pop(); if (!s) return;
-      to.push(snap(s.what)); apply(s);
+      const other = s.name !== undefined ? snapPreset(s.name, s.what) : snap(s.what);
+      other.at = Date.now(); to.push(other); apply(s);
       say(`${verb} ${s.what}.`);
       show();
     }
@@ -718,6 +739,30 @@
           const o = sel().selectedOptions[0], name = o && o.value ? o.textContent : "";
           if (before && name) { before.what = `loading \u201c${name}\u201d`; did(before); say(`Loaded \u201c${name}\u201d.`); }
           before = null; presetNow = sel().value;
+        });
+        // Delete, and Save under a name you already have: note the preset first, offer Undo after.
+        let gone = null;
+        document.addEventListener("click", (e) => {
+          if (e.target.closest("#syn-del") && sel().value.startsWith("u:")) { const n = sel().value.slice(2); gone = snapPreset(n, `deleting \u201c${n}\u201d`); }
+        }, true);
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("#syn-del") || !gone) return;
+          const g = gone; gone = null;
+          if (g.value !== null && !Object.prototype.hasOwnProperty.call(mine(), g.name)) { did(g); presetNow = sel().value; say(`Deleted \u201c${g.name}\u201d.`); }
+        });
+        let over = null;
+        document.addEventListener("submit", (e) => {
+          if (e.target.id !== "syn-save-form") return;
+          const n = $("syn-save-name").value.trim().slice(0, 40);
+          over = n ? snapPreset(n, `saving over \u201c${n}\u201d`) : null;
+          if (over && over.value === null) over = null;   // a new name: nothing is lost
+        }, true);
+        document.addEventListener("submit", (e) => {
+          if (e.target.id !== "syn-save-form" || !over) return;
+          const o = over; over = null;
+          const now = mine()[o.name];
+          if (now && JSON.stringify(now) !== o.value) { did(o); say(`Saved over \u201c${o.name}\u201d.`); }
+          presetNow = sel().value;
         });
         $("undo").addEventListener("click", () => step(back, fwd, "Undid"));
         $("redo").addEventListener("click", () => step(fwd, back, "Redid"));

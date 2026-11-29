@@ -547,6 +547,41 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const undidFits = await page.$eval("#race-status", (s) => s.scrollHeight <= s.clientHeight + 1 && s.textContent === "Undid Randomize.");
   check(undidFits, "beside Undo and Redo, \u201cUndid Randomize.\u201d shows in full");
 
+  console.log("Undo after deleting or saving over your preset");
+  const mineP = () => page.evaluate(() => JSON.parse(window.WaverunnerHost.storage.getItem("waverunner-user-presets") || "{}"));
+  const status = () => page.textContent("#race-status");
+  const saveAs = async (name) => { await page.click("#syn-save"); await page.fill("#syn-save-name", name); await page.press("#syn-save-name", "Enter"); };
+  await page.mouse.move(5, 890); await page.waitForTimeout(8300);   // the last offer has gone
+  await saveAs("Undo me");
+  const kept = JSON.stringify((await mineP())["Undo me"]);
+  check(kept && !(await page.isVisible("#undo")) && !/Saved over/.test(await status()), "saving under a new name loses nothing, so it offers no Undo (" + (await status()) + ")");
+  await page.click("#syn-random");
+  await saveAs("Undo me");
+  const overwritten = JSON.stringify((await mineP())["Undo me"]);
+  check(overwritten !== kept && await page.isVisible("#undo") && /Saved over \u201cUndo me\u201d/.test(await status()), "saving over one of your presets says so and offers Undo");
+  await clearSent();
+  await page.click("#undo");
+  const putBack = (await sent()).filter((x) => x.type === "store").pop();
+  check(JSON.stringify((await mineP())["Undo me"]) === kept && /Undid saving over/.test(await status()) && putBack && JSON.stringify(JSON.parse(putBack.value)["Undo me"]) === kept,
+    "Undo gives the preset its old settings back, and the plugin keeps them");
+  await page.click("#undo");   // and the Randomize before it
+  await page.selectOption("#syn-preset", "u:Undo me");
+  await page.click("#syn-del");
+  const gone = await page.evaluate(() => ![...document.querySelectorAll("#syn-preset option")].some((o) => o.value === "u:Undo me"));
+  check(gone && !("Undo me" in await mineP()) && await page.isVisible("#undo") && /Deleted \u201cUndo me\u201d/.test(await status()), "deleting one of your presets offers Undo");
+  await page.focus("#syn-global-knobs .k-dial"); await page.keyboard.press("ArrowUp");
+  check(await page.isVisible("#undo"), "a knob turned just after doesn't take that Undo away (it only puts the preset back)");
+  const posNow = await posOf();
+  await page.click("#undo");
+  const back3 = await page.evaluate(() => ({ v: document.getElementById("syn-preset").value, del: !document.getElementById("syn-del").hidden }));
+  check(JSON.stringify((await mineP())["Undo me"]) === kept && back3.v === "u:Undo me" && back3.del && Math.abs(await posOf() - posNow) < 1e-9,
+    "Undo brings it back, chosen in the menu with Delete beside it, and leaves the knob as turned");
+  await page.click("#redo");
+  check(!("Undo me" in await mineP()) && await page.inputValue("#syn-preset") === "" && /Redid deleting/.test(await status()), "Redo deletes it again");
+  await page.click("#undo");
+  check("Undo me" in await mineP(), "and Undo brings it back again");
+  await page.click("#syn-del");
+
   console.log("Typed values: double-click a knob's value");
   const typeInto = async (sel, text, key = "Enter") => {
     await page.dblclick(sel + " .k-out");
