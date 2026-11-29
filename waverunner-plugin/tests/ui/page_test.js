@@ -76,11 +76,13 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("BPM"), "no BPM knob (the project's tempo sets it)");
   check(!(await page.isVisible(".syn-play > .row")) && !(await page.isVisible(".syn-info")), "just the piano, no help text");
   check(await page.$eval(".syn-title-row", (r) => !!r.querySelector("#race")), "race picker is in the synth's header");
+  const order = await page.$$eval("#syn-oscs > .osc .pow", (b) => b.map((x) => x.textContent.trim()).join(","));
+  check(order === "Bend,Heading,Hills,Latitude,Longitude,Elevation", "the route oscillators read Latitude, Longitude, Elevation: " + order);
   check((await page.$$eval("#race option", (o) => o.map((x) => x.textContent))).every((t) => !/km/.test(t)), "race names without distances");
   const title = await page.$eval(".syn-title-row h2", (h) => { const c = getComputedStyle(h); return [c.fontFamily, c.fontStyle, c.textTransform]; });
   check(/Nasalization/.test(title[0]) && title[1] === "italic" && title[2] === "uppercase", "title in the site's logo face, italic capitals: " + title.join(" / "));
   check(await page.evaluate(() => document.fonts.check('italic 20px "Nasalization"')), "the logo face is loaded");
-  check(await page.$eval("#syn-oscs > .subnoise", (c) => [...c.querySelectorAll(".k-label")].map((l) => l.textContent).join(",")) === "Sub,Sub oct,Noise,Colour,Analog",
+  check(await page.$eval("#syn-oscs > .subnoise", (c) => [...c.querySelectorAll(".k-label")].map((l) => l.textContent).join(",")) === "Sub,Sub oct,Noise,Color,Analog",
         "Sub & noise sits beside the oscillators, with Analog in it");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
   check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
@@ -247,9 +249,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check((await drawn()).every((n) => n > 0), "the map and all six oscillators' figures are drawn: " + (await drawn()).join(","));
   const caps = await page.$$eval("#explain .trio .cap", (c) => c.map((x) => x.textContent.trim()));
   check(await page.textContent("#axes-h") === "The route oscillators", "the route oscillators' title is short");
+  check((await page.textContent("#axes-h + .cap")).length < 120, "and so is their caption");
   const cols = await page.evaluate(() => ["map-h", "ing-h", "axes-h"].map((id) => Math.round(document.getElementById(id).closest(".panel").getBoundingClientRect().left)));
   check(cols[0] < cols[1] && cols[1] < cols[2], "map, road oscillators and route oscillators side by side (" + cols.join(", ") + ")");
-  check(caps[0] === "Longitude: east\u2013west, whole run" && caps.length === 3, "the route oscillators say what they're made of: " + caps.join(" | "));
+  check(caps[0] === "Latitude: north\u2013south, whole run" && caps[2].startsWith("Elevation") && caps.length === 3, "the route oscillators say what they're made of: " + caps.join(" | "));
   const ex = await page.evaluate(() => { const e = document.getElementById("explain").getBoundingClientRect(), h = document.querySelector(".syn-head").getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return [e.top - h.bottom, m.bottom - e.bottom, e.height]; });
   check(ex[0] >= 0 && ex[0] < 12 && ex[1] >= 0 && ex[1] < 16, "it sits under the header, over the synth (" + ex.map(Math.round).join(", ") + ")");
   const scrolls = await page.$$eval("#explain, #explain .panel", (p) => p.filter((x) => x.scrollHeight > x.clientHeight + 1).length);

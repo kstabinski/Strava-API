@@ -417,8 +417,8 @@ int main() {
             const auto st = of("state").back();
             int best = 0;
             for (int b = 0; b < st["spec"].size(); ++b) if (int(st["spec"][b]) > int(st["spec"][best])) best = b;
-            const double centre = 20 * std::pow(1000.0, (best + 0.5) / 96);
-            CHECK(st["spec"].size() == 96 && centre > 410 && centre < 470 && int(st["spec"][best]) > 200, "a 440 Hz sine peaks at %.0f Hz (band %d, level %d)", centre, best, int(st["spec"][best]));
+            const double center = 20 * std::pow(1000.0, (best + 0.5) / 96);
+            CHECK(st["spec"].size() == 96 && center > 410 && center < 470 && int(st["spec"][best]) > 200, "a 440 Hz sine peaks at %.0f Hz (band %d, level %d)", center, best, int(st["spec"][best]));
             CHECK(double(st["peak"][0]) > 0.3 && double(st["peak"][1]) > 0.3, "the meter sees the level (%.2f, %.2f)", double(st["peak"][0]), double(st["peak"][1]));
             juce::MidiBuffer off; off.addEvent(juce::MidiMessage::allNotesOff(1), 0);
             p->processBlock(buf, off);

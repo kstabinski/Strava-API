@@ -12,7 +12,7 @@
                                               oscillators and the route oscillators, from
                                               waverunner.html (the plugin's ⓘ panel draws them)
                           waverunner.css      waverunner.html's own styles
-                          base.css            the site's colours and body style, from styles.css
+                          base.css            the site's colors and body style, from styles.css
                           logo-font.css       the site's logo face (Nasalization), from styles.css
 
    Run it again whenever the website's synth changes:  node tools/sync_from_site.js ../kevinstabinski.com */
@@ -65,7 +65,7 @@ const nasal = css.indexOf('font-family:"Nasalization"');
 if (nasal < 0) throw new Error("couldn't find the Nasalization font in styles.css");
 const faceStart = css.lastIndexOf("@font-face{", nasal), faceEnd = css.indexOf("}", nasal) + 1;
 fs.writeFileSync(path.join(siteUi, "logo-font.css"), '@charset "utf-8";\n/* The kevinstabinski.com logo face, from styles.css. */\n' + css.slice(faceStart, faceEnd) + "\n");
-fs.writeFileSync(path.join(siteUi, "base.css"), '@charset "utf-8";\n' + "/* From kevinstabinski.com styles.css: the colours and the body style. */\n" + rule(":root") + "\n" + rule("body") + "\n");
+fs.writeFileSync(path.join(siteUi, "base.css"), '@charset "utf-8";\n' + "/* From kevinstabinski.com styles.css: the colors and the body style. */\n" + rule(":root") + "\n" + rule("body") + "\n");
 
 // The presets live inside the page script; evaluate just the patch section.
 const ui = read("waverunner-synth-ui.js");

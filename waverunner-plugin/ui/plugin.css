@@ -155,7 +155,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .rb-stretch { color: var(--accent); }
 #profile { position: absolute; left: 0; right: 0; top: 18px; bottom: 0; width: 100%; height: calc(100% - 18px); display: block; }
 
-/* The output: a spectrum analyser (20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked) and a peak
+/* The output: a spectrum analyzer (20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked) and a peak
    meter (0, -12, -24 and -48 dB marked). */
 .output { grid-area: out; display: flex; gap: 6px; min-height: 0; }
 .output[hidden] { display: none; }
@@ -249,7 +249,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    and Pan, then the pitch trio (Oct, Semi, Fine) after a hairline; under them the unison trio
    (Uni, Detune, Width), spaced wider. What each oscillator is made of isn't written on the card
    (it's on the wave's hover text, and goes in the explainer). The whole border carries the
-   oscillator's colour, dimmed; a switched-off oscillator has a plain one. */
+   oscillator's color, dimmed; a switched-off oscillator has a plain one. */
 .osc {
   grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
   gap: 4px 10px; padding: 6px 8px 7px;
@@ -273,7 +273,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .osc .knob.primary .k-dial { width: 34px; height: 34px; }
 
 /* Sub & noise, with Analog: a column beside the oscillators, as tall as both rows. Sub and its
-   octave, Noise and its colour, then Analog (every oscillator's drift) set apart at the foot,
+   octave, Noise and its color, then Analog (every oscillator's drift) set apart at the foot,
    level with the lower oscillators' knobs. */
 .syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-direction: column; padding: 6px 8px 7px; border-radius: 3px; }
 .syn-oscs > .subnoise .knobs { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: end; gap: 10px 0; }

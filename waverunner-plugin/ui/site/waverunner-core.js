@@ -85,7 +85,7 @@
 
   const maxAbs = (v) => { let m = 0; for (let i = 0; i < v.length; i++) { const a = Math.abs(v[i]); if (a > m) m = a; } return m; };
 
-  // Stretch/compress a stream to n samples, centre it on 0 and peak-normalise to +/-1.
+  // Stretch/compress a stream to n samples, center it on 0 and peak-normalize to +/-1.
   function wavTransform(arr, n = FRAME) {
     const src = Float64Array.from(arr);
     const idx = new Float64Array(src.length);
@@ -100,7 +100,7 @@
     return out;
   }
 
-  function toMetres(lat, lng) {
+  function toMeters(lat, lng) {
     let mean = 0;
     for (let i = 0; i < lat.length; i++) mean += lat[i];
     mean /= lat.length;
@@ -112,7 +112,7 @@
 
   // ---- the route, resampled every ~2 m ---------------------------------------
   function resample(lat, lng, alt) {
-    const { x, y } = toMetres(lat, lng);
+    const { x, y } = toMeters(lat, lng);
     const D = [0], X = [x[0]], Y = [y[0]], A = [alt[0]];
     let total = 0;
     for (let i = 1; i < x.length; i++) {
@@ -298,7 +298,7 @@
   }
 
   // Race tracks ship as whole numbers: lat/lng in millionths of a degree and altitude in
-  // tenths of a metre, each stored as the change from the previous point (lossless).
+  // tenths of a meter, each stored as the change from the previous point (lossless).
   function decodeTrack(t) {
     const run = (d, scale) => { const out = new Array(d.length); let v = 0; for (let i = 0; i < d.length; i++) { v += d[i]; out[i] = v / scale; } return out; };
     return { lat: run(t.lat, 1e6), lng: run(t.lng, 1e6), alt: run(t.alt, 10), hasEle: t.hasEle !== false,
@@ -310,7 +310,7 @@
   //   hr, cad, pace: heart rate, cadence and speed at each point, scaled 0..1 across this run
   //                  (pace is speed, so faster = higher); null when the run doesn't have it.
   function bodyCurves(track, n = 512) {
-    const { x, y } = toMetres(track.lat, track.lng);
+    const { x, y } = toMeters(track.lat, track.lng);
     const D = [0];
     for (let i = 1; i < x.length; i++) D.push(D[i - 1] + Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]));
     const total = D[D.length - 1] || 1, grid = linspace(0, total, n);

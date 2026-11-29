@@ -207,7 +207,7 @@
 
   // ---- the output: spectrum and level meter ---------------------------------------------------
   // The spectrum is a live curve, 20 Hz to 20 kHz left to right, -84 to 0 dB bottom to top: it rises
-  // at once and falls back smoothly, like an analyser on a mixing desk. The meter shows each
+  // at once and falls back smoothly, like an analyzer on a mixing console. The meter shows each
   // channel's peak (top: 0 dB, bottom: -60 dB), with a peak marker that falls back.
   const spectrum = { cur: null };
   const meter = { hold: [-60, -60], shown: [-60, -60] };
@@ -291,6 +291,12 @@
       if (k) k.classList.add("primary");
     });
     primary("#syn-oscs > .osc", "Level");
+    // The route oscillators read Latitude, Longitude, Elevation, so each sits under the road
+    // oscillator it's closest to (Elevation under Hills). Only the cards move: the patch and the
+    // host parameters keep the website's order.
+    const oscCard = (name) => [...document.querySelectorAll("#syn-oscs > .osc")].find((o) => o.querySelector(".pow")?.textContent.trim() === name);
+    const lat = oscCard("Latitude"), lon = oscCard("Longitude");
+    if (lat && lon && lat.nextElementSibling !== lon) lon.before(lat);
     // The cards don't print what each oscillator is made of (plugin.css): it's the wave's hover
     // text instead, and read out with it.
     document.querySelectorAll("#syn-oscs > .osc").forEach((o) => {

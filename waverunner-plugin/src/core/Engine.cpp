@@ -343,8 +343,8 @@ void Engine::processBlock(float* L, float* R, int N) {
             }
         }
 
-        // Sub: a sine one or two octaves down, in the centre. Noise: white through a one-pole
-        // low-pass (Colour), separate left and right so it sounds wide.
+        // Sub: a sine one or two octaves down, in the center. Noise: white through a one-pole
+        // low-pass (Color), separate left and right so it sounds wide.
         if (p.sub.level > 0) {
             const double inc = 440 * std::pow(2.0, (baseSemi + p.sub.oct * 12) / 12) / sr, gs = p.sub.level * 0.7;
             double ph = v.subPh;

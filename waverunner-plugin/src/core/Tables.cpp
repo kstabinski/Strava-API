@@ -67,7 +67,7 @@ std::shared_ptr<OscTable> newTable(int frames) {
     return t;
 }
 
-// Resample a stretch to 2048 samples and centre it on 0; returns its peak.
+// Resample a stretch to 2048 samples and center it on 0; returns its peak.
 double shape(const std::vector<double>& v, double* out) {
     const int n = int(v.size());
     std::vector<double> grid(kTableSize);

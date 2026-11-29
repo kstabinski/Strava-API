@@ -2,7 +2,7 @@
 //
 // Ingredient oscillators (Bend, Heading, Hills): 256 frames. Frame f is the stretch of road that
 // starts f/255 of the way along the route (minus the grain) and is `grain` of the route long:
-// that stretch's ingredient, centred on 0 and squeezed into 2048 samples. Frames are scaled so
+// that stretch's ingredient, centered on 0 and squeezed into 2048 samples. Frames are scaled so
 // the biggest frame in the run peaks at 1, and each also gets a gain that brings it to full level.
 //
 // Route oscillators (Longitude, Elevation, Latitude): one frame each, the whole run in one cycle.

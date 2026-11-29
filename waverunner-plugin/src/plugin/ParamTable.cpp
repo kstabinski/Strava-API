@@ -104,7 +104,7 @@ ParamTable::ParamTable() {
     num("sub", "Sub level", 0, 1, Curve::Linear, FIELD(sub.level), pct);
     integer("subOct", "Sub octave", -2, -1, IFIELD(sub.oct), plain);
     num("noise", "Noise level", 0, 1, Curve::Linear, FIELD(noise.level), pct);
-    num("noiseColour", "Noise colour", 0, 1, Curve::Linear, FIELD(noise.color), pct);
+    num("noiseColour", "Noise color", 0, 1, Curve::Linear, FIELD(noise.color), pct);
 
     // Filter
     group = "Filter";

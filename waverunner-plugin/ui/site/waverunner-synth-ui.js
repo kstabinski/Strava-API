@@ -437,7 +437,7 @@
       const redraw = () => {
         g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" visibility="hidden"/>`;
         g.classList.toggle("idle", L.dest === "none" || !L.amt);
-        // A run wave wears its oscillator's colour; a metric its own.
+        // A run wave wears its oscillator's color; a metric its own.
         g.style.color = waveK(L.shape) >= 0 ? `var(${OSC[waveK(L.shape)].color})` : metricK(L.shape) ? `var(${METRICS[metricK(L.shape)].color})` : "";
       };
       head.append(select("Shape", SHAPES, () => L.shape, (v) => { L.shape = v; redraw(); }), select("Target", DESTS, () => L.dest, (v) => { L.dest = v; redraw(); }));
@@ -467,7 +467,7 @@
       knob({ label: "Sub", min: 0, max: 1, def: 0, get: () => P.sub.level, set: (v) => { P.sub.level = v; }, fmt: pct }),
       knob({ label: "Sub oct", min: -2, max: -1, step: 1, def: -1, get: () => P.sub.oct, set: (v) => { P.sub.oct = v; }, fmt: String }),
       knob({ label: "Noise", min: 0, max: 1, def: 0, sq: false, get: () => P.noise.level, set: (v) => { P.noise.level = v; }, fmt: pct }),
-      knob({ label: "Colour", min: 0, max: 1, def: 0.5, get: () => P.noise.color, set: (v) => { P.noise.color = v; }, fmt: pct }),
+      knob({ label: "Color", min: 0, max: 1, def: 0.5, get: () => P.noise.color, set: (v) => { P.noise.color = v; }, fmt: pct }),
     );
 
 

@@ -293,8 +293,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         }
       }
 
-      // Sub: a sine one or two octaves down, in the centre. Noise: white through a one-pole
-      // low-pass (Colour), separate left and right so it sounds wide.
+      // Sub: a sine one or two octaves down, in the center. Noise: white through a one-pole
+      // low-pass (Color), separate left and right so it sounds wide.
       if (sub.level > 0) {
         const inc = 440 * Math.pow(2, (baseSemi + sub.oct * 12) / 12) / sampleRate, gs = sub.level * 0.7;
         let ph = v.subPh;

@@ -2,7 +2,7 @@
 
    Ingredient oscillators (Bend, Heading, Hills): 256 frames. Frame f is the stretch of road
    that starts f/255 of the way along the route (minus the grain), and is `grain` of the route
-   long. Each frame is that stretch's ingredient, centred on 0 and squeezed into 2048 samples.
+   long. Each frame is that stretch's ingredient, centered on 0 and squeezed into 2048 samples.
    Frames are scaled so the biggest frame in the run peaks at 1 (so a straight, flat stretch is
    quiet), and each frame also gets a gain that would bring it to full level ("Normalize").
 
@@ -71,7 +71,7 @@ function newLevels(frames) {
   return Array.from({ length: LEVELS }, (_, l) => new Float32Array(frames * (SIZE >> l)));
 }
 
-// Resample a stretch to 2048 samples and centre it on 0 (no normalising yet).
+// Resample a stretch to 2048 samples and center it on 0 (no normalizing yet).
 const grid = new Float64Array(SIZE);
 function shape(v, out) {
   const n = v.length;

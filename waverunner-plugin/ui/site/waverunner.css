@@ -44,7 +44,7 @@ svg text{fill:var(--ink-faint);font-family:var(--mono);font-size:11px}
 .file-btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .axis-note{margin:6px 0 0;color:var(--muted);font-size:.82rem}
 body.dragging .source{outline:2px dashed var(--accent);outline-offset:4px}
-/* ---- Synth: dark rack in the style of a software synth; each oscillator wears its ingredient colour ---- */
+/* ---- Synth: dark rack in the style of a software synth; each oscillator wears its ingredient color ---- */
 .source{gap:10px}
 .src-status{margin:0;color:var(--muted);font-size:.88rem}
 .src-status:empty{display:none}

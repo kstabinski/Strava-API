@@ -56,7 +56,7 @@ double maxAbs(const std::vector<double>& v) {
     return m;
 }
 
-void toMetres(const std::vector<double>& lat, const std::vector<double>& lng, std::vector<double>& x, std::vector<double>& y) {
+void toMeters(const std::vector<double>& lat, const std::vector<double>& lng, std::vector<double>& x, std::vector<double>& y) {
     double mean = 0;
     for (double v : lat) mean += v;
     mean /= double(lat.size());
@@ -147,7 +147,7 @@ std::vector<Track> decodeRuns(const Json& doc) {
 
 Route resample(const std::vector<double>& lat, const std::vector<double>& lng, const std::vector<double>& alt) {
     std::vector<double> x, y;
-    toMetres(lat, lng, x, y);
+    toMeters(lat, lng, x, y);
     std::vector<double> D{0}, X{x.empty() ? 0 : x[0]}, Y{y.empty() ? 0 : y[0]}, A{alt.empty() ? 0 : alt[0]};
     double total = 0;
     for (size_t i = 1; i < x.size(); ++i) {
@@ -201,7 +201,7 @@ std::vector<double> wavTransform(const std::vector<double>& src, int n) {
 
 BodyCurves bodyCurves(const Track& track, int n) {
     std::vector<double> x, y;
-    toMetres(track.lat, track.lng, x, y);
+    toMeters(track.lat, track.lng, x, y);
     std::vector<double> D{0};
     for (size_t i = 1; i < x.size(); ++i) D.push_back(D[i - 1] + std::hypot(x[i] - x[i - 1], y[i] - y[i - 1]));
     double total = D.back();

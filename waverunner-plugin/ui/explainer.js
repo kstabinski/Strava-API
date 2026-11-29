@@ -6,7 +6,7 @@
      the map:           the whole route, the stretch Position and Grain pick, and the straight line
                         from its start to its end that Bend and Heading are measured against;
      Bend, Heading, Hills  that stretch measured exactly as the synth builds them;
-     Longitude, Elevation, Latitude  the whole run as one cycle, Position as a dashed line.
+     Latitude, Longitude, Elevation  the whole run as one cycle, Position as a dashed line.
 
    It follows the synth: the run comes from "waverunner:run", Position and Grain (after modulation)
    from "waverunner:synth". */
@@ -126,7 +126,14 @@
   // here they also say what each is, as the oscillator cards used to.
   function describe() {
     const axesH = $("axes-h");   // the website's "The route oscillators: longitude, elevation, latitude"
-    if (axesH) axesH.textContent = axesH.textContent.replace(/:.*$/, "");
+    if (axesH) {
+      axesH.textContent = axesH.textContent.replace(/:.*$/, "");
+      // A shorter caption than the website's, and the waves in the cards' order.
+      const cap = axesH.nextElementSibling;
+      if (cap && cap.matches(".cap")) cap.textContent = "Each is the whole run squeezed into one cycle. Position sets where in the cycle it starts (the dashed line).";
+      const lat = $("axis-lat").closest(".trio > div");
+      if (lat && lat.parentElement.firstElementChild !== lat) lat.parentElement.prepend(lat);
+    }
     const what = {};
     document.querySelectorAll("#syn-oscs > .osc").forEach((o) => {
       const name = o.querySelector(".pow")?.textContent.trim(), sub = o.querySelector(".osc-sub")?.textContent;
