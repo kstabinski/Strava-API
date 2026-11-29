@@ -100,8 +100,8 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **The window is the website's synth.** It's the same interface as kevinstabinski.com/waverunner.html, served from inside the plugin, so it works offline:
 - The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
 - The header's title row, left to right: the title (in the site's Nasalization logo face); the run, as one menu (the built-in races, then your own: a loaded GPX and **Load a GPX file…**); the status line; the patch group (**Preset** menu, Save, Share); **Randomize** on its own; and **ⓘ**.
-- **ⓘ** opens **How a race becomes a wavetable**, the website's explainer, over the synth and under the header: the map with the stretch Position and Grain pick, the road oscillators (Bend, Heading, Hills) measured over that stretch, and the route oscillators (Longitude, Elevation, Latitude) over the whole run, each saying what it's made of. It redraws as you turn Position or Grain, or as notes move Position. Escape, Close or ⓘ again closes it. (The oscillator cards don't print what they're made of: hover over a wave to see it.)
-- The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
+- **ⓘ** opens **How a race becomes a wavetable**, the website's explainer, over the synth and under the header, in three columns: the map with the stretch Position and Grain pick; the road oscillators (Bend, Heading, Hills) measured over that stretch, stacked; and the route oscillators (Longitude, Elevation, Latitude) over the whole run, stacked, each saying what it's made of. It redraws as you turn Position or Grain, or as notes move Position. Escape, Close or ⓘ again closes it. (The oscillator cards don't print what they're made of: hover over a wave to see it.)
+- The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber, a dot where it starts (where the road oscillators start reading) and a dashed line between its ends (what Bend and Heading are measured against), as in the explainer. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber and a dot where it starts. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
 - Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyser** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators. The bottom row holds the four effects: **Distortion**, Chorus, Delay, Reverb.
 - The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included).
@@ -135,7 +135,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **Tempo.** Synced LFOs and the delay always follow the project's tempo (120 BPM in a host that doesn't send one), so the plugin has no BPM knob. LFOs follow the tempo but aren't locked to the bar: they free-run as on the website.
 
-**Grain.** Changing Grain rebuilds the wavetables in the background (50–80 ms), and the old ones keep playing until the new ones are ready. When Ableton renders offline (Freeze, Export), each block waits for the right tables, so bounces are exact.
+**Grain** runs from 1% of the run to all of it (the website stops at 40%). At 100% every frame of the road oscillators is the whole run, so Position only moves the route oscillators. Changing Grain rebuilds the wavetables in the background (about 0.1 s for a short stretch of a marathon, 0.5 s for a long one), and the old ones keep playing until the new ones are ready. When Ableton renders offline (Freeze, Export), each block waits for the right tables, so bounces are exact.
 
 **Distortion** (new, on the website too): soft clipping with a little asymmetry, then a tone low-pass (700 Hz to 18 kHz) and a mix. It comes first in the effects chain.
 
@@ -144,6 +144,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - MIDI velocity has 127 steps.
 - The explainer ("How a race becomes a wavetable") is behind ⓘ instead of under the synth, and there's no "What do these do?" help.
 - **Connect MIDI**, the octave buttons and the velocity meter are hidden, because MIDI comes from Ableton.
+- Grain goes up to 100% of the run (the website's stops at 40%). A share link with Grain above 40% opens on the website at 40%.
 
 ## What's here
 
@@ -193,6 +194,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - GPX files:
   - It reads watch extensions, namespaces and gaps, plus route files, and refuses bad or tiny files.
   - Saving and reopening a project gives back the same bytes, including a loaded GPX.
+  - Grain reaches 100%, and a project saved when Grain stopped at 40% reopens with the same Grain.
 - Share links round-trip with the website's format.
 - The bridge to the window, without a web view:
   - A knob turned in the window changes only that parameter, inside a gesture, and isn't echoed back.

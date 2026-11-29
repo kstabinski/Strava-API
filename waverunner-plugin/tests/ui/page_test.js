@@ -221,12 +221,34 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(m.filter((x) => x.type === "copy").length === 1 && m.find((x) => x.type === "copy").text === link, "Copy copies the link");
   check(/Link copied/.test(await page.textContent("#race-status")), "the status line confirms the copy");
 
+  console.log("Grain runs to the whole run; the map and profile mark where the stretch starts");
+  const grainOut = () => page.$$eval("#syn-global-knobs .knob", (ks) => ks.find((k) => k.querySelector(".k-label").textContent === "Grain").querySelector(".k-out").textContent);
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, pos: 0.5, grain: 1 }));
+  await page.waitForTimeout(120);
+  check(await grainOut() === "100%", "a patch with Grain at 100% shows as 100%: " + await grainOut());
+  const whole = await page.textContent("#stretch-km");
+  check(/^0\.00\u2013(\d+\.\d+) km$/.test(whole), "and the stretch is the whole run: " + whole);
+  const full = await page.evaluate(() => {
+    const knob = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label").textContent === "Grain").querySelector(".k-dial");
+    return knob.getAttribute("aria-valuemax");
+  });
+  check(full === "1", "the Grain knob goes up to 100% (" + full + ")");
+  const marks = await page.evaluate(() => {
+    const svg = document.getElementById("syn-map"), d = svg.querySelector(".m-hi").getAttribute("d").match(/-?\d+(?:\.\d+)?/g), dot = svg.querySelector(".m-pdot"), chord = svg.querySelector(".m-chord");
+    return { dot: [dot.getAttribute("cx"), dot.getAttribute("cy")].join(), start: [d[0], d[1]].join(), chord: [chord.getAttribute("x2"), chord.getAttribute("y2")].join(), end: [d[d.length - 2], d[d.length - 1]].join(),
+      siteDot: getComputedStyle(svg.querySelector(".m-dot")).display };
+  });
+  check(marks.dot === marks.start && marks.chord === marks.end && marks.siteDot === "none", "the map's dot sits where the stretch starts, with a dashed line to its end");
+
   console.log("The \u24d8 opens the explainer, drawn live");
   await page.click("#explain-open");
   check(await page.isVisible("#explain") && await page.getAttribute("#explain-open", "aria-expanded") === "true", "the \u24d8 opens How a race becomes a wavetable");
   const drawn = () => page.evaluate(() => ["map", "ing-bend", "ing-turn", "ing-hill", "axis-lon", "axis-ele", "axis-lat"].map((id) => document.getElementById(id).querySelectorAll("path").length));
   check((await drawn()).every((n) => n > 0), "the map and all six oscillators' figures are drawn: " + (await drawn()).join(","));
   const caps = await page.$$eval("#explain .trio .cap", (c) => c.map((x) => x.textContent.trim()));
+  check(await page.textContent("#axes-h") === "The route oscillators", "the route oscillators' title is short");
+  const cols = await page.evaluate(() => ["map-h", "ing-h", "axes-h"].map((id) => Math.round(document.getElementById(id).closest(".panel").getBoundingClientRect().left)));
+  check(cols[0] < cols[1] && cols[1] < cols[2], "map, road oscillators and route oscillators side by side (" + cols.join(", ") + ")");
   check(caps[0] === "Longitude: east\u2013west, whole run" && caps.length === 3, "the route oscillators say what they're made of: " + caps.join(" | "));
   const ex = await page.evaluate(() => { const e = document.getElementById("explain").getBoundingClientRect(), h = document.querySelector(".syn-head").getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return [e.top - h.bottom, m.bottom - e.bottom, e.height]; });
   check(ex[0] >= 0 && ex[0] < 12 && ex[1] >= 0 && ex[1] < 16, "it sits under the header, over the synth (" + ex.map(Math.round).join(", ") + ")");

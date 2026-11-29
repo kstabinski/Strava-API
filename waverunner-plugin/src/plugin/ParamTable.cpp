@@ -77,7 +77,7 @@ ParamTable::ParamTable() {
     // Global (the website's top row)
     group = "Global";
     num("pos", "Position", 0, 1, Curve::Linear, FIELD(pos), pct);
-    num("grain", "Grain", 0.01f, 0.4f, Curve::Log, FIELD(grain), [](float v) { return juce::String(v * 100, v < 0.1f ? 1 : 0) + "%"; });
+    num("grain", "Grain", 0.01f, 1.0f, Curve::Log, FIELD(grain), [](float v) { return juce::String(v * 100, v < 0.1f ? 1 : 0) + "%"; });
     num("analog", "Analog", 0, 1, Curve::Linear, FIELD(analog), pct);
     num("glide", "Glide", 0, 1, Curve::Linear, FIELD(glide), [](float v) { return v < 0.001f ? juce::String("Off") : sec(v); });
     num("master", "Master", 0, 1, Curve::Linear, FIELD(master), pct);

@@ -274,6 +274,22 @@ int main() {
         for (const char* junk : {"", "{", "{\"plugin\":\"Other\",\"patch\":{\"master\":0}}", "\x01\x02\x03"})
             b->setStateInformation(junk, int(std::strlen(junk)));
         CHECK(juce::String(paramsFrom(b->state()).toJson().dump()) == before, "junk state changed the patch");
+
+        // Grain runs to the whole run (100%), and a project saved when it stopped at 40% (state
+        // version 1, its 0..1 position on the old range) reopens with the same Grain.
+        setParam(*a, "grain", 1.0f);
+        CHECK(std::abs(a->state().getParameter("grain")->convertFrom0to1(1.0f) - 1.0f) < 1e-6f && paramsFrom(a->state()).grain > 0.999,
+              "Grain doesn't reach 100%%: %g", paramsFrom(a->state()).grain);
+        Json old = Json::parse(saved.toString().toStdString());
+        old.set("version", 1);
+        const double oldNorm = std::log(0.12 / 0.01) / std::log(0.4 / 0.01);   // Tape Keys' Grain (12%) on the old range
+        Json oldParams = old["params"];
+        oldParams.set("grain", oldNorm);
+        old.set("params", oldParams);
+        const std::string oldText = old.dump();
+        auto c = makeProcessor();
+        c->setStateInformation(oldText.data(), int(oldText.size()));
+        CHECK(std::abs(paramsFrom(c->state()).grain - 0.12) < 1e-4, "an old project's Grain reopened as %g, not 0.12", paramsFrom(c->state()).grain);
     }
 
     std::printf("Share links\n");

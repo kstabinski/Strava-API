@@ -420,7 +420,7 @@ juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
 void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     Json s = Json::object();
     s.set("plugin", "Waverunner");
-    s.set("version", 1);
+    s.set("version", 2);   // 2: Grain's range is 1% to 100% (it was 1% to 40%)
     s.set("patch", paramsFrom(state_).toJson());   // readable, and what the website understands
     // The parameters exactly as the host holds them (0..1), so reopening a project is exact.
     Json exact = Json::object();
@@ -451,8 +451,12 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     }
     if (s["plugin"].asString() != "Waverunner") return;
     writeParams(state_, Params::fromJson(s["patch"], Params::init()));
+    // A project saved before Grain's range grew holds its 0..1 position on the old range: its value
+    // comes from the patch instead.
+    const bool oldGrain = !s["version"].isNumber() || s["version"].asNumber() < 2;
     for (const auto& [id, v] : s["params"].members())
-        if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
+        if (oldGrain && id == "grain") continue;
+        else if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
     const Json& race = s["race"];
     const juce::String key = race["key"].asString();

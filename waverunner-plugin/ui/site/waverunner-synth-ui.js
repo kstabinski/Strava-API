@@ -13,6 +13,8 @@
   // clipboard, through window.WaverunnerHost. On the website there's no host and the browser
   // does all of that.
   const HOST = window.WaverunnerHost || null;
+  // Grain's top: 40% of the run here; in a host that asks for more (the plugin: up to the whole run).
+  const GRAIN_MAX = HOST && HOST.grainMax ? HOST.grainMax : 0.4;
   const store = HOST ? HOST.storage : { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
   const OSC = [
@@ -138,7 +140,7 @@
     if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
     fix(o, "voices", ENUMS.voices);
     o.osc.forEach((c) => { c.uni = Math.max(1, Math.min(8, Math.round(c.uni))); });
-    o.pos = Math.min(1, Math.max(0, o.pos)); o.grain = Math.min(0.4, Math.max(0.01, o.grain)); o.bpm = Math.min(240, Math.max(40, o.bpm));
+    o.pos = Math.min(1, Math.max(0, o.pos)); o.grain = Math.min(GRAIN_MAX, Math.max(0.01, o.grain)); o.bpm = Math.min(240, Math.max(40, o.bpm));
     return o;
   }
   const load = () => { try { const s = JSON.parse(store.getItem(STORE)); return s && s.osc && s.osc.length === 6 ? sanitize(merge(INIT, s)) : null; } catch (e) { return null; } };
@@ -349,7 +351,7 @@
     let lastGrain = P.grain;
     glob.append(...[
       knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
-      knob({ label: "Grain", big: true, min: 0.01, max: 0.4, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
+      knob({ label: "Grain", big: true, min: 0.01, max: GRAIN_MAX, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
       knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
       knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: (x) => (x < 0.001 ? "Off" : sec(x)) }),
       // In the plugin, the project's tempo sets the BPM.

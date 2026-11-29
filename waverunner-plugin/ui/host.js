@@ -31,6 +31,7 @@
 
   const host = (window.WaverunnerHost = {
     siteUrl: "https://kevinstabinski.com/waverunner.html",
+    grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
     send(m) {
       if (m.type === "params") { const { cap, ...p } = m.p; lastPatch = p; toPlugin({ type: "params", json: JSON.stringify(m.p) }); }
       else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
@@ -187,9 +188,10 @@
     g.restore();
     g.strokeStyle = "rgba(224,138,60,0.55)"; g.lineWidth = 1;
     for (const f of [s, e]) { g.beginPath(); g.moveTo(Math.round(x(f)) + 0.5, top - 4); g.lineTo(Math.round(x(f)) + 0.5, base); g.stroke(); }
-    // Position: the same spot as the dot on the map.
-    let i = 0; while (i < p.d.length - 1 && p.d[i] < view.pos) i++;
-    g.fillStyle = "#f3e6d6"; g.beginPath(); g.arc(x(view.pos), y(p.a[i]), 3.2, 0, Math.PI * 2); g.fill();
+    // The dot: where the stretch starts (where the road oscillators start reading), the same spot
+    // as the dot on the map.
+    let i = 0; while (i < p.d.length - 1 && p.d[i] < s) i++;
+    g.fillStyle = "#f3e6d6"; g.beginPath(); g.arc(x(s), y(p.a[i]), 3.2, 0, Math.PI * 2); g.fill();
     // Distance along the bottom.
     const step = niceStep(km);
     g.fillStyle = "#937c66"; g.strokeStyle = "rgba(147,124,102,0.45)"; g.font = "11px ui-monospace, 'SF Mono', Menlo, Consolas, monospace"; g.textBaseline = "alphabetic";
@@ -253,6 +255,24 @@
       bar.style.setProperty("--hold", ((Math.max(-60, meter.hold[c]) + 60) / 60).toFixed(3));
       bar.classList.toggle("clip", meter.hold[c] > -0.5);
     }
+  }
+
+  // ---- the header map's marks ----------------------------------------------------------------
+  // As in the explainer: the dot sits where the stretch starts (where the road oscillators start
+  // reading), and a dashed line joins the stretch's ends (what Bend and Heading are measured
+  // against). Both are taken from the stretch the synth highlights, whenever it moves.
+  const SVG = "http://www.w3.org/2000/svg";
+  function markMap() {
+    const svg = $("syn-map"), hi = svg && svg.querySelector(".m-hi");
+    if (!hi) return;
+    let chord = svg.querySelector(".m-chord"), dot = svg.querySelector(".m-pdot");
+    if (!chord) { chord = document.createElementNS(SVG, "line"); chord.setAttribute("class", "m-chord"); svg.appendChild(chord); }
+    if (!dot) { dot = document.createElementNS(SVG, "circle"); dot.setAttribute("class", "m-pdot"); svg.appendChild(dot); }
+    const n = (hi.getAttribute("d") || "").match(/-?\d+(?:\.\d+)?/g);
+    if (!n || n.length < 4) return;
+    const [x0, y0, x1, y1] = [n[0], n[1], n[n.length - 2], n[n.length - 1]];
+    chord.setAttribute("x1", x0); chord.setAttribute("y1", y0); chord.setAttribute("x2", x1); chord.setAttribute("y2", y1);
+    dot.setAttribute("cx", x0); dot.setAttribute("cy", y0);
   }
 
   // ---- the plugin's layout of the website's synth ---------------------------------------------
@@ -430,6 +450,8 @@
       new ResizeObserver(() => drawProfile()).observe($("profile"));
       relayout();
       new MutationObserver(relayout).observe($("syn-fx"), { childList: true });
+      markMap();
+      new MutationObserver(markMap).observe($("syn-map"), { childList: true, subtree: true, attributeFilter: ["d"] });
       queueFit();
     } catch (err) {
       say("The interface didn't load: " + err.message, true);

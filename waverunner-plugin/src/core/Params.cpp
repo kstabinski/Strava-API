@@ -125,7 +125,7 @@ Params Params::fromJson(const Json& j, const Params& base) {
     p.cap = std::clamp(int(cap), 1, 8);
 
     p.pos = std::clamp(p.pos, 0.0, 1.0);
-    p.grain = std::clamp(p.grain, 0.01, 0.4);
+    p.grain = std::clamp(p.grain, 0.01, 1.0);   // the website stops at 0.4; the plugin goes to the whole run
     p.bpm = std::clamp(p.bpm, 40.0, 240.0);
     return p;
 }

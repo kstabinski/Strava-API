@@ -125,6 +125,8 @@
   // The route oscillators' captions are just their names on the site (the figure explains them):
   // here they also say what each is, as the oscillator cards used to.
   function describe() {
+    const axesH = $("axes-h");   // the website's "The route oscillators: longitude, elevation, latitude"
+    if (axesH) axesH.textContent = axesH.textContent.replace(/:.*$/, "");
     const what = {};
     document.querySelectorAll("#syn-oscs > .osc").forEach((o) => {
       const name = o.querySelector(".pow")?.textContent.trim(), sub = o.querySelector(".osc-sub")?.textContent;

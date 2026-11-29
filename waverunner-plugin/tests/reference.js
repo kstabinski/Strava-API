@@ -82,7 +82,7 @@ const writeF32 = (file, chunks) => {
 };
 const tableChecks = [];
 const worker = tableWorker();
-for (const [id, grain] of [["cherry-blossom", 0.05], ["eugene", 0.05], ["marine-corps", 0.05], ["philly", 0.05], ["eugene", 0.01], ["eugene", 0.4]]) {
+for (const [id, grain] of [["cherry-blossom", 0.05], ["eugene", 0.05], ["marine-corps", 0.05], ["philly", 0.05], ["eugene", 0.01], ["eugene", 0.4], ["cherry-blossom", 1], ["eugene", 1]]) {
   const oscs = worker(runs[id], grain), chunks = [];
   for (const o of oscs) { chunks.push(...o.levels, o.gain); }
   const file = `tables-${id}-${grain}.f32`;
