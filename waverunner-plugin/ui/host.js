@@ -260,6 +260,20 @@
     }
   }
 
+  // Puts a menu's options into labeled groups, in the order given (options in no group, like Off,
+  // stay first). The selection is kept: it's by value.
+  function groupOptions(sel, groups) {
+    if (sel.querySelector("optgroup")) return;
+    const value = sel.value, byValue = new Map([...sel.options].map((o) => [o.value, o]));
+    for (const [label, values] of groups) {
+      const g = document.createElement("optgroup");
+      g.label = label;
+      for (const v of values) if (byValue.has(v)) g.appendChild(byValue.get(v));
+      if (g.children.length) sel.appendChild(g);
+    }
+    sel.value = value;
+  }
+
   // ---- the header map's marks ----------------------------------------------------------------
   // As in the explainer: the dot sits where the stretch starts (where the road oscillators start
   // reading), and a dashed line joins the stretch's ends (what Bend and Heading are measured
@@ -414,7 +428,10 @@
       if (svg && draw && f) svg.innerHTML = draw(f);
     });
   }
-  const queuePictures = () => { if (!picsQueued) { picsQueued = true; requestAnimationFrame(drawFxPictures); } };
+  const queuePictures = () => {
+    if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, null);   // the LFOs' reach follows the patch too
+    if (!picsQueued) { picsQueued = true; requestAnimationFrame(drawFxPictures); }
+  };
 
   // ---- the plugin's layout of the website's synth ---------------------------------------------
   // Sub & noise sits beside the oscillators as a column, with Analog (oscillator drift) in it,
@@ -472,6 +489,13 @@
     stretch("#synth .envg", 200, 52);
     stretch("#synth .lfog", 120, 44);
     stretch("#synth .fgraph", 400, 120);   // its labels and handle are scaled back the same way (plugin.css)
+    // The LFO shape and target menus, in labeled groups: shapes as Basic shapes, Run waves (in
+    // the cards' order) and Metrics; targets as Synth and Macros, after Off.
+    document.querySelectorAll("#synth .syn-card.lfo .card-head select, #synth .syn-card.env .card-head select").forEach((sel) => {
+      const has = (v) => [...sel.options].some((o) => o.value === v);
+      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]], ["Run waves", ["w0", "w1", "w2", "w5", "w3", "w4"]], ["Metrics", ["m:hr", "m:cad", "m:pace"]]]);
+      else if (has("cutoff")) groupOptions(sel, [["Synth", ["pos", "cutoff", "res", "pitch", "vol", "pan"]], ["Macros", ["m1", "m2", "m3", "m4"]]]);
+    });
     // Each LFO card wears the color of what it modulates.
     document.querySelectorAll("#synth .syn-card.lfo").forEach((c) => {
       const sel = [...c.querySelectorAll(".card-head select")].find((x) => [...x.options].some((o) => o.value === "cutoff"));
@@ -512,6 +536,7 @@
       showKeys(m.notes || [], m.vels);
       if (m.spec) showOutput(m.spec, m.peak || [0, 0]);
       if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros, m.macrosNow);
+      if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, m);
     }
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
     else if (m.type === "macroMap") { if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }

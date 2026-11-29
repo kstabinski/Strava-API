@@ -305,6 +305,28 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0, 0, 0, 0], macrosNow: [0, 0, 0, 0] }));
 
+  console.log("The LFOs' and mod envelope's reach on the knobs, and grouped menus");
+  const groupsOf = (sel) => page.$eval(sel, (x) => [...x.children].map((c) => c.tagName === "OPTGROUP" ? c.label + ":" + [...c.children].map((o) => o.value).join("/") : c.value).join(" | "));
+  const shapeSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=0", targetSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=1";
+  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Run waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace", "LFO shapes in groups: " + await groupsOf(shapeSel));
+  check(await groupsOf(targetSel) === "none | Synth:pos/cutoff/res/pitch/vol/pan | Macros:m1/m2/m3/m4", "LFO targets in groups: " + await groupsOf(targetSel));
+  check(/^none \| Synth:.* \| Macros:/.test(await groupsOf(".syn-card.env >> nth=1 >> .card-head select")), "and the mod envelope's targets");
+  await clearSent();
+  await page.selectOption(shapeSel, "m:hr");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "m:hr"), "a grouped menu still sets the patch");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host,
+    lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, dest: "cutoff", amt: 0.5 } : i === 1 ? { ...l, dest: "pos", amt: 0.2 } : { ...l, dest: "none", amt: 0 })), env2: { ...host.env2, dest: "cutoff", amt: 0.25 } }));
+  await page.waitForTimeout(40);
+  const ring = (id) => page.$eval(`.k-dial[data-param="${id}"]`, (d) => { const r = d.querySelector(".k-src"); return r ? r.getAttribute("d") : ""; });
+  check((await ring("cutoff")).length > 10 && (await ring("pos")).length > 10 && !(await ring("res")), "LFO and envelope reach shows on Cutoff and Position (not on Resonance, which nothing moves)");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.5, voices: 1, cut: 3000, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.6], notes: [60], vels: [1] }));
+  check(await page.$eval('.k-dial[data-param="cutoff"] .k-srcdot', (d) => d.getAttribute("visibility")) === "visible", "with a dot where the engine has it");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.5, voices: 0, cut: 0, res: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [] }));
+  check(await page.$eval('.k-dial[data-param="cutoff"] .k-srcdot', (d) => d.getAttribute("visibility")) === "hidden", "(only while a note sounds)");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.waitForTimeout(40);
+  check(!(await ring("pos")) && (await ring("cutoff")).length > 10, "and goes when the modulation does (Init's mod envelope still drives Cutoff)");
+
   console.log("Drag the effects into a new order");
   const fxRow = () => page.$$eval("#syn-fx > .syn-card", (cs) => cs.slice().sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((c) => c.querySelector("h3").textContent));
   check((await fxRow()).join() === "Distortion,Chorus,Delay,Reverb,Macros", "the effects start in the usual order");

@@ -112,6 +112,39 @@
   }
   function redrawAll() { document.querySelectorAll(".k-dial[data-param], .k-dial.modded").forEach(redraw); updateCounts(); }
 
+  // ---- the LFOs and the mod envelope on Position, Cutoff and Resonance -------------------------
+  // Their reach is a second, outer cream arc (the macros' is the cyan one inside it), and a dot
+  // shows where the engine has the knob right now (the newest note's cutoff and resonance, which
+  // also include key tracking and velocity). An LFO moves its target either way by its amount; the
+  // mod envelope one way. Pitch, Volume and Pan have no knob of their own: their LFO cards show it.
+  const PER_UNIT = { pos: 1, cutoff: 6 / Math.log2(1000), res: 1 };   // knob travel per unit (cutoff: 6 octaves of 10)
+  let srcPatch = null, srcState = null;
+  function drawSources() {
+    if (!srcPatch) return;
+    for (const dest of Object.keys(PER_UNIT)) {
+      const dial = document.querySelector(`.k-dial[data-param="${dest}"]`), svg = dial && dial.querySelector("svg");
+      if (!svg || !targets[dest]) continue;
+      let lo = 0, hi = 0;
+      for (const L of srcPatch.lfo || []) if (L && L.dest === dest && L.amt) { const a = Math.abs(L.amt) * PER_UNIT[dest]; lo -= a; hi += a; }
+      const E = srcPatch.env2;
+      if (E && E.dest === dest && E.amt) { const a = E.amt * PER_UNIT[dest]; lo += Math.min(0, a); hi += Math.max(0, a); }
+      let ring = svg.querySelector(".k-src"), dot = svg.querySelector(".k-srcdot");
+      dial.classList.toggle("lfo-modded", hi - lo > 1e-3);
+      if (hi - lo <= 1e-3) { if (ring) { ring.remove(); dot.remove(); } continue; }
+      if (!ring) {
+        ring = document.createElementNS(NS, "path"); ring.setAttribute("class", "k-src");
+        dot = document.createElementNS(NS, "circle"); dot.setAttribute("class", "k-srcdot"); dot.setAttribute("r", "2.6");
+        svg.append(ring, dot);
+      }
+      const n0 = clamp(toN(dest, parseFloat(dial.getAttribute("aria-valuenow"))), 0, 1), a0 = clamp(n0 + lo, 0, 1), a1 = clamp(n0 + hi, 0, 1);
+      ring.setAttribute("d", a1 - a0 < 1e-3 ? "" : arc(26.5, A0 + SPAN * a0, A0 + SPAN * a1));
+      // Where it is now: Position always; cutoff and resonance while a note sounds.
+      const st = srcState, live = !st ? null : dest === "pos" ? st.pos : !st.voices ? null : dest === "cutoff" ? (st.cut > 0 ? toN("cutoff", st.cut) : null) : st.res;
+      dot.setAttribute("visibility", live == null ? "hidden" : "visible");
+      if (live != null) { const t = A0 + SPAN * clamp(live, 0, 1); dot.setAttribute("cx", (24 + 26.5 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 26.5 * Math.sin(t)).toFixed(2)); }
+    }
+  }
+
   // ---- the card --------------------------------------------------------------------------------
   const card = document.createElement("section");
   card.className = "syn-card macros";
@@ -237,7 +270,13 @@
 
   // A knob's own setting moving (automation, a preset, dragging it) moves its reach with it.
   new MutationObserver((list) => {
-    for (const r of list) if (r.target.classList && r.target.classList.contains("k-dial") && r.target.dataset.param && amounts[r.target.dataset.param]) redraw(r.target);
+    let sources = false;
+    for (const r of list) {
+      if (!(r.target.classList && r.target.classList.contains("k-dial") && r.target.dataset.param)) continue;
+      if (amounts[r.target.dataset.param]) redraw(r.target);
+      if (PER_UNIT[r.target.dataset.param] !== undefined) sources = true;
+    }
+    if (sources) drawSources();
   }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-valuenow"] });
 
   // ---- from the plugin -------------------------------------------------------------------------
@@ -245,7 +284,9 @@
     card,
     setSend(fn) { send = fn; },
     mount(where) { if (card.parentElement !== where) where.appendChild(card); },
-    map: mapKnobs,
+    map() { mapKnobs(); drawSources(); },
+    // The patch (for the LFOs' and the mod envelope's targets and amounts) and the engine's state.
+    live(patch, state) { if (patch) srcPatch = patch; if (state) srcState = state; drawSources(); },
     info(t) { targets = t || {}; mapKnobs(); },
     assignments(json) {
       amounts = {};

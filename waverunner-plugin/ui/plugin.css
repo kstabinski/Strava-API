@@ -379,6 +379,9 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 .k-dial svg { overflow: visible; }
 .k-mod { fill: none; stroke: var(--macro); stroke-width: 2; stroke-linecap: round; opacity: .9; }
 .k-moddot { fill: var(--macro); }
+/* The LFOs' and mod envelope's reach on Position, Cutoff and Resonance: an outer cream arc and dot. */
+.k-src { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; opacity: .7; }
+.k-srcdot { fill: var(--ink); }
 main.assigning .k-dial[data-param] { box-shadow: 0 0 0 2px color-mix(in oklab, var(--macro) 45%, transparent); }
 main.assigning .k-dial[data-param]:hover, main.assigning .k-dial[data-param]:focus-visible { box-shadow: 0 0 0 2px var(--macro); }
 main.assigning .knob:not(.macro) .k-dial:not([data-param]) { opacity: .3; cursor: not-allowed; }
