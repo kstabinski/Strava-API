@@ -10,13 +10,12 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 /* The synth is always laid out at the website's full desktop width and scaled to fit the window
    (host.js), so the website's narrow-screen layouts never apply. */
 .app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
-.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 112px; }
+.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; }
 .syn-mods { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr); }
 .syn-card.filter { grid-column: auto; }
 .syn-lfos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .syn-save-form, .syn-actions { flex-wrap: nowrap; margin-left: auto; }
-.osc .knobs { grid-template-columns: repeat(8, auto); justify-content: space-between; }
 
 /* Header. The route map runs the full height on the left, with no box: the run is the first thing
    you see. To its right, the title row (title, race, status, presets), and under it the elevation
@@ -114,8 +113,6 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 
 /* Oscillators, filter, envelopes, LFOs, effects: tighter, with shorter displays. */
 .syn-oscs, .syn-mods, .syn-lfos, .syn-fx { gap: 6px; }
-.osc { padding: 5px 7px 6px; gap: 3px; }
-.scope { height: 26px; }
 .syn-card { padding: 5px 7px 6px; gap: 4px; }
 .card-head { min-height: 24px; }
 .fgraph { max-height: 62px; }
@@ -124,10 +121,6 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .fbody .knobs { grid-template-columns: repeat(5, 56px); }
 .fbody .knob { width: 56px; }
 
-/* Sub & noise (with Analog): a column beside the oscillators, spanning both rows. */
-.syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; align-content: start; }
-.syn-oscs > .subnoise .knobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: 10px 0; }
-.syn-oscs > .subnoise .knob { width: 46px; }
 .lfog { max-height: 34px; }
 /* LFOs: Sync and Trig stacked beside the shape and knobs, instead of a row of their own. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
@@ -182,4 +175,40 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-card.off .knobs, .syn-card.off .fx-graph { opacity: 1; }
 .syn-card.off .k-dial { opacity: .38; }
 .syn-card.off .k-label, .syn-card.off .k-out { color: var(--ink-faint); }
+
+/* ---- Oscillators -------------------------------------------------------------------------
+   Each card: a left column with the oscillator's name, what it's made of, and its wave on its own
+   screen at a shape you can read (not one cycle squeezed into a strip); the knobs in two rows
+   beside it, from the top: Level and Pan, then the pitch trio (Oct, Semi, Fine) after a
+   hairline; under them the unison trio (Uni, Detune, Width), spaced wider. The whole border
+   carries the oscillator's colour, dimmed; a switched-off oscillator has a plain one. */
+.osc {
+  grid-template-columns: 124px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
+  gap: 4px 10px; padding: 6px 8px 7px;
+  border: 1px solid color-mix(in oklab, var(--c) 45%, var(--line)); border-radius: 3px;
+}
+.osc.off { border-color: var(--line); }
+.osc > header { grid-area: head; flex-direction: column; align-items: flex-start; gap: 3px; }
+.osc .osc-sub { flex: none; white-space: normal; font-size: 12px; line-height: 1.25; min-height: 2.5em; }   /* two lines in every card, so every wave screen is the same size */
+.osc > .scope {
+  grid-area: scope; width: 100%; height: 100%; min-height: 52px; align-self: stretch;
+  background: #0a0705; border: 1px solid var(--line); border-radius: 2px;
+}
+.osc > .knobs {
+  grid-area: knobs; display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); align-content: space-between;
+  gap: 4px 0; align-items: end; justify-items: center;
+}
+.osc > .knobs > .knob { grid-column: span 3; }               /* top row: five across */
+.osc > .knobs > .knob:nth-child(n + 6) { grid-column: span 5; } /* the unison trio: three across */
+.osc > .knobs > .knob:nth-child(3) { box-shadow: -5px 0 0 -4px var(--line); }   /* the hairline before the pitch trio */
+.osc .k-dial { width: 30px; height: 30px; }
+.osc .knob.primary .k-dial { width: 34px; height: 34px; }
+
+/* Sub & noise, with Analog: a column beside the oscillators, as tall as both rows. Sub and its
+   octave, Noise and its colour, then Analog (every oscillator's drift) set apart at the foot,
+   level with the lower oscillators' knobs. */
+.syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-direction: column; padding: 6px 8px 7px; border-radius: 3px; }
+.syn-oscs > .subnoise .knobs { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: end; gap: 10px 0; }
+.syn-oscs > .subnoise .knob { width: 48px; }
+.syn-oscs > .subnoise .knob:last-child { grid-column: 1 / -1; grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
 
