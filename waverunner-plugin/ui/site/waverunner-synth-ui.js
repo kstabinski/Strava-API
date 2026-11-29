@@ -26,10 +26,14 @@
     { name: "Latitude", sub: "North–south, whole run", color: "--lat", file: "latitude" },
   ];
   const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
+  // A host with macros (the plugin) lets the LFOs and the mod envelope turn them too.
+  if (HOST && HOST.macroDests) DESTS.push(["m1", "Macro 1"], ["m2", "Macro 2"], ["m3", "Macro 3"], ["m4", "Macro 4"]);
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
     ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Pace"]];
-  const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"], ["off", "Off"]];
+  const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"],
+    ["notch", "Notch 12"], ["comb", "Comb"], ["formant", "Formant"], ["off", "Off"]];
+  const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];   // as in the engine: A E I O U
   const DIVS = ["4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"];
   const VOICES = [["8", "8 voices"], ["6", "6 voices"], ["4", "4 voices"], ["mono", "Mono"], ["legato", "Legato"]];
   // The run's own readings as LFO shapes: the whole run, start to finish, as one cycle.
@@ -649,12 +653,32 @@
       const kL = res * 4.1, a = 1 - w * w, re = a * a - 4 * w * w + kL, im = 4 * w * a;
       mag = (1 + kL * 0.45) / Math.hypot(re, im);
     }
+    if (type === "notch") mag = Math.abs(1 - w * w) / den;
+    if (type === "comb") {   // 0.5 (1 - 0.8 g) (1 + E) / (1 - g E), E = the loop's low-pass and delay
+      const g2 = res * 0.97, D = Math.min(4094, Math.max(2, FG.sr / Math.min(cutoff, FG.sr * 0.45))), om = (2 * Math.PI * f) / FG.sr;
+      const lr = 1 - 0.45 * Math.cos(om), li = 0.45 * Math.sin(om), ld = lr * lr + li * li;   // 0.55 / (1 - 0.45 e^-jw)
+      const Lr = (0.55 * lr) / ld, Li = (-0.55 * li) / ld, c = Math.cos(om * D), sn = -Math.sin(om * D);
+      const Er = Lr * c - Li * sn, Ei = Lr * sn + Li * c;
+      mag = (0.5 * (1 - 0.8 * g2) * Math.hypot(1 + Er, Ei)) / Math.hypot(1 - g2 * Er, -g2 * Ei);
+    }
+    if (type === "formant") {   // two band-passes on the vowel the cutoff picks
+      const u = Math.min(1, Math.max(0, Math.log(cutoff / 80) / Math.log(50))) * 4, vi = Math.min(3, Math.floor(u)), t = u - vi, kf = 0.6 - 0.5 * res;
+      let re = 0, im = 0;
+      [0, 1].forEach((b) => {
+        const fq = VOWELS[vi][b] + t * (VOWELS[vi + 1][b] - VOWELS[vi][b]);
+        const wb = Math.tan(Math.PI * Math.min(f, FG.sr * 0.499) / FG.sr) / Math.tan(Math.PI * Math.min(fq, FG.sr * 0.45) / FG.sr);
+        const a = 1 - wb * wb, bb = kf * wb, dd = a * a + bb * bb, gain = 1.2 * (b ? 0.7 : 1) * kf;   // k s / (s^2 + k s + 1), s = j wb
+        re += (gain * wb * bb) / dd; im += (gain * wb * a) / dd;
+      });
+      mag = Math.hypot(re, im);
+    }
     return 20 * Math.log10(Math.max(mag, 1e-6));
   }
   function curvePath(type, cutoff, res) {
     let d = "";
-    for (let i = 0; i <= 160; i++) {
-      const f = FG.lo * Math.pow(FG.hi / FG.lo, i / 160);
+    const n = type === "comb" ? 640 : 160;   // a comb's teeth need more points
+    for (let i = 0; i <= n; i++) {
+      const f = FG.lo * Math.pow(FG.hi / FG.lo, i / n);
       const db = type === "off" ? 0 : responseDb(type, cutoff, res, f);
       d += (i ? "L" : "M") + fx(f).toFixed(1) + " " + fy(db).toFixed(1);
     }
@@ -903,7 +927,7 @@
     R.osc = R.osc.map((o, k) => ({ ...o, on: on.has(k), level: rnd(0.4, 0.85), pan: chance(0.3) ? rnd(-0.35, 0.35) : 0,
       oct: pick([0, 0, 0, -1, -1, 1, -2]), semi: chance(0.15) ? pick([7, 12, -12, 5]) : 0, fine: chance(0.3) ? Math.round(rnd(-12, 12)) : 0,
       uni: pick([1, 1, 2, 3, 4, 6]), detune: rnd(0.05, 0.35), spread: rnd(0.3, 1) }));
-    R.filter = { type: pick(["ladder", "ladder", "lp24", "lp24", "lp12", "lp12", "bp12", "hp12"]), cutoff: Math.round(rlog(220, 6000)), res: rnd(0, 0.6), drive: rnd(0, 0.6), keytrack: rnd(0.2, 0.6) };
+    R.filter = { type: pick(["ladder", "ladder", "lp24", "lp24", "lp12", "lp12", "bp12", "hp12", "notch", "comb", "formant"]), cutoff: Math.round(rlog(220, 6000)), res: rnd(0, 0.6), drive: rnd(0, 0.6), keytrack: rnd(0.2, 0.6) };
     R.bpm = P.bpm;
     R.sub = { level: chance(0.3) ? rnd(0.2, 0.6) : 0, oct: pick([-1, -1, -2]) };
     R.noise = { level: chance(0.2) ? rnd(0.03, 0.15) : 0, color: rnd(0.2, 0.8) };

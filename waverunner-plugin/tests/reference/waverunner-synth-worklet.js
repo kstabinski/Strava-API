@@ -2,8 +2,8 @@
 
    Voices: up to 8 (poly), or one (mono / legato, last-note priority). Each voice runs six
    wavetable oscillators with up to 8 unison voices each, a sine sub and noise, then drive
-   and a filter (state-variable 12/24 dB, or a Moog-style ladder with saturation inside its
-   resonance loop), an amp envelope, a mod envelope and four LFOs (free-running or restarted
+   and a filter (state-variable 12/24 dB and notch, a Moog-style ladder with saturation inside
+   its resonance loop, a comb tuned to the cutoff, or a vowel formant filter), an amp envelope, a mod envelope and four LFOs (free-running or restarted
    on every note, and free or tempo-synced). After the voices: chorus, delay, reverb.
 
    Analog: every oscillator and unison voice gets its own small fixed tuning error per note
@@ -14,6 +14,9 @@
    Tables arrive from waverunner-tables.js already band-limited. */
 
 const SIZE = 2048, LEVELS = 9, MAX_UNI = 8, MAX_VOICES = 8, FADE_SEC = 0.03;
+const COMB = 4096;   // the comb filter's delay line per channel (its lowest pitch is sampleRate / COMB)
+// The formant filter's vowels, A E I O U: the first two formants, in Hz.
+const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];
 // Tempo divisions in beats (quarter notes): T = triplet, D = dotted.
 const DIV_BEATS = { "4 bars": 16, "2 bars": 8, "1 bar": 4, "1/2": 2, "1/4D": 1.5, "1/4": 1, "1/4T": 2 / 3, "1/8D": 0.75, "1/8": 0.5, "1/8T": 1 / 3, "1/16": 0.25, "1/16T": 1 / 6 };
 
@@ -23,6 +26,7 @@ class Voice {
     this.e1 = { stage: 0, level: 0 }; this.e2 = { stage: 0, level: 0 };
     this.f = new Float64Array(8);  // filter state: 2 channels x 4 (SVF uses 2 stages x 2, ladder 4 poles)
     this.lad = new Float64Array(2); // ladder: last output per channel, for the resonance feedback
+    this.comb = new Float64Array(2 * COMB); this.combW = 0;   // comb: the delay line per channel, and where it writes
     this.ph = Array.from({ length: 6 }, () => new Float64Array(MAX_UNI));
     this.slop = new Float64Array(6 * MAX_UNI);     // fixed tuning error per note, -1..1
     this.drift = new Float64Array(6 * MAX_UNI);    // slow wander, -1..1
@@ -146,7 +150,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     v.e1.stage = 1; v.e2.stage = 1;
     for (let i = 0; i < 8; i++) { v.lfoPh[i] = 0; v.lfoSH[i] = Math.random() * 2 - 1; }
     if (!v.active) {
-      v.e1.level = 0; v.e2.level = 0; v.f.fill(0); v.lad.fill(0); v.subPh = 0;
+      v.e1.level = 0; v.e2.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
       for (let k = 0; k < 6; k++) for (let u = 0; u < MAX_UNI; u++) v.ph[k][u] = k < 3 ? Math.random() : 0;
     }
     v.active = true;
@@ -332,6 +336,52 @@ class WaverunnerSynth extends AudioWorkletProcessor {
             }
             v.lad[ch] = y4;
           }
+        } else if (F.type === "comb") {
+          // Comb: a delay one period of the cutoff long, fed back by Resonance through a gentle
+          // low-pass (so its harmonics fade from the top), mixed with its input. Key track at 100%
+          // makes it follow the note: plucked, metallic, hollow.
+          const D = Math.min(COMB - 2, Math.max(2, sampleRate / cutoff)), g = res * 0.97, out = 0.5 * (1 - 0.8 * g);
+          const drive = 1 + F.drive * 8, w0 = v.combW;
+          for (let ch = 0; ch < 2; ch++) {
+            const buf = ch ? br : bl, o = ch * COMB, j = ch * 4;
+            let w = w0;
+            for (let i = 0; i < N; i++) {
+              const x = F.drive > 0 ? Math.tanh(buf[i] * drive) / Math.tanh(drive) : buf[i];
+              let rp = w - D; if (rp < 0) rp += COMB;
+              const i0 = Math.floor(rp), fr = rp - i0, i1 = i0 + 1 === COMB ? 0 : i0 + 1;
+              const d = v.comb[o + i0] + fr * (v.comb[o + i1] - v.comb[o + i0]);
+              st[j] += 0.55 * (d - st[j]);
+              const y = x + g * st[j];
+              v.comb[o + w] = y;
+              buf[i] = out * (y + st[j]);
+              w = w + 1 === COMB ? 0 : w + 1;
+            }
+          }
+          v.combW = (w0 + N) % COMB;
+        } else if (F.type === "formant") {
+          // Formant: two band-passes on a vowel's first two formants. The cutoff picks the vowel,
+          // A E I O U from 80 Hz to 4 kHz (so an LFO on Cutoff talks); Resonance narrows them.
+          const u = Math.min(1, Math.max(0, Math.log(cutoff / 80) / Math.log(50))) * 4, vi = Math.min(3, Math.floor(u)), t = u - vi;
+          const kk = 0.6 - 0.5 * res, drive = 1 + F.drive * 8;
+          const bands = [0, 1].map((b) => {
+            const fq = VOWELS[vi][b] + t * (VOWELS[vi + 1][b] - VOWELS[vi][b]);
+            const gg = Math.tan(Math.PI * Math.min(fq, sampleRate * 0.45) / sampleRate), a1 = 1 / (1 + gg * (gg + kk)), a2 = gg * a1, a3 = gg * a2;
+            return [a1, a2, a3];
+          });
+          for (let ch = 0; ch < 2; ch++) {
+            const buf = ch ? br : bl;
+            for (let i = 0; i < N; i++) {
+              const x = F.drive > 0 ? Math.tanh(buf[i] * drive) / Math.tanh(drive) : buf[i];
+              let y = 0;
+              for (let b = 0; b < 2; b++) {
+                const j = ch * 4 + b * 2, [a1, a2, a3] = bands[b];
+                const v3 = x - st[j + 1], v1 = a1 * st[j] + a2 * v3, v2 = st[j + 1] + a2 * st[j] + a3 * v3;
+                st[j] = 2 * v1 - st[j]; st[j + 1] = 2 * v2 - st[j + 1];
+                y += (b ? 0.7 : 1) * kk * v1;
+              }
+              buf[i] = 1.2 * y;
+            }
+          }
         } else {
           // Drive, then a TPT state-variable filter (two in series for 24 dB).
           const gg = Math.tan(Math.PI * cutoff / sampleRate), kk = 2 - 2 * res * 0.98;
@@ -345,7 +395,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
                 const j = ch * 4 + sIdx * 2;
                 const v3 = x - st[j + 1], v1 = a1 * st[j] + a2 * v3, v2 = st[j + 1] + a2 * st[j] + a3 * v3;
                 st[j] = 2 * v1 - st[j]; st[j + 1] = 2 * v2 - st[j + 1];
-                x = F.type === "hp12" ? x - kk * v1 - v2 : F.type === "bp12" ? v1 : v2;
+                x = F.type === "hp12" ? x - kk * v1 - v2 : F.type === "bp12" ? v1 : F.type === "notch" ? x - kk * v1 : v2;
               }
               buf[i] = x;
             }

@@ -283,6 +283,55 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
 
+  console.log("Filter types, and LFOs and the mod envelope on the macros");
+  const ftypes = await page.$$eval("#syn-mods .syn-card.filter select option", (o) => o.map((x) => x.value));
+  check(["notch", "comb", "formant"].every((t) => ftypes.includes(t)), "the filter menu has Notch, Comb and Formant: " + ftypes.join(","));
+  const graphFor = async (type) => {
+    await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, filter: { ...host.filter, type, cutoff: 300, res: 0.8 } }));
+    await page.waitForTimeout(40);
+    return page.$eval(".fgraph .fg-line", (p) => p.getAttribute("d"));
+  };
+  const combLine = await graphFor("comb"), formantLine = await graphFor("formant"), lpLine = await graphFor("lp24");
+  check(combLine.split("L").length > 600 && combLine !== formantLine && formantLine !== lpLine, "the graph draws each (the comb with its teeth)");
+  const lfoTargets = await page.$$eval(".syn-card.lfo select", (ss) => [...ss.find((x) => [...x.options].some((o) => o.value === "cutoff")).options].map((o) => o.value));
+  const envTargets = await page.$$eval(".syn-card.env select", (ss) => [...ss[0].options].map((o) => o.value));
+  check(["m1", "m2", "m3", "m4"].every((d) => lfoTargets.includes(d) && envTargets.includes(d)), "LFOs and the mod envelope can target Macro 1-4");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, lfo: host.lfo.map((l, i) => (i ? l : { ...l, dest: "m2", amt: 0.4 })) }));
+  await page.waitForTimeout(40);
+  check(await page.$eval(".syn-card.lfo", (c) => c.dataset.dest) === "m2", "an LFO on a macro wears the macro color");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0, 0.5, 0, 0], macrosNow: [0, 0.8, 0, 0] }));
+  check(await page.$eval("#macro-2 .k-moddot", (d) => d.getAttribute("visibility")) === "visible" && await page.$eval("#macro-1 .k-moddot", (d) => d.getAttribute("visibility")) === "hidden",
+        "a macro an LFO is moving shows a dot where it has taken it");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0, 0, 0, 0], macrosNow: [0, 0, 0, 0] }));
+
+  console.log("Drag the effects into a new order");
+  const fxRow = () => page.$$eval("#syn-fx > .syn-card", (cs) => cs.slice().sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((c) => c.querySelector("h3").textContent));
+  check((await fxRow()).join() === "Distortion,Chorus,Delay,Reverb,Macros", "the effects start in the usual order");
+  const revHead = await page.locator("#syn-fx .syn-card.fx >> nth=3 >> h3").boundingBox(), distHead = await page.locator("#syn-fx .syn-card.fx >> nth=0 >> h3").boundingBox();
+  const revOn = await page.getAttribute("#syn-fx .syn-card.fx >> nth=3 >> .fx-pow", "aria-pressed");
+  await clearSent();
+  await page.mouse.move(revHead.x + 10, revHead.y + revHead.height / 2); await page.mouse.down();
+  await page.mouse.move(distHead.x - 20, distHead.y + 10, { steps: 12 }); await page.mouse.up();
+  await page.waitForTimeout(30);
+  check((await fxRow()).join() === "Reverb,Distortion,Chorus,Delay,Macros", "dragging Reverb to the front moves it there: " + (await fxRow()).join(" > "));
+  m = await sent();
+  check(JSON.stringify((m.filter((x) => x.type === "fxOrder").pop() || {}).order) === '["reverb","dist","chorus","delay"]', "and tells the plugin the new order");
+  check(await page.getAttribute("#syn-fx .syn-card.fx >> nth=3 >> .fx-pow", "aria-pressed") === revOn, "a drag from the name doesn't switch the effect on or off");
+  check(await page.$eval('#syn-fx .syn-card.fx[data-slot="0"]', (c) => getComputedStyle(c, "::before").content) === "none"
+        && await page.$eval('#syn-fx .syn-card.fx[data-slot="1"]', (c) => getComputedStyle(c, "::before").content) !== "none", "the chevrons follow the order");
+  await page.focus("#syn-fx .syn-card.fx >> nth=0 >> .fx-pow");   // Distortion, now second
+  await clearSent();
+  await page.keyboard.press("Alt+ArrowLeft");
+  check((await fxRow()).join() === "Distortion,Reverb,Chorus,Delay,Macros" && (await sent()).some((x) => x.type === "fxOrder"), "Alt+Left moves an effect earlier");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "fxOrder", order: ["delay", "chorus", "dist", "reverb"] }));
+  check((await fxRow()).join() === "Delay,Chorus,Distortion,Reverb,Macros", "the order from the plugin (a reopened project) places the cards");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, lfo: host.lfo.map((l, i) => (i ? l : { ...l, sync: !l.sync })) }));
+  await page.waitForTimeout(40);
+  check((await fxRow()).join() === "Delay,Chorus,Distortion,Reverb,Macros", "and stays after the synth rebuilds its controls");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "fxOrder", order: ["dist", "chorus", "delay", "reverb"] }));
+
   console.log("The effects' pictures follow their settings");
   const pics = () => page.$$eval("#syn-fx .fx-pic", (p) => p.map((x) => x.innerHTML));
   const before = await pics();

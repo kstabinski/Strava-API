@@ -161,6 +161,18 @@ void UiBridge::handle(const juce::var& m) {
             param->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(double(m["value"]))));
             macroTouched_[size_t(i)] = juce::Time::getMillisecondCounter();
         }
+    } else if (type == "fxOrder") {   // the effects dragged into a new order: ["delay", "dist", ...]
+        std::array<int, 4> order{{-1, -1, -1, -1}};
+        if (const auto* list = m["order"].getArray(); list && list->size() == 4)
+            for (int i = 0; i < 4; ++i)
+                for (int e = 0; e < 4; ++e)
+                    if ((*list)[i].toString() == fxorder::key(e)) order[size_t(i)] = e;
+        if (const int idx = fxorder::indexOf(order); idx >= 0) {
+            auto* param = proc_.state().getParameter(fxorder::kId);
+            param->beginChangeGesture();
+            param->setValueNotifyingHost(param->convertTo0to1(float(idx)));
+            param->endChangeGesture();
+        }
     } else if (type == "macroAmt") {   // assign mode: how far macro i moves a knob (0 removes it)
         proc_.macros().setAmount(int(m["i"]), m["id"].toString(), float(double(m["amt"])));
     } else if (type == "copy") {
@@ -184,6 +196,7 @@ void UiBridge::handle(const juce::var& m) {
                 info->setProperty(d.id, juce::Array<juce::var>{d.min, d.max, int(d.curve)});
         emit_(object({{"type", "macroInfo"}, {"targets", juce::var(info.get())}}));
         macrosShown_ = ~0u;
+        fxOrderShown_ = -1;
         const auto err = proc_.lastError();
         errorShown_ = err;
         if (err.isNotEmpty()) say(err, true);
@@ -212,10 +225,16 @@ juce::var UiBridge::spectrum() {
     return bands;
 }
 
-juce::var UiBridge::macroValues() const {
+juce::var UiBridge::macroValues(bool now) const {
     juce::Array<juce::var> v;
-    for (int m = 0; m < Macros::kCount; ++m) v.add(proc_.macros().value(m));
+    for (int m = 0; m < Macros::kCount; ++m) v.add(now ? proc_.macroNow(m) : proc_.macros().value(m));
     return v;
+}
+
+juce::var UiBridge::fxOrderMessage() const {
+    juce::Array<juce::var> names;
+    for (const int e : proc_.fxOrder()) names.add(juce::String(fxorder::key(e)));
+    return object({{"type", "fxOrder"}, {"order", names}});
 }
 
 juce::var UiBridge::macroMap() const {
@@ -232,7 +251,11 @@ void UiBridge::tick() {
     const auto [pl, pr] = proc_.takePeaks();
     emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"lfos", lfos},
                   {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes}, {"vels", vels},
-                  {"peak", pair(pl, pr)}, {"spec", spectrum()}, {"macros", macroValues()}}));
+                  {"peak", pair(pl, pr)}, {"spec", spectrum()}, {"macros", macroValues(false)}, {"macrosNow", macroValues(true)}}));
+    if (const int idx = fxorder::indexOf(proc_.fxOrder()); idx != fxOrderShown_) {
+        fxOrderShown_ = idx;
+        emit_(fxOrderMessage());
+    }
     if (proc_.macros().version() != macrosShown_) {
         macrosShown_ = proc_.macros().version();
         emit_(macroMap());

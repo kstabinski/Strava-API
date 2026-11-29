@@ -9,11 +9,13 @@
 
 namespace wr {
 
-enum class Dest { None, Pos, Cutoff, Res, Pitch, Vol, Pan };
+// M1..M4: the plugin's macros (the engine itself leaves them alone; the plugin turns the macro).
+enum class Dest { None, Pos, Cutoff, Res, Pitch, Vol, Pan, M1, M2, M3, M4 };
+inline bool directDest(Dest d) { return d != Dest::None && int(d) <= int(Dest::Pan); }
 constexpr int kNumDests = 6;   // excluding None; index = int(dest) - 1
 
 enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace };
-enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off };
+enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off, Notch, Comb, Formant };   // new types go last, so saved indices keep their meaning
 enum class VoiceMode { Poly8, Poly6, Poly4, Mono, Legato };
 constexpr int kNumDivs = 12;
 
@@ -54,6 +56,9 @@ struct Params {
         struct { bool on = false; double rate = 0.5, depth = 0.5, mix = 0.5; } chorus;
         struct { bool on = false, sync = true; int div = 7; double time = 0.35, fb = 0.35, mix = 0.25; bool pingpong = true; } delay;
         struct { bool on = false; double size = 0.6, damp = 0.4, mix = 0.25; } reverb;
+        // The order the effects run in (0 distortion, 1 chorus, 2 delay, 3 reverb). The plugin sets
+        // it (its own setting, kept out of the patch); the website always runs them in this order.
+        std::array<int, 4> order{{0, 1, 2, 3}};
     } fx;
     std::array<OscParams, 6> osc;
     struct { FilterType type = FilterType::LP24; double cutoff = 2400, res = 0.2, drive = 0, keytrack = 0.3; } filter;

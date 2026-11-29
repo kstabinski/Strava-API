@@ -7,9 +7,9 @@
 namespace wr {
 
 namespace {
-const char* const kDests[] = {"none", "pos", "cutoff", "res", "pitch", "vol", "pan"};
+const char* const kDests[] = {"none", "pos", "cutoff", "res", "pitch", "vol", "pan", "m1", "m2", "m3", "m4"};
 const char* const kShapes[] = {"sine", "tri", "saw", "square", "sh", "w0", "w1", "w2", "w3", "w4", "w5", "m:hr", "m:cad", "m:pace"};
-const char* const kFilters[] = {"ladder", "lp24", "lp12", "hp12", "bp12", "off"};
+const char* const kFilters[] = {"ladder", "lp24", "lp12", "hp12", "bp12", "off", "notch", "comb", "formant"};
 const char* const kVoices[] = {"8", "6", "4", "mono", "legato"};
 const char* const kDivs[kNumDivs] = {"4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"};
 const double kDivBeats[kNumDivs] = {16, 8, 4, 2, 1.5, 1, 2.0 / 3, 0.75, 0.5, 1.0 / 3, 0.25, 1.0 / 6};

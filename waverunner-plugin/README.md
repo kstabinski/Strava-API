@@ -107,7 +107,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators.
 - **Filter and envelopes:** the filter graph fills its card (its labels and handle keep their shape), with Cutoff, Res and Drive over Key track and Vel beside it. Each envelope is drawn across its whole card at a readable height. Every menu has the same flat style.
 - **LFOs:** each card takes the color of what it modulates (Position amber, Cutoff and Resonance teal, Pitch coral, Volume gold, Pan blue, Off gray). A shape that is a run wave or a metric keeps its own color. Sync and Trig form one switch beside a wide picture of the shape.
-- **Effects:** **Distortion → Chorus → Delay → Reverb**, in the order the sound goes through them, with chevrons between them and a small picture of each that follows its settings: Distortion's wave squares off with Drive and rounds with Tone, Chorus's second voice spreads with Depth, Delay's echoes space out with Time and fade by Feedback (bouncing when Ping-pong is on), and Reverb's tail lengthens with Size and falls faster with Damping. Mix sets how strong each is. Each effect's switch is a light in front of its name (clicking the name works too).
+- **Effects:** **Distortion → Chorus → Delay → Reverb** to start with, in the order the sound goes through them. Drag an effect by its header to change the order (or press Alt+← / Alt+→ on it); the sound follows and the chevrons between them show it. Each has a small picture that follows its settings: Distortion's wave squares off with Drive and rounds with Tone, Chorus's second voice spreads with Depth, Delay's echoes space out with Time and fade by Feedback (bouncing when Ping-pong is on), and Reverb's tail lengthens with Size and falls faster with Damping. Mix sets how strong each is. Each effect's switch is a light in front of its name (clicking the name works too).
 - **Macros:** four knobs at the end of the bottom row (see below).
 - The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included), shaded by how hard you played them. The computer keyboard's range is an amber underline.
 - The computer keyboard and the on-screen piano play the synth too (Z/X change octave, C/V velocity).
@@ -130,12 +130,20 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **Share links work both ways.**
 - **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the race, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
 
-**Automation.** All 128 settings can be automated, plus the four macros (132 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros.
+**Automation.** All 128 settings can be automated, plus the four macros and the effects' order (133 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros and Effects order.
+
+**Filter types.** Ladder 24, Low-pass 24 and 12, High-pass 12, Band-pass 12, and three more (on the website too):
+- **Notch 12** cuts a narrow band at the cutoff.
+- **Comb**: a delay one period of the cutoff long, fed back by Resonance through a gentle low-pass. With Key track at 100% it follows the note (plucked, metallic, hollow); with an LFO on Cutoff it flanges.
+- **Formant**: two band-passes on a vowel's first two formants. The cutoff picks the vowel, A E I O U from 80 Hz to 4 kHz, so an LFO or envelope on Cutoff makes it talk; Resonance narrows them.
+
+**The effects' order** is the plugin's own setting (the website always runs them Distortion, Chorus, Delay, Reverb). It's saved with the project and kept when a preset loads.
 
 **Macros** (the plugin's own; the website has none). Each of the four macros can drive any smooth knob (not steps like octave, unison or note values), with its own amount from -100% to +100% of that knob's travel.
 - Click a macro's name to assign it: the knobs it can drive get a ring. Drag one up or down to set how far the macro moves it, double-click it (or press Delete) to remove it, and press Esc or click the name again to finish. The knob's own setting doesn't change.
 - A macro modulates rather than moves its knobs: the engine hears the knob's position plus each macro's value × amount, stopping at the ends of the knob's range. So you automate one macro in Ableton and the patch keeps its settings. Several macros on one knob add up.
 - A knob a macro drives shows the macros' reach as a thin arc outside its own, and a dot where they've taken it right now. The small number on a macro is how many knobs it drives.
+- **LFOs and the mod envelope can turn a macro:** choose Macro 1–4 as their target. The macro moves by the LFO's (or envelope's) amount around where its knob is, and everything the macro drives follows, updated every 128 samples. The macro shows a dot where they've taken it. This is how an LFO or the envelope reaches any knob. (The mod envelope follows the newest note.)
 - The assignments are saved with the project. Presets and share links are the website's patches, so loading one keeps the macros as they are, and links don't carry them.
 
 **MIDI.**
@@ -189,7 +197,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 `ctest` runs five suites.
 
 **parity:** the C++ engine against the website's own JavaScript engine (the snapshot in `tests/reference/`).
-- It renders 21 scenarios: every preset, plus cases for the run-shape and metric LFOs, the filter types, sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, distortion, and the other effects.
+- It renders 24 scenarios: every preset, plus cases for the run-shape and metric LFOs, the filter types (notch, comb following the note, comb with a cutoff LFO and full drive, formant talking), sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, distortion, and the other effects.
 - Both engines use the same seeded random numbers.
 - It also checks the wavetables and the heart rate/pace curves.
 - On x86-64 the output is identical to the last bit.
@@ -207,6 +215,10 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - It reads watch extensions, namespaces and gaps, plus route files, and refuses bad or tiny files.
   - Saving and reopening a project gives back the same bytes, including a loaded GPX.
   - Grain reaches 100%, and a project saved when Grain stopped at 40% reopens with the same Grain.
+  - A project saved before the filter types and the LFO and mod envelope targets grew reopens with its filter type and targets.
+- Every filter type plays at full resonance and drive, finite and audible.
+- A square LFO on Macro 1 swings it (and, through it, Cutoff) exactly as far as its amount says, the knobs themselves don't move, and the engine modulates nothing else; a held note's mod envelope turns Macro 2 and Resonance up.
+- The effects' order: all 24 orders can be read back; reverb before distortion sounds different; a drag from the window sets it, a broken order is ignored, the window is told; it reopens with the project and survives a preset.
 - Macros: only smooth knobs can be targets; at 0 they change nothing; Macro 1 at 100% moves Cutoff a quarter of its travel (on its log curve) while the knob stays at 1 kHz; a push past the top stops there; two macros add up; assignments and values reopen with the project, survive loading a preset, and a project without macros clears them.
 - Share links round-trip with the website's format.
 - The bridge to the window, without a web view:
@@ -229,6 +241,8 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - Keys, the computer keyboard and knobs send the right messages.
 - The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
 - Macros: each of the 67 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
+- The filter menu has Notch, Comb and Formant and the graph draws each; LFOs and the mod envelope can target Macro 1–4, an LFO on a macro takes the macro color, and a macro being moved shows its dot.
+- Dragging Reverb to the front moves it there and tells the plugin; a drag from the name doesn't switch the effect; the chevrons follow; Alt+Left moves an effect; the plugin's order places the cards and survives a rebuild.
 - Lit keys are shaded by velocity, and the computer keyboard's range is an underline.
 - Each effect has a picture, and all four redraw when their settings change, by automation or by turning a knob.
 - The title row: the run menu ends with Load a GPX file… (no separate button) and is as wide as the race it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
@@ -238,7 +252,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.
-- It's an instrument with stereo out and 132 automatable parameters (128 and 4 macros), each with a name and readable values.
+- It's an instrument with stereo out and 133 automatable parameters (128, 4 macros and the effects' order), each with a name and readable values.
 - It plays at 44.1/48/96 kHz with blocks from 1 to 4096 samples: finite, audible, and silent once everything has rung out.
 - Parameters can be changed from another thread while it plays.
 - State restores exactly into a new instance.

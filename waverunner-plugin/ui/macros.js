@@ -28,7 +28,8 @@
   let send = () => {};
   let targets = {};                               // id -> [min, max, curve (0 linear, 1 log, 2 squared)]
   let amounts = {};                               // id -> [a0, a1, a2, a3]
-  const values = [0, 0, 0, 0];
+  const values = [0, 0, 0, 0];                   // the macro knobs
+  const now = [0, 0, 0, 0];                      // and where LFOs or the mod envelope have taken them
   let assigning = -1;
 
   // ---- which parameter a knob is -------------------------------------------------------------
@@ -101,12 +102,12 @@
       svg.append(path, dot);
     }
     const n0 = clamp(toN(id, parseFloat(dial.getAttribute("aria-valuenow"))), 0, 1);
-    let lo = n0, hi = n0, now = n0;
+    let lo = n0, hi = n0, at = n0;
     for (const m of shown) { lo += Math.min(0, a[m]); hi += Math.max(0, a[m]); }
-    for (let m = 0; m < COUNT; m++) now += values[m] * (a[m] || 0);
-    lo = clamp(lo, 0, 1); hi = clamp(hi, 0, 1); now = clamp(now, 0, 1);
+    for (let m = 0; m < COUNT; m++) at += now[m] * (a[m] || 0);
+    lo = clamp(lo, 0, 1); hi = clamp(hi, 0, 1); at = clamp(at, 0, 1);
     path.setAttribute("d", hi - lo < 1e-3 ? "" : arc(23, A0 + SPAN * lo, A0 + SPAN * hi));
-    const t = A0 + SPAN * (assigning >= 0 ? clamp(n0 + a[assigning], 0, 1) : now);
+    const t = A0 + SPAN * (assigning >= 0 ? clamp(n0 + a[assigning], 0, 1) : at);
     dot.setAttribute("cx", (24 + 23 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 23 * Math.sin(t)).toFixed(2));
   }
   function redrawAll() { document.querySelectorAll(".k-dial[data-param], .k-dial.modded").forEach(redraw); updateCounts(); }
@@ -121,7 +122,7 @@
     const dial = document.createElement("div");
     dial.className = "k-dial"; dial.tabIndex = 0; dial.setAttribute("role", "slider"); dial.id = "macro-" + (m + 1);
     dial.setAttribute("aria-valuemin", "0"); dial.setAttribute("aria-valuemax", "1"); dial.setAttribute("aria-labelledby", dial.id + "-l");
-    dial.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="k-track" d="${arc(19, A0, A0 + SPAN)}"/><path class="k-val"/><line class="k-tick"/></svg>`;
+    dial.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="k-track" d="${arc(19, A0, A0 + SPAN)}"/><path class="k-val"/><line class="k-tick"/><circle class="k-moddot" r="2.6" visibility="hidden"/></svg>`;
     // The name is the macro's Assign button.
     const assign = document.createElement("button"); assign.type = "button"; assign.className = "k-label m-assign"; assign.id = dial.id + "-l";
     assign.setAttribute("aria-pressed", "false");
@@ -138,9 +139,13 @@
       tick.setAttribute("x1", (24 + 9 * Math.cos(a)).toFixed(2)); tick.setAttribute("y1", (24 + 9 * Math.sin(a)).toFixed(2));
       tick.setAttribute("x2", (24 + 17 * Math.cos(a)).toFixed(2)); tick.setAttribute("y2", (24 + 17 * Math.sin(a)).toFixed(2));
       out.textContent = Math.round(v * 100) + "%";
+      // An LFO or the mod envelope on this macro: a dot where it has taken it.
+      const dot = dial.querySelector(".k-moddot"), moved = Math.abs(now[m] - v) > 0.003, t = A0 + SPAN * now[m];
+      dot.setAttribute("visibility", moved ? "visible" : "hidden");
+      dot.setAttribute("cx", (24 + 23 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 23 * Math.sin(t)).toFixed(2));
       dial.setAttribute("aria-valuenow", v.toFixed(3)); dial.setAttribute("aria-valuetext", out.textContent);
     };
-    const put = (v) => { values[m] = clamp(v, 0, 1); show(); send({ type: "macro", i: m, value: values[m] }); redrawAll(); };
+    const put = (v) => { values[m] = clamp(v, 0, 1); now[m] = values[m]; show(); send({ type: "macro", i: m, value: values[m] }); redrawAll(); };
     let drag = null;
     dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: values[m] }; dial.focus(); e.preventDefault(); });
     dial.addEventListener("pointermove", (e) => { if (drag) put(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 1000 : 180)); });
@@ -249,10 +254,15 @@
       (Array.isArray(list) ? list : []).forEach((ts, m) => (ts || []).forEach((t) => { (amounts[t.id] = amounts[t.id] || [0, 0, 0, 0])[m] = t.amt; }));
       if (assigning < 0 || !adrag) redrawAll();
     },
-    values(v) {
+    // The macro knobs' values, and the macros' values with any LFO or mod envelope on them.
+    values(v, withMod) {
       if (!Array.isArray(v)) return;
       let moved = false;
-      v.forEach((x, m) => { if (m < COUNT && !knobs[m].dragging() && Math.abs(values[m] - x) > 1e-4) { values[m] = x; knobs[m].show(); moved = true; } });
+      for (let m = 0; m < COUNT && m < v.length; m++) {
+        const nowM = Array.isArray(withMod) && withMod[m] != null ? withMod[m] : v[m];
+        if (knobs[m].dragging()) continue;
+        if (Math.abs(values[m] - v[m]) > 1e-4 || Math.abs(now[m] - nowM) > 1e-4) { values[m] = v[m]; now[m] = nowM; knobs[m].show(); moved = true; }
+      }
       if (moved) redrawAll();
     },
     get assigning() { return assigning; },

@@ -34,6 +34,8 @@ public:
 
     // Audio thread: adds the macros' modulation to p (read from the parameters just before).
     void apply(Params& p) const;
+    // The same with the macros at these values (their knobs plus any LFO or envelope on them).
+    void apply(Params& p, const std::array<float, kCount>& values) const;
 
     // Any thread. Only continuous (Float) parameters can be targets; anything else is ignored.
     static bool assignable(const juce::String& id);

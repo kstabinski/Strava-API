@@ -125,6 +125,12 @@ custom("voice stealing at a cap of 4", "philly", { cap: 4, env1: { r: 1.5 } },
   [60, 62, 64, 65, 67, 69].map((n, i) => ({ block: i * 30, type: "noteOn", note: n, vel: 0.7 }))
     .concat([60, 62, 64, 65, 67, 69].map((n) => ({ block: 260, type: "noteOff", note: n }))));
 custom("ladder at full resonance", "cherry-blossom", { filter: { type: "ladder", cutoff: 800, res: 0.98, drive: 0.8 }, voices: "mono" }, phrase);
+custom("notch, then comb following the note", "eugene", { filter: { type: "notch", cutoff: 1200, res: 0.5, drive: 0.3 } },
+  [...phrase, { block: 200, type: "params", patch: { filter: { type: "comb", cutoff: 261.6, res: 0.9, drive: 0, keytrack: 1 } } }]);
+custom("comb with a cutoff LFO and full drive", "philly", { filter: { type: "comb", cutoff: 90, res: 0.98, drive: 1, keytrack: 0 },
+  lfo: [{ shape: "tri", rate: 2.3, dest: "cutoff", amt: 0.6 }] }, phrase);
+custom("formant talking (LFO on cutoff)", "cherry-blossom", { filter: { type: "formant", cutoff: 600, res: 0.7, drive: 0.4 },
+  lfo: [{ shape: "sine", rate: 1.7, dest: "cutoff", amt: 0.5 }] }, phrase);
 custom("distortion, then the other effects", "philly", {
   fx: { dist: { on: true, drive: 0.8, tone: 0.45, mix: 0.85 }, chorus: { on: true, mix: 0.4 }, reverb: { on: true, mix: 0.3 } } }, phrase);
 custom("unsynced delay, chorus and reverb", "eugene", {

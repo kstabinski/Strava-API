@@ -122,7 +122,9 @@ int main() {
         }
         // Every patch field except BPM: the project's tempo sets that.
         CHECK(ParamTable::get().defs().size() == 128, "expected 128 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 132, "expected 132 host parameters (the patch's and 4 macros), got %d", p->getParameters().size());
+        CHECK(p->getParameters().size() == 133, "expected 133 host parameters (the patch's, 4 macros and the effects' order), got %d", p->getParameters().size());
+        CHECK(p->getParameters()[132]->getName(30) == "Effects order" && p->getParameters()[132]->getCurrentValueAsText() == "Distortion > Chorus > Delay > Reverb",
+              "the effects' order comes last, as the website runs them: %s", p->getParameters()[132]->getCurrentValueAsText().toRawUTF8());
         CHECK(p->getParameters()[128]->getName(20) == "Macro 1" && p->getParameters()[131]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
         CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
@@ -335,6 +337,141 @@ int main() {
         const std::string oldText = old.dump();
         q->setStateInformation(oldText.data(), int(oldText.size()));
         CHECK(q->macros().toJson().dump() == "[[],[],[],[]]", "a project without macros clears them: %s", q->macros().toJson().dump().c_str());
+    }
+
+    std::printf("Filter types\n");
+    {
+        auto p = makeProcessor();
+        juce::AudioBuffer<float> buf(2, 512);
+        for (int t = 0; t <= int(FilterType::Formant); ++t) {
+            Params x = Params::init();
+            x.filter.type = FilterType(t); x.filter.res = 0.9; x.filter.drive = 0.5; x.filter.keytrack = 1;
+            writeParams(p->state(), x);
+            juce::MidiBuffer on; on.addEvent(juce::MidiMessage::noteOn(1, 57, 0.9f), 0);
+            juce::MidiBuffer none;
+            double peak = 0; bool finite = true;
+            for (int b = 0; b < 40; ++b) {
+                buf.clear(); p->processBlock(buf, b ? none : on);
+                for (int i = 0; i < 512; ++i) { const float v = buf.getSample(0, i); finite = finite && std::isfinite(v); peak = std::max(peak, double(std::abs(v))); }
+            }
+            juce::MidiBuffer off; off.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+            buf.clear(); p->processBlock(buf, off);
+            for (int b = 0; b < 200; ++b) { buf.clear(); p->processBlock(buf, none); }
+            CHECK(finite && peak > 0.02 && peak <= 1.0, "%s at full resonance plays (peak %.3f)", filterName(FilterType(t)), peak);
+        }
+    }
+
+    std::printf("LFOs and the mod envelope on the macros\n");
+    {
+        auto p = makeProcessor();
+        juce::AudioBuffer<float> buf(2, 128);
+        juce::MidiBuffer none;
+        setParam(*p, "cutoff", 1000.0f);
+        p->macros().setAmount(0, "cutoff", 0.3f);
+        setParam(*p, "lfo1Shape", 3.0f);    // square
+        setParam(*p, "lfo1Rate", 4.0f);
+        setParam(*p, "lfo1Dest", 7.0f);     // Macro 1
+        setParam(*p, "lfo1Amt", 0.25f);    // ±25% of the macro's travel
+        setParam(*p, "macro1", 0.5f);
+        double lo = 1e9, hi = 0, mlo = 1, mhi = 0;
+        for (int b = 0; b < 400; ++b) {
+            buf.clear(); p->processBlock(buf, none);
+            lo = std::min(lo, p->playedParams().filter.cutoff); hi = std::max(hi, p->playedParams().filter.cutoff);
+            mlo = std::min(mlo, double(p->macroNow(0))); mhi = std::max(mhi, double(p->macroNow(0)));
+        }
+        auto* cut = p->state().getParameter("cutoff");
+        const double top = cut->convertFrom0to1(cut->convertTo0to1(1000.0f) + 0.3f * 0.75f), bottom = cut->convertFrom0to1(cut->convertTo0to1(1000.0f) + 0.3f * 0.25f);
+        CHECK(std::abs(mhi - 0.75) < 0.01 && std::abs(mlo - 0.25) < 0.01, "a square LFO at 25%% swings Macro 1 (at 50%%) from 25%% to 75%% (%.3f..%.3f)", mlo, mhi);
+        CHECK(std::abs(hi - top) < 1 && std::abs(lo - bottom) < 1, "and through it Cutoff (%.0f..%.0f Hz, want %.0f..%.0f)", lo, hi, bottom, top);
+        CHECK(std::abs(paramsFrom(p->state()).filter.cutoff - 1000) < 0.01 && std::abs(p->macros().value(0) - 0.5f) < 1e-6, "the knobs themselves don't move");
+        CHECK(p->playedParams().lfo[0].dest == Dest::M1 && std::abs(p->playedParams().filter.res - paramsFrom(p->state()).filter.res) < 1e-9,
+              "the engine leaves a macro target alone (nothing else is modulated)");
+        // The mod envelope on Macro 2, through to Resonance.
+        setParam(*p, "lfo1Dest", 0.0f);
+        p->macros().setAmount(1, "res", 0.5f);
+        setParam(*p, "env2Dest", 8.0f);     // Macro 2
+        setParam(*p, "env2Amt", 1.0f);
+        setParam(*p, "env2S", 1.0f);
+        buf.clear(); p->processBlock(buf, none);
+        CHECK(p->macroNow(1) < 0.01f, "the mod envelope is quiet before a note (%.3f)", p->macroNow(1));
+        juce::MidiBuffer on; on.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0);
+        buf.clear(); p->processBlock(buf, on);
+        for (int b = 0; b < 100; ++b) { buf.clear(); p->processBlock(buf, none); }
+        CHECK(p->macroNow(1) > 0.95f && p->playedParams().filter.res > paramsFrom(p->state()).filter.res + 0.4, "a held note's envelope turns Macro 2 up (%.3f), and Resonance with it", p->macroNow(1));
+    }
+
+    std::printf("The effects' order\n");
+    {
+        // Straight into the engine with a fixed seed, so only the order differs.
+        TableBuilder tb;
+        const auto owner = makeProcessor();
+        const Track& race = owner->builtInRaces().front();
+        const auto tables = tb.build(race, race.id, 0.05);
+        auto render = [&](std::array<int, 4> order) {
+            Engine e(48000, 7);
+            Params x = Params::init();
+            x.cap = 8; x.fx.dist.on = true; x.fx.dist.drive = 0.9; x.fx.reverb.on = true; x.fx.reverb.mix = 0.6; x.fx.order = order;
+            e.setParams(x);
+            e.setTables(tables);
+            std::vector<float> out, L(128), R(128);
+            for (int blk = 0; blk < 200; ++blk) {
+                if (blk == 0) e.noteOn(60, 0.8);
+                if (blk == 60) e.noteOff(60);
+                e.process(L.data(), R.data(), 128);
+                out.insert(out.end(), L.begin(), L.end());
+            }
+            return out;
+        };
+        const int reverbFirst = fxorder::indexOf({{3, 0, 1, 2}});
+        CHECK(reverbFirst > 0 && fxorder::at(reverbFirst) == (std::array<int, 4>{{3, 0, 1, 2}}), "the 24 orders can be found and read back");
+        const auto a = render({{0, 1, 2, 3}}), b = render({{0, 1, 2, 3}}), c = render({{3, 0, 1, 2}});
+        double same = 0, diff = 0;
+        for (size_t i = 0; i < a.size(); ++i) { same = std::max(same, double(std::abs(a[i] - b[i]))); diff = std::max(diff, double(std::abs(a[i] - c[i]))); }
+        CHECK(same == 0 && diff > 0.05, "reverb before distortion sounds different (by %.3f; the same order repeats exactly)", diff);
+
+        auto p = makeProcessor();
+        std::vector<juce::var> sent;
+        UiBridge bridge(*p, [&](const juce::var& m) { sent.push_back(m); }, [] {});
+        auto msg = [](std::initializer_list<std::pair<const char*, juce::var>> f) { auto* o = new juce::DynamicObject(); for (auto& [k, v] : f) o->setProperty(k, v); return juce::var(o); };
+        bridge.handle(msg({{"type", "fxOrder"}, {"order", juce::Array<juce::var>{"reverb", "dist", "chorus", "delay"}}}));
+        CHECK(p->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "a drag in the window sets the order");
+        bridge.handle(msg({{"type", "fxOrder"}, {"order", juce::Array<juce::var>{"reverb", "reverb", "chorus", "delay"}}}));
+        CHECK(p->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "a broken order is ignored");
+        sent.clear();
+        bridge.tick();
+        bool told = false;
+        for (auto& m : sent) told = told || (m["type"].toString() == "fxOrder" && m["order"][0].toString() == "reverb");
+        CHECK(told, "and the window is told the order");
+        juce::MemoryBlock saved;
+        p->getStateInformation(saved);
+        auto q = makeProcessor();
+        q->setStateInformation(saved.getData(), int(saved.getSize()));
+        CHECK(q->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "it reopens with the project");
+        q->applyPreset(2);
+        CHECK(q->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "and a preset keeps it");
+    }
+
+    std::printf("Projects from before the lists grew\n");
+    {
+        // Version 2 saved the filter type and LFO target as 0..1 positions on shorter lists (6 filter
+        // types, 7 targets): those come from the patch instead.
+        auto a = makeProcessor();
+        Params x = Params::init();
+        x.filter.type = FilterType::HP12; x.lfo[2].dest = Dest::Pitch; x.env2.dest = Dest::Pan;
+        writeParams(a->state(), x);
+        juce::MemoryBlock saved;
+        a->getStateInformation(saved);
+        Json old = Json::parse(saved.toString().toStdString());
+        old.set("version", 2);
+        Json ps = old["params"];
+        ps.set("filterType", 3.0 / 5); ps.set("lfo3Dest", 4.0 / 6); ps.set("env2Dest", 6.0 / 6);
+        old.set("params", ps);
+        const std::string text = old.dump();
+        auto b = makeProcessor();
+        b->setStateInformation(text.data(), int(text.size()));
+        const Params got = paramsFrom(b->state());
+        CHECK(got.filter.type == FilterType::HP12 && got.lfo[2].dest == Dest::Pitch && got.env2.dest == Dest::Pan,
+              "an older project reopens with its filter type and targets (%s)", filterName(got.filter.type));
     }
 
     std::printf("Share links\n");

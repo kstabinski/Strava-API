@@ -157,7 +157,9 @@ void WaverunnerProcessor::prepareToPlay(double sampleRate, int) {
         engine_ = std::make_unique<Engine>(sampleRate, juce::Random::getSystemRandom().nextInt() | 1);
         engineRaceVersion_ = -1;
         engineGrain_ = -1;
-        reader_.read(params_);
+        reader_.read(knobs_);
+        knobs_.fx.order = fxOrder();
+        params_ = knobs_;
         macros_.apply(params_);
         grainNow_.store(float(params_.grain));
         builder_->rebuild();
@@ -193,17 +195,19 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     const int n = buffer.getNumSamples();
     if (!engine_) { buffer.clear(); return; }
 
-    reader_.read(params_);
-    macros_.apply(params_);   // the macros' modulation on top of the knobs
-    params_.cap = 8;
+    reader_.read(knobs_);
+    knobs_.fx.order = fxOrder();
+    knobs_.cap = 8;
     // Synced LFOs and the delay follow the project's tempo (120 if the host doesn't say).
-    params_.bpm = 120;
+    knobs_.bpm = 120;
     if (auto* head = getPlayHead())
         if (auto pos = head->getPosition())
-            if (auto bpm = pos->getBpm(); bpm && *bpm > 0) params_.bpm = *bpm;
-    if (params_.voices != lastVoices_) { engine_->allOff(); lastVoices_ = params_.voices; }
-    engine_->setParams(params_);
-    grainNow_.store(float(params_.grain));
+            if (auto bpm = pos->getBpm(); bpm && *bpm > 0) knobs_.bpm = *bpm;
+    if (knobs_.voices != lastVoices_) { engine_->allOff(); lastVoices_ = knobs_.voices; }
+    lfoDrivesMacros_ = false;
+    for (const auto& L : knobs_.lfo) lfoDrivesMacros_ = lfoDrivesMacros_ || int(L.dest) >= int(Dest::M1);
+    lfoDrivesMacros_ = lfoDrivesMacros_ || int(knobs_.env2.dest) >= int(Dest::M1);
+    modulate();
 
     adoptTables();
     if (isNonRealtime() && !tablesCurrent()) {
@@ -253,12 +257,34 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     if (l.isLocked()) shown_ = engine_->state();
 }
 
+// The macros' values now (their knobs, plus any LFO or the mod envelope aimed at them), and the
+// patch the engine plays: the knobs plus the macros' modulation.
+void WaverunnerProcessor::modulate() {
+    std::array<float, Macros::kCount> v{};
+    for (int m = 0; m < Macros::kCount; ++m) v[size_t(m)] = macros_.value(m);
+    if (lfoDrivesMacros_) {
+        const EngineState& st = engine_->state();
+        for (size_t i = 0; i < 4; ++i)
+            if (const int d = int(knobs_.lfo[i].dest) - int(Dest::M1); d >= 0) v[size_t(d)] += float(knobs_.lfo[i].amt * st.lfoOut[i]);
+        if (const int d = int(knobs_.env2.dest) - int(Dest::M1); d >= 0) v[size_t(d)] += float(knobs_.env2.amt * st.env2Level);
+    }
+    for (int m = 0; m < Macros::kCount; ++m) {
+        v[size_t(m)] = juce::jlimit(0.0f, 1.0f, v[size_t(m)]);
+        macroNow_[size_t(m)].store(v[size_t(m)], std::memory_order_relaxed);
+    }
+    params_ = knobs_;
+    macros_.apply(params_, v);
+    engine_->setParams(params_);
+    grainNow_.store(float(params_.grain));
+}
+
 void WaverunnerProcessor::render(float* L, float* R, int n) {
-    if (R) { engine_->process(L, R, n); return; }
     std::array<float, Engine::kBlock> scratch;
     for (int done = 0; done < n; done += Engine::kBlock) {
         const int m = std::min(Engine::kBlock, n - done);
-        engine_->process(L + done, scratch.data(), m);
+        // An LFO or the mod envelope on a macro: follow it every engine block (2.7 ms at 48 kHz).
+        if (lfoDrivesMacros_) modulate();
+        engine_->process(L + done, R ? R + done : scratch.data(), m);
     }
 }
 
@@ -423,7 +449,7 @@ juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
 void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     Json s = Json::object();
     s.set("plugin", "Waverunner");
-    s.set("version", 2);   // 2: Grain's range is 1% to 100% (it was 1% to 40%)
+    s.set("version", 3);   // 2: Grain's range is 1% to 100% (it was 1% to 40%). 3: more filter types, and LFO/mod envelope targets for the macros
     s.set("patch", paramsFrom(state_).toJson());   // readable, and what the website understands
     // The parameters exactly as the host holds them (0..1), so reopening a project is exact.
     Json exact = Json::object();
@@ -457,9 +483,15 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     writeParams(state_, Params::fromJson(s["patch"], Params::init()));
     // A project saved before Grain's range grew holds its 0..1 position on the old range: its value
     // comes from the patch instead.
-    const bool oldGrain = !s["version"].isNumber() || s["version"].asNumber() < 2;
+    // Likewise a project saved before the filter types and the LFO and mod envelope targets grew:
+    // their 0..1 positions meant other choices then, so those come from the patch too.
+    const double version = s["version"].isNumber() ? s["version"].asNumber() : 1;
+    const auto fromPatch = [version](const std::string& id) {
+        if (version < 2 && id == "grain") return true;
+        return version < 3 && (id == "filterType" || id == "env2Dest" || (id.rfind("lfo", 0) == 0 && id.size() == 8 && id.compare(4, 4, "Dest") == 0));
+    };
     for (const auto& [id, v] : s["params"].members())
-        if (oldGrain && id == "grain") continue;
+        if (fromPatch(id)) continue;
         else if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
     macros_.fromJson(s["macros"]);

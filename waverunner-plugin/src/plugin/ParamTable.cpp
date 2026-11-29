@@ -2,6 +2,7 @@
 
 #include "Macros.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace wr {
@@ -18,8 +19,8 @@ juce::String signedInt(float v) { const int i = juce::roundToInt(v); return (i >
 juce::String plain(float v) { return juce::String(juce::roundToInt(v)); }
 
 const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Legato"};
-const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off"};
-const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan"};
+const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
+const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
 const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Bend", "Heading", "Hills",
                                 "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Pace"};
 juce::StringArray divs() { juce::StringArray a; for (int i = 0; i < kNumDivs; ++i) a.add(divName(i)); return a; }
@@ -214,8 +215,40 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamTable::layout() const {
         layout.add(std::move(group));
     }
     Macros::addParameters(layout);
+    fxorder::addParameter(layout);
     return layout;
 }
+
+namespace fxorder {
+namespace {
+const std::vector<std::array<int, 4>>& all() {
+    static const std::vector<std::array<int, 4>> orders = [] {
+        std::vector<std::array<int, 4>> v;
+        std::array<int, 4> o{{0, 1, 2, 3}};
+        do v.push_back(o); while (std::next_permutation(o.begin(), o.end()));   // 0 1 2 3 first
+        return v;
+    }();
+    return orders;
+}
+}  // namespace
+std::array<int, 4> at(int index) { return all()[size_t(juce::jlimit(0, kCount - 1, index))]; }
+int indexOf(const std::array<int, 4>& order) {
+    for (size_t i = 0; i < all().size(); ++i) if (all()[i] == order) return int(i);
+    return -1;
+}
+const char* key(int effect) {
+    static const char* const keys[] = {"dist", "chorus", "delay", "reverb"};
+    return keys[juce::jlimit(0, 3, effect)];
+}
+void addParameter(juce::AudioProcessorValueTreeState::ParameterLayout& layout) {
+    static const char* const names[] = {"Distortion", "Chorus", "Delay", "Reverb"};
+    juce::StringArray choices;
+    for (const auto& o : all()) choices.add(juce::String(names[o[0]]) + " > " + names[o[1]] + " > " + names[o[2]] + " > " + names[o[3]]);
+    auto group = std::make_unique<juce::AudioProcessorParameterGroup>("effectsorder", "Effects order", " | ");
+    group->addChild(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{kId, 1}, "Effects order", choices, 0));
+    layout.add(std::move(group));
+}
+}  // namespace fxorder
 
 ParamReader::ParamReader(const juce::AudioProcessorValueTreeState& state) {
     for (const auto& d : ParamTable::get().defs()) raw_.push_back(state.getRawParameterValue(d.id));

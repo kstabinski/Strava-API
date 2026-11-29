@@ -32,6 +32,7 @@
   const host = (window.WaverunnerHost = {
     siteUrl: "https://kevinstabinski.com/waverunner.html",
     grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
+    macroDests: true,   // the LFOs and the mod envelope can turn the macros
     send(m) {
       if (m.type === "params") { const { cap, ...p } = m.p; lastPatch = p; queuePictures(); toPlugin({ type: "params", json: JSON.stringify(m.p) }); }
       else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
@@ -289,14 +290,23 @@
   const DIV_BEATS = (d) => { const m = /^1\/(\d+)([DT]?)$/.exec(d || ""); if (!m) return 0.5; return (4 / +m[1]) * (m[2] === "D" ? 1.5 : m[2] === "T" ? 2 / 3 : 1); };
   const FX_PICTURES = {
     Distortion: (f) => {
-      const g = 1 + 11 * Math.pow(clamp01(f.drive), 1.3), mix = clamp01(f.mix), k = Math.round((1 - clamp01(f.tone)) * 4);
-      const dry = Array.from({ length: N }, (_, i) => Math.sin((2 * Math.PI * i) / (N - 1)));
-      let wet = dry.map((s) => Math.tanh(g * (s + 0.08)) - Math.tanh(g * 0.08));
-      const peak = Math.max(...wet.map(Math.abs)) || 1;
-      wet = wet.map((v) => v / peak);
-      if (k) wet = wet.map((_, i) => { let sum = 0; for (let j = -k; j <= k; j++) sum += wet[(i + j + N - 1) % (N - 1)]; return sum / (2 * k + 1); });
-      const out = dry.map((s, i) => (1 - mix) * s + mix * wet[i]);
-      return `<path class="fx-faint" d="${line(dry.map((v, i) => [X(i), 16 - v * 12]))}"/><path d="${line(out.map((v, i) => [X(i), 16 - v * 12]))}"/>`;
+      // The engine's own distortion (src/core/Engine.cpp effects()), run on a 220 Hz sine at a
+      // typical level for a few cycles and drawn once it has settled: the drive into a tanh with a
+      // small bias (0.15 x Drive, so it growls; the bottom clips a little later than the top), level
+      // made up, the Tone low-pass, then Mix.
+      const drive = clamp01(f.drive), mix = clamp01(f.mix), sr = 48000, per = Math.round(sr / 220), A = 0.5;
+      const g = 1 + drive * 24, bias = 0.15 * drive, tb = Math.tanh(bias), mk = 1 / (1 + drive * 2.5);
+      const fc = Math.min(sr * 0.45, 700 * Math.pow(18000 / 700, clamp01(f.tone))), a = 1 - Math.exp((-2 * Math.PI * fc) / sr);
+      let ds = 0;
+      const dry = [], out = [];
+      for (let i = 0; i < per * 4; i++) {
+        const x = A * Math.sin((2 * Math.PI * i) / per);
+        ds += a * ((Math.tanh(x * g + bias) - tb) * mk - ds);
+        if (i >= per * 3) { dry.push(x); out.push(x + mix * (ds - x)); }
+      }
+      const peak = Math.max(...dry.map(Math.abs), ...out.map(Math.abs)) || 1;
+      const pts = (v) => Array.from({ length: N }, (_, i) => { const j = Math.round((i / (N - 1)) * (per - 1)); return [X(i), 16 - (v[j] / peak) * 12]; });
+      return `<path class="fx-faint" d="${line(pts(dry))}"/><path d="${line(pts(out))}"/>`;
     },
     Chorus: (f) => {
       const ph = 0.25 + clamp01(f.depth) * 1.6, drift = 1 + Math.log(Math.max(0.05, +f.rate || 0.5) / 0.05) / Math.log(100) * 0.35, mix = clamp01(f.mix);
@@ -324,6 +334,76 @@
     },
   };
   const FX_KEYS = { Distortion: "dist", Chorus: "chorus", Delay: "delay", Reverb: "reverb" };
+
+  // ---- the effects' order: drag a card by its header (or Alt+Left/Right) --------------------------
+  // The plugin runs the effects in this order (its own setting, saved with the project). Cards are
+  // placed with CSS order; the chevrons between them follow.
+  let fxOrder = ["dist", "chorus", "delay", "reverb"];
+  const fxCards = () => [...document.querySelectorAll("#syn-fx > .syn-card.fx[data-fx]")];
+  function placeFx() {
+    fxCards().forEach((c) => { const slot = fxOrder.indexOf(FX_KEYS[c.dataset.fx]); c.style.order = String(slot); c.dataset.slot = String(slot); });
+  }
+  function setFxOrder(order, tell) {
+    if (!Array.isArray(order) || order.length !== 4 || [...order].sort().join() !== "chorus,delay,dist,reverb") return;
+    const changed = order.join() !== fxOrder.join();
+    fxOrder = order.slice();
+    placeFx();
+    if (tell && changed) toPlugin({ type: "fxOrder", order: fxOrder });
+  }
+  let fxDrag = null, swallowClick = false;
+  document.addEventListener("pointerdown", (e) => {
+    const head = e.target.closest && e.target.closest("#syn-fx > .syn-card.fx > .card-head");
+    if (!head || e.target.closest("button, select, input")) return;   // the switches still just switch
+    const card = head.parentElement;
+    fxDrag = { card, x: e.clientX, id: e.pointerId, moving: false };
+  });
+  document.addEventListener("pointermove", (e) => {
+    if (!fxDrag || e.pointerId !== fxDrag.id) return;
+    const main = document.querySelector("main"), scale = main.getBoundingClientRect().width / main.offsetWidth || 1;
+    if (!fxDrag.moving) {
+      if (Math.abs(e.clientX - fxDrag.x) < 5) return;
+      fxDrag.moving = true;
+      fxDrag.card.classList.add("dragging");
+      fxDrag.card.setPointerCapture(e.pointerId);
+      document.body.classList.add("reordering");
+    }
+    // Where the pointer is among the other cards decides the slot; the card follows the pointer.
+    const key = FX_KEYS[fxDrag.card.dataset.fx];
+    const others = fxCards().filter((c) => c !== fxDrag.card).sort((a, b) => +a.dataset.slot - +b.dataset.slot);
+    let slot = others.findIndex((c) => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
+    if (slot < 0) slot = others.length;
+    const order = others.map((c) => FX_KEYS[c.dataset.fx]);
+    order.splice(slot, 0, key);
+    if (order.join() !== fxOrder.join()) { fxOrder = order; placeFx(); }
+    fxDrag.card.style.transform = "";
+    const home = fxDrag.card.getBoundingClientRect();
+    fxDrag.card.style.transform = `translateX(${((e.clientX - fxDrag.x) - (home.left - (fxDrag.left ?? (fxDrag.left = home.left)))) / scale}px)`;
+  });
+  const endFxDrag = (e) => {
+    if (!fxDrag || (e.pointerId !== undefined && e.pointerId !== fxDrag.id)) return;
+    if (fxDrag.moving) {
+      fxDrag.card.classList.remove("dragging");
+      fxDrag.card.style.transform = "";
+      document.body.classList.remove("reordering");
+      swallowClick = true;
+      setTimeout(() => { swallowClick = false; }, 0);
+      toPlugin({ type: "fxOrder", order: fxOrder });
+    }
+    fxDrag = null;
+  };
+  document.addEventListener("pointerup", endFxDrag);
+  document.addEventListener("pointercancel", endFxDrag);
+  document.addEventListener("click", (e) => { if (swallowClick) { e.stopPropagation(); e.preventDefault(); swallowClick = false; } }, true);
+  document.addEventListener("keydown", (e) => {
+    if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    const card = document.activeElement && document.activeElement.closest && document.activeElement.closest("#syn-fx > .syn-card.fx[data-fx]");
+    if (!card) return;
+    e.preventDefault(); e.stopPropagation();
+    const key = FX_KEYS[card.dataset.fx], i = fxOrder.indexOf(key), j = i + (e.key === "ArrowLeft" ? -1 : 1);
+    if (j < 0 || j > 3) return;
+    const order = fxOrder.slice(); order.splice(i, 1); order.splice(j, 0, key);
+    setFxOrder(order, true);
+  }, true);
   let picsQueued = false;
   function drawFxPictures() {
     picsQueued = false;
@@ -378,9 +458,11 @@
       on.classList.add("fx-pow");
       h.before(on);
       h.addEventListener("click", () => on.click());
+      head.title = "Drag to change the order of the effects (or Alt+Left/Right)";
       if (FX_PICTURES[c.dataset.fx]) c.querySelector(".knobs").insertAdjacentHTML("afterbegin", `<svg class="fx-pic" viewBox="0 0 44 32" aria-hidden="true"></svg>`);
     });
     queuePictures();
+    placeFx();
     // The envelopes and LFO shapes stretch to their card's width: the dot is scaled back to a circle.
     const stretch = (sel, vw, vh) => document.querySelectorAll(sel).forEach((g) => {
       g.setAttribute("preserveAspectRatio", "none");
@@ -429,10 +511,11 @@
       if (host.onState) host.onState(m);
       showKeys(m.notes || [], m.vels);
       if (m.spec) showOutput(m.spec, m.peak || [0, 0]);
-      if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros);
+      if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros, m.macrosNow);
     }
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
     else if (m.type === "macroMap") { if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
+    else if (m.type === "fxOrder") setFxOrder(m.order, false);
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);

@@ -59,8 +59,10 @@ private:
     std::array<bool, Macros::kCount> macroGesture_{};       // a macro knob being turned in the window
     std::array<juce::uint32, Macros::kCount> macroTouched_{};
     uint32_t macrosShown_ = ~0u;                            // the assignments the window last got
+    int fxOrderShown_ = -1;                                 // the effects' order the window last got
+    juce::var fxOrderMessage() const;
     juce::var macroMap() const;
-    juce::var macroValues() const;
+    juce::var macroValues(bool withModulation) const;   // the knobs, or the knobs plus LFOs / mod envelope
     std::vector<float> scope_;             // spectrogram scratch: samples and window
 };
 

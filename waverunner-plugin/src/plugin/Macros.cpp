@@ -53,8 +53,13 @@ void Macros::clear() {
 
 void Macros::apply(Params& p) const {
     std::array<float, kCount> v{};
+    for (size_t m = 0; m < kCount; ++m) v[m] = raw_[m]->load(std::memory_order_relaxed);
+    apply(p, v);
+}
+
+void Macros::apply(Params& p, const std::array<float, kCount>& v) const {
     bool any = false;
-    for (size_t m = 0; m < kCount; ++m) { v[m] = raw_[m]->load(std::memory_order_relaxed); any = any || !juce::exactlyEqual(v[m], 0.0f); }
+    for (size_t m = 0; m < kCount; ++m) any = any || !juce::exactlyEqual(v[m], 0.0f);
     if (!any) return;
     const auto& table = ParamTable::get();
     const auto& defs = table.defs();

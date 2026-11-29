@@ -49,6 +49,7 @@ struct EngineState {
     double cut = 0, res = 0;
     std::array<double, 4> lfoPhase{}, lfoValue{};   // phase 0..1 and S&H value per LFO
     std::array<bool, 4> lfoShown{};                  // false: key-synced and no note playing
+    std::array<double, 4> lfoOut{};                  // each LFO's output now, -1..1 (the newest note's, if key-synced)
     int env1Stage = 0, env2Stage = 0;
     double env1Level = 0, env2Level = 0;
 };
@@ -82,6 +83,7 @@ public:
 
 private:
     struct Env { int stage = 0; double level = 0; };
+    static constexpr int kComb = 4096;   // the comb filter's delay line per channel (its lowest pitch is the sample rate / kComb)
     struct Voice {
         int note = -1;
         double vel = 0;
@@ -90,6 +92,8 @@ private:
         Env e1, e2;
         std::array<double, 8> f{};      // filter state: 2 channels x 4
         std::array<double, 2> lad{};    // ladder: last output per channel
+        std::array<double, 2 * kComb> comb{};   // comb: the delay line per channel
+        int combW = 0;                  // and where it writes
         std::array<std::array<double, kMaxUni>, 6> ph{};
         std::array<double, 6 * kMaxUni> slop{}, drift{}, driftTo{};
         std::array<double, 8> lfoPh{}, lfoSH{};

@@ -3,6 +3,7 @@
 // the parameters into a wr::Params on the audio thread, and writing a patch into them.
 #pragma once
 
+#include <array>
 #include <functional>
 #include <vector>
 
@@ -48,6 +49,18 @@ public:
 private:
     std::vector<std::atomic<float>*> raw_;
 };
+
+// The order of the effects: one host parameter (after the macros), choosing one of the 24 orders
+// of distortion (0), chorus (1), delay (2) and reverb (3); choice 0 is the website's 0 1 2 3. It's
+// the plugin's own setting, kept with the project but out of the patch, like the macros.
+namespace fxorder {
+constexpr int kCount = 24;
+inline const char* kId = "fxOrder";
+std::array<int, 4> at(int index);
+int indexOf(const std::array<int, 4>& order);   // -1 if it isn't an order of 0..3
+const char* key(int effect);                    // "dist", "chorus", "delay", "reverb"
+void addParameter(juce::AudioProcessorValueTreeState::ParameterLayout& layout);
+}  // namespace fxorder
 
 // Message thread: sets every parameter to the patch's values (and tells the host).
 void writeParams(juce::AudioProcessorValueTreeState& state, const Params& p);
