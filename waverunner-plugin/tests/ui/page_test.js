@@ -424,6 +424,110 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.keyboard.press("Escape");
   check(!(await page.isVisible("#explain")) && await page.evaluate(() => document.activeElement.id) === "explain-open", "Escape closes it and returns to the \u24d8");
 
+  console.log("Undo and Redo after Randomize, a preset or a link");
+  const lastParams = async () => { const p = (await sent()).filter((x) => x.type === "params").pop(); return p && JSON.parse(p.json); };
+  const posOf = () => page.$eval("#syn-global-knobs .k-dial", (d) => +d.getAttribute("aria-valuenow"));
+  check(!(await page.isVisible("#undo")) && !(await page.isVisible("#redo")), "no Undo until there's something to undo");
+  const pos0 = await posOf();
+  await clearSent();
+  await page.click("#syn-random");
+  const pos1 = await posOf();
+  check(await page.isVisible("#undo") && !(await page.isVisible("#redo")) && /Randomized/.test(await page.textContent("#race-status")), "Randomize: the status line says so and offers Undo");
+  await page.click("#syn-random");
+  const pos2 = await posOf();
+  check(pos0 !== pos1 && pos1 !== pos2, "two Randomizes change the patch");
+  await clearSent();
+  await page.click("#undo");
+  check(Math.abs(await posOf() - pos1) < 1e-9 && Math.abs((await lastParams()).pos - pos1) < 1e-9, "Undo goes back one Randomize, on the page and in the plugin");
+  check(await page.isVisible("#redo") && await page.isVisible("#undo") && /Undid Randomize/.test(await page.textContent("#race-status")), "then offers Undo (further back) and Redo");
+  await page.click("#undo");
+  check(Math.abs(await posOf() - pos0) < 1e-9 && !(await page.isVisible("#undo")), "Undo again: back to before the first Randomize, with nothing left to undo");
+  await page.click("#redo"); await page.click("#redo");
+  check(Math.abs(await posOf() - pos2) < 1e-9 && !(await page.isVisible("#redo")), "Redo twice: forward to the second Randomize");
+  // Turning a knob after keeps what you have: the offer goes.
+  await page.focus("#syn-global-knobs .k-dial"); await page.keyboard.press("ArrowUp");
+  check(!(await page.isVisible("#undo")) && !(await page.isVisible("#redo")), "turning a knob withdraws Undo (so it can't undo the turn with it)");
+  // A preset.
+  const posBefore = await posOf();
+  await page.selectOption("#syn-preset", { index: 2 });
+  const presetName = await page.$eval("#syn-preset", (s) => s.selectedOptions[0].textContent);
+  check(await page.isVisible("#undo") && (await page.textContent("#race-status")).includes(presetName), "loading a preset offers Undo (" + presetName + ")");
+  await page.click("#undo");
+  check(Math.abs(await posOf() - posBefore) < 1e-9 && await page.inputValue("#syn-preset") === "", "Undo puts the patch and the preset menu back");
+  // A pasted link: its patch comes back from the plugin.
+  await page.click("#share"); await page.fill("#share-paste", "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0"); await page.click("#share-load");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, pos: 0.9 }));
+  check(await page.isVisible("#undo") && Math.abs(await posOf() - 0.9) < 1e-9, "a pasted link's patch can be undone too");
+  await clearSent();
+  await page.click("#undo");
+  check(Math.abs(await posOf() - posBefore) < 1e-9 && Math.abs((await lastParams()).pos - posBefore) < 1e-9, "Undo takes the link's patch back out");
+  // It goes by itself, but not while the pointer is on it.
+  await page.click("#syn-random");
+  await page.hover("#undo"); await page.waitForTimeout(8300);
+  check(await page.isVisible("#undo"), "Undo stays while the pointer is on it");
+  await page.mouse.move(5, 890); await page.waitForTimeout(8300);
+  check(!(await page.isVisible("#undo")), "and goes a few seconds after it leaves");
+  const line = await page.evaluate(() => { const s = document.getElementById("race-status").getBoundingClientRect(), r = document.querySelector(".syn-title-row").getBoundingClientRect(); return [s.top >= r.top - 1, s.bottom <= r.bottom + 1]; });
+  check(line.every(Boolean), "the status line stays in the title row");
+  await page.click("#syn-random"); await page.click("#undo");
+  const undidFits = await page.$eval("#race-status", (s) => s.scrollHeight <= s.clientHeight + 1 && s.textContent === "Undid Randomize.");
+  check(undidFits, "beside Undo and Redo, \u201cUndid Randomize.\u201d shows in full");
+
+  console.log("Typed values: double-click a knob's value");
+  const typeInto = async (sel, text, key = "Enter") => {
+    await page.dblclick(sel + " .k-out");
+    await page.fill(sel + " .k-edit", text);
+    await page.press(sel + " .k-edit", key);
+  };
+  const cut = ".fbody .knob:has(.k-label:text-is('Cutoff'))";
+  await clearSent();
+  await typeInto(cut, "800");
+  check((await lastParams()).filter.cutoff === 800 && await page.textContent(cut + " .k-out") === "800 Hz", "Cutoff: 800 means 800 Hz");
+  await typeInto(cut, "2.5k");
+  check((await lastParams()).filter.cutoff === 2500, "2.5k means 2.5 kHz");
+  await typeInto(cut, "3");
+  check((await lastParams()).filter.cutoff === 3000, "a plain 3 is out of range in Hz, so it's 3 kHz");
+  await typeInto(cut, "1,5 kHz");
+  check((await lastParams()).filter.cutoff === 1500, "a decimal comma works (1,5 kHz)");
+  await typeInto(cut, "90000");
+  check((await lastParams()).filter.cutoff === 20000 && /Cutoff goes up to 20 kHz/.test(await page.textContent("#race-status")), "too high: set to the top, and the status line says the range");
+  await clearSent();
+  await typeInto(cut, "loud");
+  check(await page.isVisible(cut + " .k-edit") && await page.getAttribute(cut + " .k-edit", "aria-invalid") === "true" && /isn.t a value for Cutoff/.test(await page.textContent("#race-status")), "nonsense: the field stays open, marked, with a hint");
+  await page.press(cut + " .k-edit", "Escape");
+  check(!(await page.$(cut + " .k-edit")) && !(await sent()).some((x) => x.type === "params"), "Escape closes it and changes nothing");
+  check(await page.evaluate(() => document.activeElement.closest(".knob")?.querySelector(".k-label")?.textContent) === "Cutoff", "and focus goes back to the knob");
+  // Keyboard: Enter on a knob opens it, and typing doesn't play the piano.
+  await clearSent();
+  await page.focus(cut + " .k-dial"); await page.keyboard.press("Enter");
+  check(await page.isVisible(cut + " .k-edit"), "Enter on a focused knob opens its field");
+  await page.keyboard.type("asdf"); await page.keyboard.press("Escape");
+  check(!(await sent()).some((x) => x.type === "noteOn"), "typing in the field doesn't play notes");
+  // Other units.
+  const atk = await page.evaluateHandle(() => [...document.querySelectorAll(".k-dial")].find((x) => /attack/i.test(x.getAttribute("aria-label") || "") || x.closest(".knob").querySelector(".k-label").textContent === "Attack").closest(".knob"));
+  await page.evaluate((k) => k.setAttribute("data-t", "atk"), atk);
+  await typeInto("[data-t=atk]", "250");
+  check(Math.abs((await lastParams()).env1.a - 0.25) < 1e-9, "Attack showing ms: 250 means 250 ms");
+  await typeInto("[data-t=atk]", "1.5 s");
+  check(Math.abs((await lastParams()).env1.a - 1.5) < 1e-9, "1.5 s works too");
+  const pan = "#syn-oscs > .osc:first-child .knob:has(.k-label:text-is('Pan'))";
+  await typeInto(pan, "L30");
+  check(Math.abs((await lastParams()).osc[0].pan + 0.3) < 1e-9 && await page.textContent(pan + " .k-out") === "L30", "Pan: L30");
+  await typeInto(pan, "c");
+  check((await lastParams()).osc[0].pan === 0, "Pan: C centers it");
+  const semi = "#syn-oscs > .osc:first-child .knob:has(.k-label:text-is('Semi'))";
+  await typeInto(semi, "+7.4");
+  check((await lastParams()).osc[0].semi === 7, "Semi rounds to whole steps (+7.4 is +7)");
+  await typeInto(pan, "R20", "Tab");
+  check(Math.abs((await lastParams()).osc[0].pan - 0.2) < 1e-9, "Tab (leaving the field) sets it too");
+  await typeInto(".macros .knob:nth-child(1)", "40%");
+  const mac = (await sent()).filter((x) => x.type === "macro").pop();
+  check(mac && mac.i === 0 && Math.abs(mac.value - 0.4) < 1e-9, "a macro's value can be typed too");
+  await page.click(".macros .knob:nth-child(1) .m-assign");
+  await page.dblclick(cut + " .k-out");
+  check(!(await page.$(cut + " .k-edit")), "not while assigning a macro (the values show its amounts then)");
+  await page.keyboard.press("Escape");
+
   for (const [w, h] of [[900, 640], [1600, 1000]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);

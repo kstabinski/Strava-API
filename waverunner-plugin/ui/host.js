@@ -27,14 +27,20 @@
   try { stored = JSON.parse(first("storage") || "{}") || {}; } catch (e) { stored = {}; }
   let patchJson = first("patch") || null;   // the plugin's current patch
   let lastPatch = null;                      // the patch as the knobs last set it (for share links)
+  let wholePatch = false;                    // Randomize or a preset is replacing the patch (for Undo)
   try { lastPatch = JSON.parse(patchJson); } catch (e) { lastPatch = null; }
 
   const host = (window.WaverunnerHost = {
     siteUrl: "https://kevinstabinski.com/waverunner.html",
     grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
     macroDests: true,   // the LFOs and the mod envelope can turn the macros
+    typedValues: true,  // double-click a knob's value to type one
     send(m) {
-      if (m.type === "params") { const { cap, ...p } = m.p; lastPatch = p; queuePictures(); toPlugin({ type: "params", json: JSON.stringify(m.p) }); }
+      if (m.type === "params") {
+        const { cap, ...p } = m.p, edited = !wholePatch && lastPatch && JSON.stringify(p) !== JSON.stringify(lastPatch);
+        lastPatch = p; queuePictures(); toPlugin({ type: "params", json: JSON.stringify(m.p) });
+        if (edited) undo.forget();   // a knob turned since: Undo would lose it, so it's withdrawn
+      }
       else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
     },
     storage: {
@@ -124,6 +130,7 @@
   function say(text, error) {
     const s = $("race-status");
     s.textContent = text;
+    s.title = text;
     s.classList.toggle("err", !!error);
   }
 
@@ -555,7 +562,7 @@
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
     else if (m.type === "macroMap") { if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
     else if (m.type === "fxOrder") setFxOrder(m.order, false);
-    else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
+    else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); undo.arrived(); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
   }
@@ -596,6 +603,7 @@
   const loadLink = () => {
     const text = $("share-paste").value.trim();
     if (!text) { $("share-paste").focus(); return; }
+    undo.expectLink();
     toPlugin({ type: "applyLink", text });
     openShare(false);
   };
@@ -605,6 +613,81 @@
   pop.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { openShare(false); $("share").focus(); } });
   pop.addEventListener("keyup", (e) => e.stopPropagation());
   document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !$("share-wrap").contains(e.target)) openShare(false); });
+
+  // ---- Undo: Randomize, a preset, a pasted link ---------------------------------------------------
+  // Each replaces the whole patch at once (in Ableton's own undo every knob is a step of its own),
+  // so the status line offers Undo for a few seconds after. Undo steps back through a run of them
+  // (Randomize, Randomize, Randomize...) and Redo forward again. Turning a knob in between means
+  // you're keeping what you have: the offer goes, rather than undo your change with it.
+  const undo = (() => {
+    const back = [], fwd = [], SHOW_MS = 8000, MAX = 30;
+    const sel = () => $("syn-preset");
+    let presetNow = "", timer = 0, held = false, link = null;
+    const snap = (what) => ({ patch: JSON.parse(JSON.stringify(lastPatch)), preset: presetNow, what });
+    function show() {
+      $("undo").hidden = !back.length; $("redo").hidden = !fwd.length;
+      clearTimeout(timer);
+      if (back.length || fwd.length) timer = setTimeout(() => { if (held) return; hide(); }, SHOW_MS);
+    }
+    function hide() {
+      clearTimeout(timer);
+      if ($("status-line").contains(document.activeElement) && document.activeElement.matches(".undo-btn")) sel().focus();
+      $("undo").hidden = $("redo").hidden = true;
+    }
+    function forget() { back.length = fwd.length = 0; link = null; hide(); }
+    function did(before) { back.push(before); if (back.length > MAX) back.shift(); fwd.length = 0; show(); }
+    function apply(s) {
+      lastPatch = s.patch; patchJson = JSON.stringify(s.patch);
+      wholePatch = true;
+      try { if (host.setPatch) host.setPatch(JSON.parse(patchJson)); } finally { wholePatch = false; }
+      toPlugin({ type: "params", json: patchJson });
+      const p = sel(); p.value = s.preset; if (p.value !== s.preset) p.value = "";
+      presetNow = p.value; $("syn-del").hidden = !presetNow.startsWith("u:");
+      queuePictures();
+      if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, null);
+    }
+    function step(from, to, verb) {
+      const s = from.pop(); if (!s) return;
+      to.push(snap(s.what)); apply(s);
+      say(`${verb} ${s.what}.`);
+      show();
+    }
+    return {
+      // The synth's controls are on the page: watch Randomize and the preset menu, before and after
+      // the synth's own handlers (capture runs first, bubbling after).
+      watch() {
+        presetNow = sel().value;
+        let before = null;
+        document.addEventListener("click", (e) => { if (e.target.closest("#syn-random") && lastPatch) { before = snap("Randomize"); wholePatch = true; } }, true);
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("#syn-random") || !before) return;
+          wholePatch = false; presetNow = sel().value; did(before); before = null; say("Randomized.");
+        });
+        sel().addEventListener("focus", () => { presetNow = sel().value; });
+        document.addEventListener("change", (e) => {
+          if (e.target === sel() && lastPatch) { before = snap(""); wholePatch = true; }
+        }, true);
+        sel().addEventListener("change", () => {
+          wholePatch = false;
+          const o = sel().selectedOptions[0], name = o && o.value ? o.textContent : "";
+          if (before && name) { before.what = `loading \u201c${name}\u201d`; did(before); say(`Loaded \u201c${name}\u201d.`); }
+          before = null; presetNow = sel().value;
+        });
+        $("undo").addEventListener("click", () => step(back, fwd, "Undid"));
+        $("redo").addEventListener("click", () => step(fwd, back, "Redid"));
+        // Not while you're reaching for it.
+        const bar = $("status-line");
+        bar.addEventListener("pointerenter", () => { held = true; });
+        bar.addEventListener("pointerleave", () => { held = false; show(); });
+        bar.addEventListener("focusin", () => { held = true; });
+        bar.addEventListener("focusout", () => { held = false; show(); });
+      },
+      expectLink() { if (lastPatch) { link = snap("loading the link"); setTimeout(() => { link = null; }, 4000); } },
+      arrived() { if (link) { const s = link; link = null; did(s); } },   // the link's patch, from the plugin
+      forget,
+      get canUndo() { return back.length > 0; },
+    };
+  })();
 
   // Drop a GPX file anywhere on the window.
   let dragDepth = 0;
@@ -649,7 +732,7 @@
       head.prepend($("rb-map"));
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
-      $("race-tools").after($("race-status"));
+      $("race-tools").after($("status-line"));
       // Share takes the place of the website's Copy link. The preset menu, Delete, Save and Share
       // form one group (the patch); Randomize stands on its own, then the explainer's ⓘ.
       $("syn-share").before($("share-wrap"));
@@ -668,6 +751,7 @@
       await load("explainer.js");
       await load("macros.js");
       window.WaverunnerMacros.setSend(toPlugin);
+      undo.watch();
       host.say = say;
       const data = await (await fetch("waverunner.json")).json();
       runs = data.runs.map((r) => ({ ...r, track: W().decodeTrack(r.track) }));
@@ -677,7 +761,12 @@
       toPlugin({ type: "ready" });
       // The synth's own messages (preset saved, link copied...) show in the same status line.
       const synStatus = $("syn-status");
-      new MutationObserver(() => { if (synStatus.textContent) say(synStatus.textContent); }).observe(synStatus, { childList: true, characterData: true, subtree: true });
+      let fromSynth = "";
+      new MutationObserver(() => {
+        const t = synStatus.textContent;
+        if (t) { say(t); fromSynth = t; }
+        else if (fromSynth && $("race-status").textContent === fromSynth) { say(""); fromSynth = ""; }   // its message is done
+      }).observe(synStatus, { childList: true, characterData: true, subtree: true });
       new ResizeObserver(queueFit).observe(document.querySelector("main"));
       new ResizeObserver(() => drawProfile()).observe($("profile"));
       relayout();

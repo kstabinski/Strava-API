@@ -186,11 +186,18 @@
     const end = () => { drag = null; };
     dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end);
     dial.addEventListener("dblclick", () => put(0));
+    // Its value can be typed, like the synth's knobs.
+    const typeIn = () => window.WaverunnerHost.editValue && window.WaverunnerHost.editValue(out, {
+      name: "Macro " + (m + 1), min: 0, max: 1, fmt: (v) => Math.round(v * 100) + "%", put, back: () => dial.focus(),
+      read: (t) => (t && !t.side && (t.unit === "" || t.unit === "%") ? [t.n / 100] : []) });
+    out.classList.add("typable"); out.title = "Double-click to type a value";
+    out.addEventListener("dblclick", (e) => { e.preventDefault(); typeIn(); });
     dial.addEventListener("wheel", (e) => { e.preventDefault(); put(values[m] - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.02)); }, { passive: false });
     dial.addEventListener("keydown", (e) => {
       const d = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
       if (d !== undefined) { put(values[m] + d * (e.shiftKey ? 0.2 : 1)); e.preventDefault(); e.stopPropagation(); }
       else if (e.key === "Home" || e.key === "End") { put(e.key === "End" ? 1 : 0); e.preventDefault(); e.stopPropagation(); }
+      else if (e.key === "Enter") { typeIn(); e.preventDefault(); e.stopPropagation(); }
     });
     knobs.push({ wrap, dial, show, assign, count, dragging: () => !!drag });
     show();
@@ -247,6 +254,8 @@
   document.addEventListener("pointerup", endAssignDrag, true);
   document.addEventListener("pointercancel", endAssignDrag, true);
   document.addEventListener("dblclick", (e) => {
+    // While assigning, a knob's value shows the macro's amount on it: it isn't typed into.
+    if (assigning >= 0 && e.target.closest?.(".k-out") && !e.target.closest(".macros")) { e.stopPropagation(); e.preventDefault(); return; }
     const dial = targetOf(e);
     if (!dial || dial.closest(".macros")) return;
     e.stopPropagation(); e.preventDefault();
@@ -266,6 +275,7 @@
     const cur = (amounts[dial.dataset.param] || [])[assigning] || 0;
     const d = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
     if (d !== undefined) { e.stopPropagation(); e.preventDefault(); setAmount(dial, cur + d); }
+    else if (e.key === "Enter") { e.stopPropagation(); e.preventDefault(); }   // no typing a value while assigning
     else if (e.key === "Delete" || e.key === "Backspace") { e.stopPropagation(); e.preventDefault(); setAmount(dial, 0); }
   }, true);
 

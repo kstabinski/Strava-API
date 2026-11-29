@@ -17,7 +17,12 @@
   <div class="race-tools" id="race-tools">
     <select id="race" aria-label="Run"></select>
   </div>
-  <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
+  <!-- The status line, and after Randomize, a preset or a pasted link, Undo and Redo for a few seconds. -->
+  <div class="status-line" id="status-line">
+    <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
+    <button type="button" class="undo-btn" id="undo" hidden>Undo</button>
+    <button type="button" class="undo-btn" id="redo" hidden>Redo</button>
+  </div>
   <!-- The header, around the website's title row and knobs: the route map (as tall as the header),
        the elevation profile under the title, and the output's spectrum and meter. -->
   <div class="rb-map" id="rb-map"></div>

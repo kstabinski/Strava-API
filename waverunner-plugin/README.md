@@ -114,6 +114,9 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - **Macros:** four knobs at the end of the bottom row (see below).
 - The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included), shaded by how hard you played them. The computer keyboard's range is an amber underline.
 - The computer keyboard and the on-screen piano play the synth too (Z/X change octave, C/V velocity).
+- **Undo and Redo:** Randomize, choosing a preset and loading a shared link each replace the whole patch at once (in Ableton's own undo, every knob is a step of its own), so the status line says what happened and offers **Undo** for 8 seconds, longer while the pointer is on it. Undo steps back through a run of them (Randomize, Randomize, Randomize…) and **Redo** forward again, putting the preset menu back too. Turning a knob in between keeps what you have: the offer goes rather than undo your change with it. A link's race stays chosen; only its patch is undone.
+- **Typed values:** double-click a knob's value (or press Enter on a focused knob) to type one, in the knob's own units. A plain number is in the unit shown, unless that's out of range and the other one fits: on Cutoff `800` is 800 Hz, `3` is 3 kHz, `2.5k` is 2.5 kHz; on a time `250` is 250 ms when it shows ms, `1.5 s` works anywhere; Pan takes `L30`, `R20` or `C`; a decimal comma works. Enter or leaving the field sets it, Esc keeps the knob as it was. Something it can't read keeps the field open with a hint; a value past the knob's range is set to its end, and the status line says so. The macros take typed values too (not while assigning one, when the values show its amounts). The website's knobs don't do this; it's switched on only inside the plugin.
+- The status line wraps to two lines rather than cutting messages short; hovering it shows the whole message.
 - The whole synth always fits the window: it's laid out at the website's desktop width and scaled to the window size, so nothing scrolls. Make the window bigger to make it bigger.
 
 **It stays in sync with Ableton.**
@@ -254,6 +257,8 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - ⓘ opens the explainer under the header with the map and all six oscillators' figures drawn, the route oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.
 - The run menu, Load a GPX file…, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
 - Master sits beside the level meter.
+- Undo and Redo: nothing to undo at first; Randomize offers Undo; Undo goes back one Randomize at a time (on the page and in the plugin), then offers Redo; Redo goes forward again; turning a knob withdraws the offer; a preset and a pasted link can be undone, and the preset menu goes back too; the offer stays while the pointer is on it and goes 8 seconds after it leaves; "Undid Randomize." shows in full beside the buttons.
+- Typed values: Cutoff reads `800`, `2.5k`, `3` (as 3 kHz) and `1,5 kHz`; `90000` sets 20 kHz and says the range; nonsense keeps the field open, marked, with a hint; Escape changes nothing and returns focus to the knob; Enter on a knob opens it; typing there plays no notes; Attack reads `250` (ms) and `1.5 s`; Pan reads `L30`, `C` and `R20` (set by Tab); Semi rounds `+7.4` to +7; a macro takes `40%`; nothing opens while assigning a macro.
 - There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.

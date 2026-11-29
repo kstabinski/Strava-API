@@ -244,7 +244,7 @@
     return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
   };
   const A0 = Math.PI * 0.75, SPAN = Math.PI * 1.5;
-  function knob({ label, min, max, get, set, def, log = false, step = 0, fmt, big = false, bipolar = false, sq = false }) {
+  function knob({ label, min, max, get, set, def, log = false, step = 0, fmt, read, big = false, bipolar = false, sq = false }) {
     const wrap = document.createElement("div");
     wrap.className = "knob" + (big ? " big" : "");
     const id = "k" + Math.random().toString(36).slice(2, 8);
@@ -285,13 +285,21 @@
     dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, n: toN(get()) }; dial.focus(); e.preventDefault(); });
     dial.addEventListener("pointermove", (e) => { if (!drag) return; const k = e.shiftKey ? 1000 : 180; put(drag.n + (drag.y - e.clientY) / k); });
     const end = () => { drag = null; };
-    dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end);
+    dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end); dial.addEventListener("lostpointercapture", end);
     dial.addEventListener("dblclick", () => { set(def); show(); changed(); });
+    read = read || (fmt && fmt.read);
+    const typeIn = TYPED && read ? () => editValue(out, { name: dial.getAttribute("aria-label") || label, read, min, max, step, fmt: fmt || String,
+      put: (x) => { set(x); show(); changed(); }, back: () => dial.focus() }) : null;
+    if (typeIn) {
+      out.classList.add("typable"); out.title = "Double-click to type a value";
+      out.addEventListener("dblclick", (e) => { e.preventDefault(); typeIn(); });
+    }
     dial.addEventListener("wheel", (e) => { e.preventDefault(); put(toN(get()) - Math.sign(e.deltaY) * (step ? (step / (max - min)) : (e.shiftKey ? 0.002 : 0.02))); }, { passive: false });
     dial.addEventListener("keydown", (e) => {
       const fine = e.shiftKey ? 0.2 : 1, d = step && !log ? step / (max - min) : 0.01 * fine;
       const map = { ArrowUp: d, ArrowRight: d, ArrowDown: -d, ArrowLeft: -d, PageUp: 0.1, PageDown: -0.1 };
       if (e.key in map) { put(toN(get()) + map[e.key]); e.preventDefault(); }
+      else if (e.key === "Enter" && typeIn) { typeIn(); e.preventDefault(); }
       else if (e.key === "Home") { put(0); e.preventDefault(); } else if (e.key === "End") { put(1); e.preventDefault(); }
     });
     show();
@@ -312,18 +320,92 @@
   };
 
   // ---- formatting ---------------------------------------------------------------
-  const pct = (x) => Math.round(x * 100) + "%";
-  const spct = (x) => (x > 0 ? "+" : "") + Math.round(x * 100) + "%";
-  const sec = (x) => (x < 1 ? Math.round(x * 1000) + " ms" : x.toFixed(2) + " s");
-  const hz = (x) => (x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " kHz" : Math.round(x) + " Hz");
-  const lfoHz = (x) => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " Hz";
-  const signed = (x) => (x > 0 ? "+" : "") + x;
-  const amtFmt = (dest) => (x) => {
+  // Each format also reads a typed value back (see typed values, below): read(t, shown, raw)
+  // gives the values t could mean, best first, given what the knob shows now.
+  const reads = (fmt, read) => Object.assign(fmt, { read });
+  const only = (t, ...units) => !!t && !t.side && units.includes(t.unit);
+  const asPct = (t) => (only(t, "", "%") ? [t.n / 100] : []);
+  const pct = reads((x) => Math.round(x * 100) + "%", asPct);
+  const spct = reads((x) => (x > 0 ? "+" : "") + Math.round(x * 100) + "%", asPct);
+  // A plain number is in the unit shown; if that's out of range, the other unit is tried.
+  const sec = reads((x) => (x < 1 ? Math.round(x * 1000) + " ms" : x.toFixed(2) + " s"), (t, shown) =>
+    only(t, "ms") ? [t.n / 1000] : only(t, "s") ? [t.n] : !only(t, "") ? [] : / ms$/.test(shown) ? [t.n / 1000, t.n] : [t.n, t.n / 1000]);
+  const hz = reads((x) => (x >= 1000 ? (x / 1000).toFixed(x >= 10000 ? 0 : 1) + " kHz" : Math.round(x) + " Hz"), (t, shown) =>
+    only(t, "khz") ? [t.n * 1000] : only(t, "hz") ? [t.n] : !only(t, "") ? [] : / kHz$/.test(shown) ? [t.n * 1000, t.n] : [t.n, t.n * 1000]);
+  const lfoHz = reads((x) => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " Hz", (t) => (only(t, "", "hz") ? [t.n] : []));
+  const signed = reads((x) => (x > 0 ? "+" : "") + x, (t) => (only(t, "") ? [t.n] : []));
+  const int = reads((x) => String(x), (t) => (only(t, "") ? [t.n] : []));
+  const amtFmt = (dest) => reads((x) => {
     if (dest() === "pitch") { const st = x * 12; return (st > 0 ? "+" : st < 0 ? "\u2212" : "") + (Math.abs(st) < 1 ? Math.round(Math.abs(st) * 100) + "\u00a2" : Math.abs(st).toFixed(1) + " st"); }
     if (dest() === "cutoff") { const oc = x * 6; if (Math.abs(oc) < 0.005) return "0 oct"; return (oc > 0 ? "+" : "\u2212") + Math.abs(oc).toFixed(Math.abs(oc) < 1 ? 2 : 1) + " oct"; }
     return spct(x);
-  };
-  const panFmt = (x) => (Math.abs(x) < 0.005 ? "C" : (x < 0 ? "L" : "R") + Math.round(Math.abs(x) * 100));
+  }, (t, shown) => {
+    if (dest() === "pitch") return only(t, "st") ? [t.n / 12] : only(t, "c") ? [t.n / 1200] : !only(t, "") ? [] : shown.endsWith("\u00a2") ? [t.n / 1200, t.n / 12] : [t.n / 12, t.n / 1200];
+    if (dest() === "cutoff") return only(t, "", "oct") ? [t.n / 6] : [];
+    return asPct(t);
+  });
+  const panFmt = reads((x) => (Math.abs(x) < 0.005 ? "C" : (x < 0 ? "L" : "R") + Math.round(Math.abs(x) * 100)), (t) =>
+    !t || t.unit ? [] : t.side === "c" ? [0] : t.side === "l" ? [-Math.abs(t.n) / 100] : t.side === "r" ? [Math.abs(t.n) / 100] : [t.n / 100]);
+
+  // ---- typed values (inside the plugin) -------------------------------------------------
+  // Double-click a knob's value, or press Enter on the knob, to type an exact one, in the knob's
+  // own units: "800", "800 Hz" or "0.8k" on Cutoff, "250", "250 ms" or "1.5 s" on a time,
+  // "L30" on Pan. Enter or leaving the field sets it; Esc keeps the knob as it was.
+  const TYPED = !!(HOST && HOST.typedValues);
+  const UNITS = { "": "", "%": "%", hz: "hz", k: "khz", khz: "khz", ms: "ms", s: "s", sec: "s", secs: "s", second: "s", seconds: "s",
+    "\u00a2": "c", c: "c", ct: "c", cent: "c", cents: "c", st: "st", semi: "st", semis: "st", semitone: "st", semitones: "st",
+    oct: "oct", octave: "oct", octaves: "oct" };
+  // "+1,5 kHz" -> { n: 1.5, unit: "khz", side: "" }; "L 30" -> { n: 30, unit: "", side: "l" }.
+  function token(raw) {
+    let s = String(raw).trim().toLowerCase().replace(/[\u2212\u2013]/g, "-").replace(/\s+/g, " "), side = "", m;
+    if (s === "off") return { n: 0, unit: "off", side };
+    if (s === "c" || s === "center") return { n: 0, unit: "", side: "c" };
+    if ((m = /^([lr]) ?(.*)$/.exec(s))) { side = m[1]; s = m[2]; }
+    else if ((m = /^(.*\d) ?([lr])$/.exec(s))) { side = m[2]; s = m[1]; }
+    if (!(m = /^([+-]?)(\d+(?:[.,]\d*)?|[.,]\d+) ?(.*)$/.exec(s)) || !(m[3] in UNITS)) return null;
+    const num = /^\d{1,3},\d{3}$/.test(m[2]) ? m[2].replace(",", "") : m[2].replace(",", ".");   // 1,000 or 1,5
+    const n = (m[1] === "-" ? -1 : 1) * parseFloat(num);
+    return Number.isFinite(n) ? { n, unit: UNITS[m[3]], side } : null;
+  }
+  // A field over the value `out`. read(t, shown, raw) gives what was typed could mean, best first;
+  // the first in [min, max] is set with put(x), or the first, held to the range. back: refocus.
+  function editValue(out, { name, read, min, max, step = 0, fmt = String, put, back }) {
+    if (out.hidden || !out.isConnected) return;
+    const was = out.textContent, input = document.createElement("input");
+    input.className = "k-edit"; input.type = "text"; input.value = was;
+    input.spellcheck = false; input.autocomplete = "off"; input.setAttribute("enterkeyhint", "done");
+    input.setAttribute("aria-label", name + ", type a value");
+    out.hidden = true; out.after(input);
+    input.focus(); input.select();
+    let done = false;
+    const close = () => { done = true; input.remove(); out.hidden = false; };
+    const finish = (how) => {
+      if (done) return;
+      const raw = input.value.trim();
+      if (how === "cancel" || !raw || raw === was) { close(); if (how !== "blur" && back) back(); return; }
+      const found = (read(token(raw), was, raw) || []).filter(Number.isFinite);
+      if (!found.length) {
+        if (how === "enter") { input.setAttribute("aria-invalid", "true"); say(`\u201c${raw}\u201d isn\u2019t a value for ${name}. Try ${was}.`); input.select(); return; }
+        close(); say(`\u201c${raw}\u201d isn\u2019t a value for ${name}, so it stayed at ${was}.`); return;
+      }
+      let x = found.find((v) => v >= min && v <= max);
+      if (x === undefined) x = found[0];
+      if (step) x = Math.round(x / step) * step;
+      const v = Math.min(max, Math.max(min, x));
+      close(); put(v);
+      say(v === x ? "" : x > max ? `${name} goes up to ${fmt(max)}.` : `${name} goes down to ${fmt(min)}.`);
+      if (how !== "blur" && back) back();
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();   // typing mustn't play the piano or move other controls
+      if (e.key === "Enter") { e.preventDefault(); finish("enter"); }
+      else if (e.key === "Escape") { e.preventDefault(); finish("cancel"); }
+    });
+    input.addEventListener("keyup", (e) => e.stopPropagation());
+    input.addEventListener("input", () => input.removeAttribute("aria-invalid"));
+    input.addEventListener("blur", () => finish("blur"));
+  }
+  if (HOST) HOST.editValue = editValue;
 
   // ---- build -------------------------------------------------------------------------
   let onChange = null;
@@ -357,11 +439,11 @@
     let lastGrain = P.grain;
     glob.append(...[
       knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
-      knob({ label: "Grain", big: true, min: 0.01, max: GRAIN_MAX, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: (x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%" }),
+      knob({ label: "Grain", big: true, min: 0.01, max: GRAIN_MAX, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: reads((x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%", asPct) }),
       knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
-      knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: (x) => (x < 0.001 ? "Off" : sec(x)) }),
+      knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: reads((x) => (x < 0.001 ? "Off" : sec(x)), (t, shown) => (only(t, "off") ? [0] : sec.read(t, shown === "Off" ? " ms" : shown))) }),
       // In the plugin, the project's tempo sets the BPM.
-      HOST ? null : knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: String }),
+      HOST ? null : knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: int }),
       knob({ label: "Master", min: 0, max: 1, def: INIT.master, get: () => P.master, set: (v) => { P.master = v; }, fmt: pct }),
       select("Voices", VOICES, () => P.voices, (v) => { P.voices = v; if (engine.node) engine.node.port.postMessage({ type: "allOff" }); }),
     ].filter(Boolean));
@@ -387,8 +469,8 @@
         b("Pan", "pan", { min: -1, max: 1, fmt: panFmt, bipolar: true }),
         b("Oct", "oct", { min: -3, max: 3, step: 1, fmt: signed, bipolar: true }),
         b("Semi", "semi", { min: -12, max: 12, step: 1, fmt: signed, bipolar: true }),
-        b("Fine", "fine", { min: -100, max: 100, step: 1, fmt: (x) => signed(x) + "¢", bipolar: true }),
-        b("Uni", "uni", { min: 1, max: 8, step: 1, fmt: String, def: 1 }),
+        b("Fine", "fine", { min: -100, max: 100, step: 1, fmt: reads((x) => signed(x) + "¢", (t) => (only(t, "", "c") ? [t.n] : [])), bipolar: true }),
+        b("Uni", "uni", { min: 1, max: 8, step: 1, fmt: int, def: 1 }),
         b("Detune", "detune", { min: 0, max: 1, fmt: pct }),
         b("Width", "spread", { min: 0, max: 1, fmt: pct }),
       );
@@ -407,7 +489,7 @@
     const fromEvent = (e) => { const r = graph.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
     graph.addEventListener("pointerdown", (e) => { graph.setPointerCapture(e.pointerId); fdrag = true; dragFilter(fromEvent(e)); e.preventDefault(); });
     graph.addEventListener("pointermove", (e) => { if (fdrag) dragFilter(fromEvent(e)); });
-    graph.addEventListener("pointerup", () => { fdrag = null; }); graph.addEventListener("pointercancel", () => { fdrag = null; });
+    graph.addEventListener("pointerup", () => { fdrag = null; }); graph.addEventListener("pointercancel", () => { fdrag = null; }); graph.addEventListener("lostpointercapture", () => { fdrag = null; });
     const cutKnob = knob({ label: "Cutoff", min: 20, max: 20000, log: true, def: INIT.filter.cutoff, get: () => P.filter.cutoff, set: (v) => { P.filter.cutoff = v; }, fmt: hz });
     const resKnob = knob({ label: "Res", min: 0, max: 1, def: INIT.filter.res, get: () => P.filter.res, set: (v) => { P.filter.res = v; }, fmt: pct });
     filterGraph.knobs = [cutKnob, resKnob];
@@ -472,7 +554,7 @@
     const [sc, sk] = card("subnoise", "Sub & noise");
     sk.append(
       knob({ label: "Sub", min: 0, max: 1, def: 0, get: () => P.sub.level, set: (v) => { P.sub.level = v; }, fmt: pct }),
-      knob({ label: "Sub oct", min: -2, max: -1, step: 1, def: -1, get: () => P.sub.oct, set: (v) => { P.sub.oct = v; }, fmt: String }),
+      knob({ label: "Sub oct", min: -2, max: -1, step: 1, def: -1, get: () => P.sub.oct, set: (v) => { P.sub.oct = v; }, fmt: int }),
       knob({ label: "Noise", min: 0, max: 1, def: 0, sq: false, get: () => P.noise.level, set: (v) => { P.noise.level = v; }, fmt: pct }),
       knob({ label: "Color", min: 0, max: 1, def: 0.5, get: () => P.noise.color, set: (v) => { P.noise.color = v; }, fmt: pct }),
     );
@@ -494,7 +576,7 @@
     fxBox.append(sc,
       fxCard("Distortion", Ds, [], [
         knob({ label: "Drive", min: 0, max: 1, def: 0.5, get: () => Ds.drive, set: (v) => { Ds.drive = v; }, fmt: pct }),
-        knob({ label: "Tone", min: 0, max: 1, def: 0.6, get: () => Ds.tone, set: (v) => { Ds.tone = v; }, fmt: (x) => hz(distTone(x)) }),
+        knob({ label: "Tone", min: 0, max: 1, def: 0.6, get: () => Ds.tone, set: (v) => { Ds.tone = v; }, fmt: reads((x) => hz(distTone(x)), (t, shown) => hz.read(t, shown).map((f) => (f > 0 ? Math.log(f / 700) / Math.log(18000 / 700) : NaN))) }),
         knob({ label: "Mix", min: 0, max: 1, def: 1, get: () => Ds.mix, set: (v) => { Ds.mix = v; }, fmt: pct })]),
       fxCard("Chorus", C, [], [
         knob({ label: "Rate", min: 0.05, max: 5, log: true, def: 0.5, get: () => C.rate, set: (v) => { C.rate = v; }, fmt: lfoHz }),
@@ -515,7 +597,8 @@
   }
   // A knob that steps through tempo divisions (4 bars ... 1/16T).
   const divKnob = (label, get, set, def) => knob({ label, min: 0, max: DIVS.length - 1, step: 1, def: DIVS.indexOf(def),
-    get: () => Math.max(0, DIVS.indexOf(get())), set: (v) => set(DIVS[v]), fmt: (x) => DIVS[x] });
+    get: () => Math.max(0, DIVS.indexOf(get())), set: (v) => set(DIVS[v]), fmt: (x) => DIVS[x],
+    read: (t, shown, raw) => { const k = (d) => d.toLowerCase().replace(/\s+/g, ""), i = DIVS.findIndex((d) => k(d) === k(raw)); return i < 0 ? [] : [i]; } });
 
   // Metric shapes say when the run doesn't have that reading.
   function metricLabels() {
@@ -768,7 +851,7 @@
   keysBox.addEventListener("pointerdown", (e) => { const k = keyUnder(e); if (!k) return; padId = e.pointerId; keysBox.setPointerCapture(e.pointerId); padTo(k, e); e.preventDefault(); });
   keysBox.addEventListener("pointermove", (e) => { if (padId === e.pointerId) padTo(keyUnder(e), e); });
   const padEnd = (e) => { if (padId !== e.pointerId) return; padId = null; padTo(null, e); };
-  keysBox.addEventListener("pointerup", padEnd); keysBox.addEventListener("pointercancel", padEnd);
+  keysBox.addEventListener("pointerup", padEnd); keysBox.addEventListener("pointercancel", padEnd); keysBox.addEventListener("lostpointercapture", padEnd);
   function keyState(n, on, vel) {
     const k = keysBox.querySelector(`[data-note="${n}"]`);
     if (!k) return;
