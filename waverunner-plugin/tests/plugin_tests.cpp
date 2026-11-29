@@ -82,7 +82,9 @@ juce::String garminGpx(const Track& t) {
         if (i % 50 != 7) s << "<ele>" << juce::String(t.alt[i], 1) << "</ele>";   // a few gaps
         s << "<time>" << when.toISO8601(true) << "</time><extensions><gpxtpx:TrackPointExtension>"
           << "<gpxtpx:hr>" << juce::roundToInt(t.hr[i]) << "</gpxtpx:hr><gpxtpx:cad>" << (80 + int(i % 9)) << "</gpxtpx:cad>"
-          << "</gpxtpx:TrackPointExtension></extensions></trkpt>\n";
+          << "</gpxtpx:TrackPointExtension>";
+        if (!t.pwr.empty()) s << "<power>" << juce::roundToInt(t.pwr[i]) << "</power>";   // as Strava writes it
+        s << "</extensions></trkpt>\n";
     }
     s << "</trkseg></trk></gpx>\n";
     return s;
@@ -228,7 +230,7 @@ int main() {
     {
         auto p = makeProcessor();
         const auto& races = p->builtInRaces();
-        CHECK(races.size() == 9, "%zu built-in routes, expected 9", races.size());
+        CHECK(races.size() == 10, "%zu built-in activities, expected 10", races.size());
         juce::AudioBuffer<float> buf(2, 128);
         for (const auto& r : races) {
             p->selectRace(juce::String(r.id));
@@ -258,6 +260,11 @@ int main() {
         CHECK(g.label == "Morning Run", "name: %s", g.label.c_str());
         CHECK(!g.hr.empty() && std::abs(g.hr[10] - cherry.hr[10]) < 1e-9, "heart rate not read");
         CHECK(!g.cad.empty() && g.cad[3] == 83, "cadence not read");
+        CHECK(!cherry.pwr.empty() && !g.pwr.empty() && std::abs(g.pwr[10] - cherry.pwr[10]) < 1e-9, "power not read");
+        {
+            const auto b = bodyCurves(g, 512);
+            CHECK(b.pwr.size() == 512 && b.grade.size() == 512, "power and grade curves: %zu, %zu", b.pwr.size(), b.grade.size());
+        }
         CHECK(!g.secs.empty() && std::abs(g.secs.back() - (cherry.secs.back() - cherry.secs.front())) < 1e-6, "time: %g vs %g", g.secs.empty() ? -1 : g.secs.back(), cherry.secs.back());
         CHECK(g.hasEle && std::abs(g.alt[7] - g.alt[6]) < 1e-9, "elevation gap not filled from the reading before");
         double worst = 0;
@@ -513,7 +520,7 @@ int main() {
         a->applyPreset(8);   // Poly Pluck
         a->selectRace("philly");
         const auto link = a->shareLink();
-        CHECK(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&run=philly"), "link: %s", link.toRawUTF8());
+        CHECK(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&activity=philly"), "link: %s", link.toRawUTF8());
         auto b = makeProcessor();
         CHECK(b->applyLink(link).isEmpty(), "link didn't apply");
         std::string where;

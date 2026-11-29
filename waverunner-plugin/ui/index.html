@@ -15,7 +15,7 @@
 <main class="app plugin">
   <!-- The run: one menu, with your own GPX file as its last choice. -->
   <div class="race-tools" id="race-tools">
-    <select id="race" aria-label="Run"></select>
+    <select id="race" aria-label="Activity"></select>
   </div>
   <!-- The status line, and after Randomize, a preset or a pasted link, Undo and Redo for a few seconds. -->
   <div class="status-line" id="status-line">
@@ -28,7 +28,7 @@
   <div class="rb-map" id="rb-map"></div>
   <div class="rb-profile" id="rb-profile">
     <div class="rb-caption"><span class="rb-cap rb-stretch" id="stretch-km"></span><span class="rb-cap" id="elev-range"></span></div>
-    <canvas id="profile" role="img" aria-label="Elevation profile of the run, with the stretch the oscillators are built from highlighted"></canvas>
+    <canvas id="profile" role="img" aria-label="Elevation profile of the activity, with the section the oscillators are built from highlighted"></canvas>
   </div>
   <div class="output" id="output" hidden>
     <div class="spectrum-wrap">
@@ -52,13 +52,13 @@
   </div>
   <!-- What the six oscillators are made of: the website's "How a race becomes a wavetable",
        drawn live (explainer.js). It opens over the synth, under the header. -->
-  <button type="button" class="info-btn" id="explain-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="explain" aria-label="How a race becomes a wavetable" title="How a race becomes a wavetable">
+  <button type="button" class="info-btn" id="explain-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="explain" aria-label="How an activity becomes a wavetable" title="How an activity becomes a wavetable">
     <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="6.1" r="1.15" fill="currentColor"/><path d="M10 9v5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
   </button>
   <div class="explain" id="explain" role="dialog" aria-labelledby="explain-h" hidden>
     <header class="explain-head">
-      <h2 id="explain-h">How a race becomes a wavetable</h2>
-      <p><b>Position</b> picks a stretch of road and <b>Grain</b> sets how long it is. Bend, Heading and Hills are built from that stretch; Latitude, Longitude and Elevation from the whole run. Everything here follows the knobs above, and notes that move Position.</p>
+      <h2 id="explain-h">How an activity becomes a wavetable</h2>
+      <p><b>Position</b> and <b>Grain</b> determine a section of the route. A straight line connects the start and end of the section. The actual route is compared to the straight line with respect to position, direction, and elevation.</p>
       <button type="button" id="explain-close" aria-label="Close">Close</button>
     </header>
     <div class="explain-body" id="explain-body"></div>

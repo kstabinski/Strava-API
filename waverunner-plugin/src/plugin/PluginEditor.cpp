@@ -12,7 +12,7 @@ WaverunnerEditor::WaverunnerEditor(WaverunnerProcessor& p) : AudioProcessorEdito
     title_.setFont(juce::FontOptions(22.0f, juce::Font::bold));
     title_.setColour(juce::Label::textColourId, kInk);
     for (auto* l : {&raceLabel_, &presetLabel_}) l->setColour(juce::Label::textColourId, kMuted);
-    raceLabel_.setText("Race", juce::dontSendNotification);
+    raceLabel_.setText("Activity", juce::dontSendNotification);
     presetLabel_.setText("Preset", juce::dontSendNotification);
     status_.setColour(juce::Label::textColourId, kInk);
     playing_.setColour(juce::Label::textColourId, kMuted);
@@ -38,7 +38,7 @@ WaverunnerEditor::WaverunnerEditor(WaverunnerProcessor& p) : AudioProcessorEdito
     };
     copyLink_.onClick = [this] {
         juce::SystemClipboard::copyTextToClipboard(proc_.shareLink());
-        say(proc_.raceKey().startsWith("race:") ? "Link copied: it opens this patch on this race on the website."
+        say(proc_.raceKey().startsWith("race:") ? "Link copied: it opens this patch on this activity on the website."
                                                 : "Link copied: it opens this patch on the website (your GPX stays here).");
     };
     pasteLink_.onClick = [this] {
@@ -104,7 +104,7 @@ void WaverunnerEditor::timerCallback() {
     status_.setText(messageTicks_ > 0 ? message_ : proc_.status(), juce::dontSendNotification);
     const auto s = proc_.engineState();
     playing_.setText(s.voices ? juce::String(s.voices) + (s.voices == 1 ? " voice" : " voices") + ", position " + juce::String(juce::roundToInt(s.pos * 100)) + "%"
-                              : juce::String("Drop a GPX file here to play your own run"),
+                              : juce::String("Drop a GPX file here to play your own activity"),
                      juce::dontSendNotification);
 }
 

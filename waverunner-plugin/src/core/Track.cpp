@@ -111,6 +111,7 @@ Track decodeTrack(const Json& t) {
     if (t["time"].isArray()) out.secs = runOf(t["time"], 1);
     if (t["hr"].isArray()) out.hr = runOf(t["hr"], 1);
     if (t["cad"].isArray()) out.cad = runOf(t["cad"], 1);
+    if (t["pwr"].isArray()) out.pwr = runOf(t["pwr"], 1);
     return out;
 }
 
@@ -129,6 +130,7 @@ Json encodeTrack(const Track& t) {
     if (!t.secs.empty()) o.set("time", delta(t.secs, 1));
     if (!t.hr.empty()) o.set("hr", delta(t.hr, 1));
     if (!t.cad.empty()) o.set("cad", delta(t.cad, 1));
+    if (!t.pwr.empty()) o.set("pwr", delta(t.pwr, 1));
     return o;
 }
 
@@ -266,6 +268,18 @@ BodyCurves bodyCurves(const Track& track, int n) {
     const int w = std::max(1, int(jsRound(n / 120.0)));
     if (!track.hr.empty()) out.hr = scale(smoothW(at(track.hr), w));
     if (!track.cad.empty()) out.cad = scale(smoothW(at(track.cad), w));
+    if (!track.pwr.empty()) out.pwr = scale(smoothW(at(track.pwr), w));
+    // Grade: the climb over a short window either side, per meter along (uphill high).
+    if (track.hasEle && !track.alt.empty()) {
+        const auto e = at(track.alt);
+        const int gw = std::max(2, int(jsRound(n / 100.0)));
+        std::vector<double> g(n);
+        for (int i = 0; i < n; ++i) {
+            const int a = std::max(0, i - gw), b = std::min(n - 1, i + gw);
+            g[i] = (e[b] - e[a]) / std::max(1e-6, grid[b] - grid[a]);
+        }
+        out.grade = scale(smoothW(g, w));
+    }
     return out;
 }
 

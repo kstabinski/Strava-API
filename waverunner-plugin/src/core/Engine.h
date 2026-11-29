@@ -38,7 +38,7 @@ private:
 
 // Heart rate, cadence and pace over the run (0..1, by distance) for the metric LFO shapes.
 struct Curves {
-    std::vector<float> hr, cad, pace;   // empty = the run doesn't have it
+    std::vector<float> hr, cad, pace, pwr, grade;   // empty = the activity doesn't have it
 };
 using CurvesPtr = std::shared_ptr<const Curves>;
 

@@ -11,8 +11,8 @@
   const SYNC_RATE = "How fast it cycles, as a note length at the project's tempo. Turn Sync off for a rate in Hz.";
   const TIPS = {
     // The header
-    "g.Position": "Where along the run the road oscillators read, from the start (0%) to the finish (100%). Turn it while a note plays to travel the route.",
-    "g.Grain": "How long a stretch of the run becomes one wave cycle, from 1% of the run up to all of it.",
+    "g.Position": "Where along the activity the section starts, from the start (0%) to the finish (100%), and the phase of the activity oscillators. Turn it while a note plays to travel the route.",
+    "g.Grain": "How long the section is, from 1% of the activity up to all of it. The section oscillators turn it into one wave cycle.",
     "g.Glide": "How long each note takes to slide from the last one's pitch. Off plays every note at its own pitch straight away.",
     "g.Voices": "How many notes play at once. Mono plays one at a time; Legato also slides between overlapping notes without restarting the envelopes.",
     "g.Master": "The output level, after the effects.",
@@ -53,7 +53,7 @@
     "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the project's tempo.",
     "l.RateSync": SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
-    "l.shape": "The LFO's wave. Run waves are the oscillators' own shapes; Metrics follow your heart rate, cadence or pace over the whole run.",
+    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, pace (speed on a ride), power or the grade over the whole activity.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
     "l.Sync": "Locks the rate to the project's tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",

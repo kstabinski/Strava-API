@@ -82,7 +82,7 @@ Diff compareCurve(const std::vector<double>& mine, const Json& ref) {
 CurvesPtr curvesOf(const Track& t) {
     const auto b = bodyCurves(t, 512);
     auto f = [](const std::vector<double>& v) { return std::vector<float>(v.begin(), v.end()); };
-    return std::make_shared<const Curves>(Curves{f(b.hr), f(b.cad), f(b.pace)});
+    return std::make_shared<const Curves>(Curves{f(b.hr), f(b.cad), f(b.pace), f(b.pwr), f(b.grade)});
 }
 
 }  // namespace
@@ -117,7 +117,7 @@ int main(int argc, char** argv) {
             const Json& c = refCurves[r.id];
             double worst = 0;
             bool ok = std::abs(b.totalSecs - c["totalSecs"].asNumber()) < 1e-6;
-            for (const auto& [mine, key] : {std::pair{&b.time, "time"}, {&b.hr, "hr"}, {&b.cad, "cad"}, {&b.pace, "pace"}}) {
+            for (const auto& [mine, key] : {std::pair{&b.time, "time"}, {&b.hr, "hr"}, {&b.cad, "cad"}, {&b.pace, "pace"}, {&b.pwr, "pwr"}, {&b.grade, "grade"}}) {
                 const Diff d = compareCurve(*mine, c[key]);
                 ok = ok && !d.sizeMismatch && d.maxAbs <= 1e-9;
                 worst = std::max(worst, d.maxAbs);

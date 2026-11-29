@@ -14,7 +14,7 @@ enum class Dest { None, Pos, Cutoff, Res, Pitch, Vol, Pan, M1, M2, M3, M4 };
 inline bool directDest(Dest d) { return d != Dest::None && int(d) <= int(Dest::Pan); }
 constexpr int kNumDests = 6;   // excluding None; index = int(dest) - 1
 
-enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace };
+enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace, Power, Grade };
 enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off, Notch, Comb, Formant };   // new types go last, so saved indices keep their meaning
 enum class VoiceMode { Poly8, Poly6, Poly4, Mono, Legato };
 constexpr int kNumDivs = 12;

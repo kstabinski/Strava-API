@@ -18,26 +18,30 @@
   const store = HOST ? HOST.storage : { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
   const OSC = [
-    { name: "Bend", sub: "Road off the straight line", color: "--bend", file: "bend" },
+    { name: "Bend", sub: "Route off the straight line", color: "--bend", file: "bend" },
     { name: "Heading", sub: "Direction vs a steady turn", color: "--turn", file: "heading" },
     { name: "Hills", sub: "Climbs vs a steady slope", color: "--hill", file: "hills" },
-    { name: "Longitude", sub: "East–west, whole run", color: "--lon", file: "longitude" },
-    { name: "Elevation", sub: "Height, whole run", color: "--ele", file: "elevation" },
-    { name: "Latitude", sub: "North–south, whole run", color: "--lat", file: "latitude" },
+    { name: "Longitude", sub: "East–west, whole activity", color: "--lon", file: "longitude" },
+    { name: "Elevation", sub: "Height, whole activity", color: "--ele", file: "elevation" },
+    { name: "Latitude", sub: "North–south, whole activity", color: "--lat", file: "latitude" },
   ];
   const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
   // A host with macros (the plugin) lets the LFOs and the mod envelope turn them too.
   if (HOST && HOST.macroDests) DESTS.push(["m1", "Macro 1"], ["m2", "Macro 2"], ["m3", "Macro 3"], ["m4", "Macro 4"]);
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
-    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Pace"]];
+    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Pace"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
   const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"],
     ["notch", "Notch 12"], ["comb", "Comb"], ["formant", "Formant"], ["off", "Off"]];
   const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];   // as in the engine: A E I O U
   const DIVS = ["4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"];
   const VOICES = [["8", "8 voices"], ["6", "6 voices"], ["4", "4 voices"], ["mono", "Mono"], ["legato", "Legato"]];
-  // The run's own readings as LFO shapes: the whole run, start to finish, as one cycle.
-  const METRICS = { hr: { name: "Heart rate", color: "--hr" }, cad: { name: "Cadence", color: "--cad" }, pace: { name: "Pace", color: "--pace" } };
+  // The activity's own readings as LFO shapes: the whole activity, start to finish, as one cycle.
+  // Grade (how steep) comes from the elevation, so every activity with elevation has it.
+  const METRICS = { hr: { name: "Heart rate", color: "--hr" }, cad: { name: "Cadence", color: "--cad" }, pace: { name: "Pace", color: "--pace" },
+    pwr: { name: "Power", color: "--pwr" }, grade: { name: "Grade", color: "--grade" } };
+  // Pace reads as Speed on a ride (it's the same curve: faster is higher).
+  const metricName = (k) => (k === "pace" && run && run.kind === "ride" ? "Speed" : METRICS[k].name);
   // Phones and small laptops: fewer voices, so heavy patches don't crackle.
   const LOW_POWER = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
 
@@ -604,7 +608,7 @@
   function metricLabels() {
     document.querySelectorAll('.syn-card.lfo option[value^="m:"]').forEach((o) => {
       const k = o.value.slice(2);
-      o.textContent = METRICS[k].name + (curves && !curves[k] ? " (not in this run)" : "");
+      o.textContent = metricName(k) + (curves && !curves[k] ? " (not in this activity)" : "");
     });
   }
 
@@ -652,7 +656,7 @@
       const w = Math.min(1, P.grain), s = pos * (1 - w);
       const kmOf = (x) => (x * run.km).toFixed(2), grainText = w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m";
       if (HOST) $("syn-readout").textContent = `(${kmOf(s)} to ${kmOf(s + w)} km) of ${run.km.toFixed(1)} km [grain ${grainText}]`;
-      else $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the stretch from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
+      else $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the section from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
     }
   }
 
@@ -986,10 +990,10 @@
   const b64u = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   const unb64u = (str) => new TextDecoder().decode(Uint8Array.from(atob(str.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)));
   $("syn-share").addEventListener("click", async () => {
-    const raceId = run && !String(run.id).startsWith("gpx-") ? "&run=" + encodeURIComponent(run.id) : "";
+    const raceId = run && !String(run.id).startsWith("gpx-") ? "&activity=" + encodeURIComponent(run.id) : "";
     const url = (HOST ? HOST.siteUrl : location.origin + location.pathname) + "#patch=" + b64u(JSON.stringify(P)) + raceId;
     if (!HOST) history.replaceState(null, "", url);
-    try { await (HOST ? HOST.copyText(url) : navigator.clipboard.writeText(url)); say("Link copied. Anyone who opens it gets this patch" + (raceId ? " on this race." : ".")); }
+    try { await (HOST ? HOST.copyText(url) : navigator.clipboard.writeText(url)); say("Link copied. Anyone who opens it gets this patch" + (raceId ? " on this activity." : ".")); }
     catch (err) { say("The link is in the address bar: copy it from there."); }
   });
   function loadFromLink() {
@@ -1065,7 +1069,7 @@
     // Heart rate, cadence and pace over the run (by distance), for the metric LFO shapes.
     if (!r.body) r.body = W.bodyCurves(r.track, 512);
     const b = r.body, f32 = (a) => (a ? Float32Array.from(a) : null);
-    curves = { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace) };
+    curves = { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace), pwr: f32(b.pwr), grade: f32(b.grade) };
     sendCurves();
     metricLabels();
     lfoViz.forEach((v) => { if (v && metricK(v.L.shape)) v.redraw(); });

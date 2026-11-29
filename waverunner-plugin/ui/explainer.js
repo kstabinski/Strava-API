@@ -122,18 +122,9 @@
     svg.before(frame); frame.append(svg);
     svg.setAttribute("preserveAspectRatio", "none");
   }
-  // The route oscillators' captions are just their names on the site (the figure explains them):
+  // The activity oscillators' captions are just their names on the site (the figure explains them):
   // here they also say what each is, as the oscillator cards used to.
   function describe() {
-    const axesH = $("axes-h");   // the website's "The route oscillators: longitude, elevation, latitude"
-    if (axesH) {
-      axesH.textContent = axesH.textContent.replace(/:.*$/, "");
-      // A shorter caption than the website's, and the waves in the cards' order.
-      const cap = axesH.nextElementSibling;
-      if (cap && cap.matches(".cap")) cap.textContent = "Each is the whole run squeezed into one cycle. Position sets where in the cycle it starts (the dashed line).";
-      const lat = $("axis-lat").closest(".trio > div");
-      if (lat && lat.parentElement.firstElementChild !== lat) lat.parentElement.prepend(lat);
-    }
     const what = {};
     document.querySelectorAll("#syn-oscs > .osc").forEach((o) => {
       const name = o.querySelector(".pow")?.textContent.trim(), sub = o.querySelector(".osc-sub")?.textContent;

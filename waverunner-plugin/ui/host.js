@@ -85,9 +85,6 @@
   // One menu for the run: the built-in races, then your own (the GPX you loaded, and loading one).
   const LOAD = "load-gpx";
   const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"]];
-  // The menu names a race by its name or place, without the distance ("Cherry Blossom 10 Miler"
-  // is "Cherry Blossom"), to keep the header short. The full name is the choice's tooltip.
-  const shortName = (name) => String(name).replace(/\s+(half[ -]marathon|marathon|ultra|\d+(?:\.\d+)?\s*(?:-?\s*milers?|-?\s*miles?|k|km))$/i, "").trim() || String(name);
   function fillRaces() {
     const sel = $("race");
     sel.textContent = "";
@@ -98,9 +95,9 @@
       const mine = runs.filter((r) => (KINDS.some(([k]) => k === r.kind) ? r.kind : "race") === kind);
       if (!mine.length) continue;
       const g = group(label);
-      for (const r of mine) { option(g, "race:" + r.id, shortName(r.day)); g.lastChild.title = r.day; }
+      for (const r of mine) { option(g, "race:" + r.id, r.day); g.lastChild.title = r.fullName || r.day; }
     }
-    const yours = group("Your run");
+    const yours = group("Your activity");
     if (gpx) option(yours, "gpx", `Your GPX: ${gpx.day}`);
     option(yours, LOAD, "Load a GPX file\u2026");
     sel.value = current;
@@ -122,7 +119,7 @@
     let run;
     if (m.key === "gpx" && m.track) {
       const track = W().decodeTrack(JSON.parse(m.track));
-      run = W().buildRun(track, "gpx-" + ++gpxCount, m.label || "Your run", "your file");
+      run = W().buildRun(track, "gpx-" + ++gpxCount, m.label || "Your activity", "your file");
       run.track = track;
       gpx = run;
     } else {
@@ -565,7 +562,7 @@
     // the cards' order) and Metrics; targets as Synth and Macros, after Off.
     document.querySelectorAll("#synth .syn-card.lfo .card-head select, #synth .syn-card.env .card-head select").forEach((sel) => {
       const has = (v) => [...sel.options].some((o) => o.value === v);
-      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]], ["Run waves", ["w0", "w1", "w2", "w5", "w3", "w4"]], ["Metrics", ["m:hr", "m:cad", "m:pace"]]]);
+      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]], ["Activity waves", ["w0", "w1", "w2", "w5", "w3", "w4"]], ["Metrics", ["m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"]]]);
       else if (has("cutoff")) groupOptions(sel, [["Synth", ["pos", "cutoff", "res", "pitch", "vol", "pan"]], ["Macros", ["m1", "m2", "m3", "m4"]]]);
     });
     // Each LFO card wears the color of what it modulates.
@@ -631,7 +628,7 @@
   // link someone sent. Links are the website's own: the patch, and the race if it's a built-in one.
   const b64u = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   function shareLink() {
-    const race = current.startsWith("race:") ? "&run=" + encodeURIComponent(current.slice(5)) : "";
+    const race = current.startsWith("race:") ? "&activity=" + encodeURIComponent(current.slice(5)) : "";
     return host.siteUrl + "#patch=" + b64u(JSON.stringify(lastPatch || {})) + race;
   }
   const pop = $("share-pop");
@@ -642,7 +639,7 @@
     $("share-link").value = shareLink();
     $("share-paste").value = "";
     $("share-copy").textContent = "Copy";
-    $("share-note").textContent = current === "gpx" ? "The link opens this patch on kevinstabinski.com (your GPX stays here)." : "The link opens this patch, on this race, on kevinstabinski.com.";
+    $("share-note").textContent = current === "gpx" ? "The link opens this patch on kevinstabinski.com (your GPX stays here)." : "The link opens this patch, on this activity, on kevinstabinski.com.";
     $("share-link").focus(); $("share-link").select();
   }
   $("share").addEventListener("click", () => openShare(pop.hidden));

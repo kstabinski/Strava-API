@@ -22,7 +22,7 @@ const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Leg
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
 const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Bend", "Heading", "Hills",
-                                "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Pace"};
+                                "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Pace", "Power", "Grade"};
 juce::StringArray divs() { juce::StringArray a; for (int i = 0; i < kNumDivs; ++i) a.add(divName(i)); return a; }
 
 const char* const kOscNames[6] = {"Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude"};

@@ -91,7 +91,8 @@ public:
                 p.tables = builder_.build(*r.track, (r.key + "#" + juce::String(version)).toStdString(), grain);
                 if (version != curvesVersion_ || !curves_) {
                     const auto b = bodyCurves(*r.track, 512);
-                    curves_ = std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}});
+                    curves_ = std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()},
+                                                                         {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}});
                     curvesVersion_ = version;
                 }
                 p.curves = curves_;
@@ -409,7 +410,7 @@ bool WaverunnerProcessor::raceHasMetric(int which) const {
 juce::String WaverunnerProcessor::status() const {
     const juce::ScopedLock l(raceLock_);
     if (lastError_.isNotEmpty()) return lastError_;
-    if (!race_.track) return "No race loaded.";
+    if (!race_.track) return "No activity loaded.";
     juce::String s = juce::String(race_.track->label) + ", " + juce::String(race_.track->km, 1) + " km";
     if (engine_ && !tablesCurrent()) s << " - building wavetables...";
     return s;
@@ -424,7 +425,7 @@ void WaverunnerProcessor::applyPreset(int index) {
 juce::String WaverunnerProcessor::shareLink() const {
     const std::string json = paramsFrom(state_).toJson().dump();
     const juce::String key = raceKey();
-    return juce::String(kSite) + "#patch=" + b64url(json) + (key.startsWith("race:") ? "&run=" + key.fromFirstOccurrenceOf("race:", false, false) : juce::String());
+    return juce::String(kSite) + "#patch=" + b64url(json) + (key.startsWith("race:") ? "&activity=" + key.fromFirstOccurrenceOf("race:", false, false) : juce::String());
 }
 
 juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
@@ -441,7 +442,9 @@ juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
     } catch (const std::exception&) {
         return "That link's patch couldn't be read.";
     }
-    const auto run = linkField(t, "run");
+    // The activity the link names (links made before it was called that say run=).
+    auto run = linkField(t, "activity");
+    if (run.isEmpty()) run = linkField(t, "run");
     if (run.isNotEmpty()) selectRace(run);
     return {};
 }

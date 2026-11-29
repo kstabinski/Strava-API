@@ -74,7 +74,7 @@ Track parseGpx(const juce::String& text) {
     if (pts.empty()) collect(*root, "rtept", pts);
 
     Track t;
-    std::vector<double> secs, hr, cad;
+    std::vector<double> secs, hr, cad, pwr;
     bool hasEle = false;
     double t0 = kNaN;
     for (auto* p : pts) {
@@ -90,6 +90,11 @@ Track parseGpx(const juce::String& text) {
         secs.push_back(std::isfinite(ms) ? (ms - t0) / 1000 : kNaN);
         hr.push_back(parseFloat(kidText(*p, "hr")));
         cad.push_back(parseFloat(kidText(*p, "cad")));
+        // Power: <power> (Strava, many apps), Garmin's PowerExtension <PowerInWatts>, or <Watts>.
+        auto pw = kidText(*p, "power");
+        if (pw.isEmpty()) pw = kidText(*p, "PowerInWatts");
+        if (pw.isEmpty()) pw = kidText(*p, "Watts");
+        pwr.push_back(parseFloat(pw));
     }
     if (t.lat.size() < 2) throw std::runtime_error("No track points found in this GPX file.");
 
@@ -102,6 +107,7 @@ Track parseGpx(const juce::String& text) {
     t.secs = mostlyFilled(secs);
     t.hr = mostlyFilled(hr);
     t.cad = mostlyFilled(cad);
+    t.pwr = mostlyFilled(pwr);
 
     juce::String name;
     if (auto* trk = first(*root, "trk")) name = kidText(*trk, "name");

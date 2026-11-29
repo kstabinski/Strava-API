@@ -70,7 +70,7 @@ const merge = (base, over) => {
 };
 const curvesOf = (run) => {
   const b = W.bodyCurves(run.track, 512), f32 = (a) => (a ? Float32Array.from(a) : null);
-  return { body: b, curves: { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace) } };
+  return { body: b, curves: { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace), pwr: f32(b.pwr), grade: f32(b.grade) } };
 };
 
 // ---- tables and curves ----------------------------------------------------------------------
@@ -92,7 +92,7 @@ for (const [id, grain] of [["cherry-blossom", 0.05], ["eugene", 0.05], ["marine-
 const curves = {};
 for (const id in runs) {
   const b = W.bodyCurves(runs[id].track, 512);
-  curves[id] = { time: b.time, hr: b.hr, cad: b.cad, pace: b.pace, totalSecs: b.totalSecs };
+  curves[id] = { time: b.time, hr: b.hr, cad: b.cad, pace: b.pace, pwr: b.pwr, grade: b.grade, totalSecs: b.totalSecs };
 }
 fs.writeFileSync(path.join(out, "curves.json"), JSON.stringify(curves));
 
@@ -112,6 +112,11 @@ custom("run shapes as LFOs", "eugene", {
   lfo: [{ shape: "w0", rate: 3, dest: "pos", amt: 0.4 }, { shape: "w4", rate: 1.5, dest: "cutoff", amt: 0.3, retrig: true },
     { shape: "m:hr", rate: 2, dest: "pitch", amt: 0.02 }, { shape: "m:pace", rate: 0.7, dest: "pan", amt: 0.6, sync: true, div: "1/8T" }],
   osc: [{}, {}, { on: true }, { on: true, level: 0.3 }, {}, { on: true, level: 0.3, uni: 4 }], bpm: 97 }, phrase);
+custom("power and grade as LFOs", "eugene", {
+  lfo: [{ shape: "m:pwr", rate: 1.2, dest: "cutoff", amt: 0.35 }, { shape: "m:grade", rate: 0.8, dest: "pos", amt: 0.3, retrig: true }, {}, {}],
+  osc: [{ on: true }, { on: true, level: 0.4 }, {}, {}, {}, {}] }, phrase);
+custom("grade on a steep hike", "hiei", {
+  lfo: [{ shape: "m:grade", rate: 2, dest: "pitch", amt: 0.01 }, { shape: "m:pwr", rate: 1, dest: "cutoff", amt: 0.5 }, {}, {}] }, phrase);
 custom("high-pass, then band-pass", "philly", { filter: { type: "hp12", cutoff: 900, res: 0.6, drive: 0.5 } },
   [...phrase, { block: 200, type: "params", patch: { filter: { type: "bp12", cutoff: 1500, res: 0.7, drive: 0 } } }]);
 custom("sub, noise and velocity", "cherry-blossom", { sub: { level: 0.5, oct: -2 }, noise: { level: 0.3, color: 0.7 }, vel: { amp: 1, cut: 0.8 }, analog: 1 },

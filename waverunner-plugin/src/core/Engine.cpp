@@ -131,10 +131,11 @@ double Engine::waveValue(int k, double ph) const {
 
 double Engine::shapeValue(const LfoParams& L, double ph, double sh) const {
     if (L.shape >= Shape::W0 && L.shape <= Shape::W5) return waveValue(int(L.shape) - int(Shape::W0), ph);
-    if (L.shape == Shape::HeartRate || L.shape == Shape::Cadence || L.shape == Shape::Pace) {
-        // heart rate, cadence or pace over the whole run, lowest -1 to highest +1
+    if (L.shape >= Shape::HeartRate && L.shape <= Shape::Grade) {
+        // a metric over the whole activity, lowest -1 to highest +1
         if (!curves_) return 0;
-        const auto& c = L.shape == Shape::HeartRate ? curves_->hr : L.shape == Shape::Cadence ? curves_->cad : curves_->pace;
+        const auto& c = L.shape == Shape::HeartRate ? curves_->hr : L.shape == Shape::Cadence ? curves_->cad : L.shape == Shape::Pace ? curves_->pace
+                      : L.shape == Shape::Power ? curves_->pwr : curves_->grade;
         return c.size() >= 2 ? lookup(c, ph) * 2 - 1 : 0;
     }
     return lfoBasic(L.shape, ph, sh);

@@ -61,14 +61,14 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.inputValue("#race") === "race:eugene", "race picker shows Eugene");
   check((await page.$$eval("#race optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
   const groups = await page.$$eval("#race optgroup", (g) => g.map((x) => x.label + ":" + [...x.querySelectorAll("option")].map((o) => o.textContent).join("/")));
-  check(groups.join(" | ") === "Races:Cherry Blossom/Eugene/Marine Corps/Philly | Rides:DC Border/Pisa-Florence | Hikes:Nakasendo Trail/Lake Serene/Lake Twenty-Two | Your run:Load a GPX file\u2026",
+  check(groups.join(" | ") === "Races:Blossom/Eugene/Marine/Brotherly | Rides:District/Tuscany | Hikes:Nakasendo/Serene/22/Hiei | Your activity:Load a GPX file\u2026",
     "the run menu groups races, rides and hikes, then your own: " + groups.join(" | "));
-  check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your run"; }), "loading a GPX is the run menu's last choice");
+  check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activity"; }), "loading a GPX is the activity menu's last choice");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
   const menuW = await page.$eval("#race", (s) => s.getBoundingClientRect().width);
   check(menuW > 60 && menuW < 140, "the run menu is as wide as the race it shows (" + Math.round(menuW) + " px)");
   const names = await page.$$eval("#race optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
-  check(names.join("|") === "Cherry Blossom=Cherry Blossom 10 Miler|Eugene=Eugene Marathon|Marine Corps=Marine Corps Marathon|Philly=Philly Marathon", "races are named without their distance, the full name as a tooltip: " + names.join(", "));
+  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Eugene=Eugene Marathon|Marine=Marine Corps Marathon|Brotherly=Philadelphia Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
     const g = r.querySelector(".patch-group"), at = (sel) => [...r.querySelectorAll("button, select")].findIndex((x) => x.matches(sel));
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
@@ -82,7 +82,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.isVisible(".syn-play > .row")) && !(await page.isVisible(".syn-info")), "just the piano, no help text");
   check(await page.$eval(".syn-title-row", (r) => !!r.querySelector("#race")), "race picker is in the synth's header");
   const order = await page.$$eval("#syn-oscs > .osc .pow", (b) => b.map((x) => x.textContent.trim()).join(","));
-  check(order === "Bend,Heading,Hills,Latitude,Longitude,Elevation", "the route oscillators read Latitude, Longitude, Elevation: " + order);
+  check(order === "Bend,Heading,Hills,Latitude,Longitude,Elevation", "the activity oscillators read Latitude, Longitude, Elevation: " + order);
   check((await page.$$eval("#race option", (o) => o.map((x) => x.textContent))).every((t) => !/km/.test(t)), "race names without distances");
   const title = await page.$eval(".syn-title-row h2", (h) => { const c = getComputedStyle(h); return [c.fontFamily, c.fontStyle, c.textTransform]; });
   check(/Nasalization/.test(title[0]) && title[1] === "italic" && title[2] === "uppercase", "title in the site's logo face, italic capitals: " + title.join(" / "));
@@ -213,10 +213,18 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await clearSent();
   await page.selectOption("#race", "race:philly");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));   // the plugin confirms the race
+  // The metric shapes follow the activity: Eugene has power; on a ride Pace reads Speed.
+  const metricText = () => page.$$eval(".syn-card.lfo:first-of-type select option[value^='m:']", (o) => o.map((x) => x.textContent).join(" | "));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:eugene", label: "Eugene", km: 42.1 }));
+  await page.waitForTimeout(100);
+  check(/Power \|/.test(await metricText()) && /Grade$/.test(await metricText()) && /Cadence \(not in this activity\)/.test(await metricText()), "Eugene has Power and Grade, not Cadence: " + await metricText());
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:dc-border", label: "District", km: 90.4 }));
+  await page.waitForTimeout(100);
+  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(not in this activity\)/.test(await metricText()), "on a ride, Pace reads Speed: " + await metricText());
   // A multi-day hike: the plugin is asked for it, and the page draws it when the plugin confirms.
   await clearSent();
   await page.selectOption("#race", "race:nakasendo");
-  check((await sent()).some((x) => x.type === "race" && x.id === "nakasendo"), "choosing Nakasendo Trail asks the plugin for it");
+  check((await sent()).some((x) => x.type === "race" && x.id === "nakasendo"), "choosing Nakasendo asks the plugin for it");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:nakasendo", label: "Nakasendo Trail", km: 31.2 }));
   await page.waitForTimeout(150);
   const hike = await page.evaluate(() => ({ id: window.waverunnerRun && window.waverunnerRun.id, hr: !!(window.waverunnerRun && window.waverunnerRun.track.hr), km: document.getElementById("stretch-km").textContent }));
@@ -231,7 +239,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.click("#share");
   check(await page.isVisible("#share-pop") && await page.getAttribute("#share", "aria-expanded") === "true", "Share opens its box");
   const link = await page.inputValue("#share-link");
-  check(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&run=philly"), "the box shows this patch's link: " + link.slice(0, 60) + "\u2026");
+  check(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&activity=philly"), "the box shows this patch's link: " + link.slice(0, 60) + "\u2026");
   const linked = JSON.parse(Buffer.from(link.split("#patch=")[1].split("&")[0].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
   check(linked.filter && !("cap" in linked) && linked.osc.length === 6, "the link holds the whole patch, as the website writes it");
   await page.click("#share-copy");
@@ -337,7 +345,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("The LFOs' and mod envelope's reach on the knobs, and grouped menus");
   const groupsOf = (sel) => page.$eval(sel, (x) => [...x.children].map((c) => c.tagName === "OPTGROUP" ? c.label + ":" + [...c.children].map((o) => o.value).join("/") : c.value).join(" | "));
   const shapeSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=0", targetSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=1";
-  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Run waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace", "LFO shapes in groups: " + await groupsOf(shapeSel));
+  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Activity waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace/m:pwr/m:grade", "LFO shapes in groups: " + await groupsOf(shapeSel));
   check(await groupsOf(targetSel) === "none | Synth:pos/cutoff/res/pitch/vol/pan | Macros:m1/m2/m3/m4", "LFO targets in groups: " + await groupsOf(targetSel));
   check(/^none \| Synth:.* \| Macros:/.test(await groupsOf(".syn-card.env >> nth=1 >> .card-head select")), "and the mod envelope's targets");
   await clearSent();
@@ -437,11 +445,14 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const drawn = () => page.evaluate(() => ["map", "ing-bend", "ing-turn", "ing-hill", "axis-lon", "axis-ele", "axis-lat"].map((id) => document.getElementById(id).querySelectorAll("path").length));
   check((await drawn()).every((n) => n > 0), "the map and all six oscillators' figures are drawn: " + (await drawn()).join(","));
   const caps = await page.$$eval("#explain .trio .cap", (c) => c.map((x) => x.textContent.trim()));
-  check(await page.textContent("#axes-h") === "The route oscillators", "the route oscillators' title is short");
-  check((await page.textContent("#axes-h + .cap")).length < 120, "and so is their caption");
+  check(await page.textContent("#explain-h") === "How an activity becomes a wavetable" && await page.textContent("#ing-h") === "The section oscillators" && await page.textContent("#axes-h") === "The activity oscillators", "the explainer's title and the two oscillator headings read as written");
+  // The two descriptions wrap to the same number of lines, at every window size checked below too.
+  const lines = () => page.$$eval("#explain .osc-about", (ps) => ps.map((p) => Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight))));
+  const ln = await lines();
+  check(ln.length === 2 && ln[0] === ln[1], "the section and activity descriptions take the same number of lines (" + ln.join(" and ") + ")");
   const cols = await page.evaluate(() => ["map-h", "ing-h", "axes-h"].map((id) => Math.round(document.getElementById(id).closest(".panel").getBoundingClientRect().left)));
-  check(cols[0] < cols[1] && cols[1] < cols[2], "map, road oscillators and route oscillators side by side (" + cols.join(", ") + ")");
-  check(caps[0] === "Latitude: north\u2013south, whole run" && caps[2].startsWith("Elevation") && caps.length === 3, "the route oscillators say what they're made of: " + caps.join(" | "));
+  check(cols[0] < cols[1] && cols[1] < cols[2], "map, section oscillators and activity oscillators side by side (" + cols.join(", ") + ")");
+  check(caps[0] === "Latitude: north\u2013south, whole activity" && caps[2].startsWith("Elevation") && caps.length === 3, "the activity oscillators say what they're made of: " + caps.join(" | "));
   const ex = await page.evaluate(() => { const e = document.getElementById("explain").getBoundingClientRect(), h = document.querySelector(".syn-head").getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return [e.top - h.bottom, m.bottom - e.bottom, e.height]; });
   check(ex[0] >= 0 && ex[0] < 12 && ex[1] >= 0 && ex[1] < 16, "it sits under the header, over the synth (" + ex.map(Math.round).join(", ") + ")");
   const scrolls = await page.$$eval("#explain, #explain .panel", (p) => p.filter((x) => x.scrollHeight > x.clientHeight + 1).length);

@@ -99,16 +99,16 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **The window is the website's synth.** It's the same interface as kevinstabinski.com/waverunner.html, served from inside the plugin, so it works offline:
 - The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
-- The header's title row, left to right: the title (in the site's Nasalization logo face); the run, as one menu (the built-in routes grouped as Races, Rides and Hikes, races named without the distance, then your own: a loaded GPX and **Load a GPX file…**); the status line; the patch group (**Preset** menu, Save, Share); **Randomize** on its own; and **ⓘ**.
-- **ⓘ** opens **How a race becomes a wavetable**, the website's explainer, over the synth and under the header, in three columns: the map with the stretch Position and Grain pick; the road oscillators (Bend, Heading, Hills) measured over that stretch, stacked; and the route oscillators (Latitude, Longitude, Elevation) over the whole run, stacked, each saying what it's made of, under a short caption. It redraws as you turn Position or Grain, or as notes move Position. Escape, Close or ⓘ again closes it. (The oscillator cards don't print what they're made of: hover over a wave to see it.)
-- The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber, a dot where it starts (where the road oscillators start reading) and a dashed line between its ends (what Bend and Heading are measured against), as in the explainer. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber and a dot where it starts. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
+- The header's title row, left to right: the title (in the site's Nasalization logo face); the activity, as one menu (the built-in activities grouped as Races, Rides and Hikes by their short names, each one's full name as its tooltip, then your own: a loaded GPX and **Load a GPX file…**); the status line; the patch group (**Preset** menu, Save, Share); **Randomize** on its own; and **ⓘ**.
+- **ⓘ** opens **How an activity becomes a wavetable**, the website's explainer, over the synth and under the header, in three columns: the map with the section Position and Grain pick; the section oscillators (Bend, Heading, Hills) measured over that stretch, stacked; and the activity oscillators (Latitude, Longitude, Elevation) over the whole activity, stacked, each saying what it's made of, under a short caption. It redraws as you turn Position or Grain, or as notes move Position. Escape, Close or ⓘ again closes it. (The oscillator cards don't print what they're made of: hover over a wave to see it.)
+- The **route map** runs the full height of the header on the left, unboxed, with the section at the current position in amber, a dot where it starts (where the section oscillators start reading) and a dashed line between its ends (what Bend and Heading are measured against), as in the explainer. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the section the section oscillators are built from (Position and Grain, after any modulation) lit amber and a dot where it starts. Above the profile: the section in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
 - Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyzer** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
-- The route oscillators sit in the order Latitude, Longitude, Elevation (Elevation under Hills). Only the cards move: patches, links and host parameters keep the website's order.
+- The activity oscillators sit in the order Latitude, Longitude, Elevation (Elevation under Hills). Only the cards move: patches, links and host parameters keep the website's order.
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators.
 - **Two mod envelopes:** Mod envelope 1 and Mod envelope 2 (on the website too), each with its own target (anything an LFO can aim at, Macros included). The envelope knobs read A, D, S, R and Vel or Amt, so the filter and three envelopes share one row; each keeps its full name for screen readers. Both count in the reach arcs on Position, Cutoff and Resonance.
 - **Filter and envelopes:** the filter graph fills its card (its labels and handle keep their shape), with Cutoff, Res and Drive over Key track and Vel beside it. Each envelope is drawn across its whole card at a readable height. Every menu has the same flat style.
 - **Modulation on the knobs:** Position, Cutoff and Resonance show what the LFOs and the mod envelope can do to them as an outer cream arc, with a dot where the engine has them right now (Position always; Cutoff and Resonance, which include key tracking and velocity, while a note sounds). The macros' cyan arc sits just inside it. Pitch, Volume and Pan have no knob of their own; their LFO cards show it.
-- **Menus:** an LFO's shape menu is grouped into Basic shapes, Run waves (in the cards' order) and Metrics; the LFO and mod envelope target menus into Synth and Macros, after Off.
+- **Menus:** an LFO's shape menu is grouped into Basic shapes, Activity waves (in the cards' order) and Metrics; the LFO and mod envelope target menus into Synth and Macros, after Off.
 - **LFOs:** each card takes the color of what it modulates (Position amber, Cutoff and Resonance teal, Pitch coral, Volume gold, Pan blue, Off gray). A shape that is a run wave or a metric keeps its own color. Sync and Trig form one switch beside a wide picture of the shape.
 - **Effects:** **Distortion → Chorus → Delay → Reverb** to start with, in the order the sound goes through them. Drag an effect by its header to change the order (or press Alt+← / Alt+→ on it); the sound follows and the chevrons between them show it. Each has a small picture that follows its settings: Distortion's wave squares off with Drive and rounds with Tone, Chorus's second voice spreads with Depth, Delay's echoes space out with Time and fade by Feedback (bouncing when Ping-pong is on), and Reverb's tail lengthens with Size and falls faster with Damping. Mix sets how strong each is. Each effect's switch is a light in front of its name (clicking the name works too).
 - **Macros:** four knobs at the end of the bottom row (see below).
@@ -131,15 +131,16 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 
 **Races.**
-- Nine routes from the website are built in, grouped in the run menu: **Races** (Cherry Blossom, Eugene, Marine Corps, Philly), **Rides** (DC Border, Pisa-Florence over three days) and **Hikes** (Nakasendo Trail over two days, Lake Serene, Lake Twenty-Two). Each has heart rate. A trip over several days plays as one journey, each day following the one before with the nights left out.
+- Ten activities from the website are built in, grouped in the activity menu: **Races** (Blossom, Eugene, Marine, Brotherly), **Rides** (District, and Tuscany over three days) and **Hikes** (Nakasendo over two days, Serene, 22, Hiei). Each has heart rate; Blossom, Eugene and Marine also have running power. Hovering a name shows its full name (Cherry Blossom 10 Miler, Philadelphia Marathon…). A trip over several days plays as one journey, each day following the one before with the nights left out.
+- **Metric LFO shapes:** Heart rate, Cadence, Pace, Power and Grade, each the whole activity start to finish as one cycle and scaled to its own range. Pace reads Speed on a ride. Grade (how steep it is) comes from the elevation, so every activity with elevation has it; a shape the activity doesn't have says so in the menu. Power also comes from GPX files that carry it (`<power>`, or Garmin's `<PowerInWatts>`).
 - Heart rate, cadence and pace are each scaled to the route's own range, so an LFO on them sweeps fully on a slow hike as on a marathon.
-- **Load a GPX file…** at the end of the run menu, or dropping a `.gpx` file on the window, plays your own run, including heart rate and cadence if your watch recorded them.
+- **Load a GPX file…** at the end of the activity menu, or dropping a `.gpx` file on the window, plays your own run, including heart rate and cadence if your watch recorded them.
 - A loaded GPX is saved inside your Ableton project, so the project reopens with it on any computer.
 
 **Presets.** The website's presets are in the window's **Preset** menu. They aren't host "programs", because some hosts select program 1 when a project reopens, which would overwrite your sound.
 
 **Share links work both ways.**
-- **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the race, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
+- **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the activity, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
 
 **Automation.** All 134 settings can be automated, plus the four macros and the effects' order (139 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the amp envelope, the two mod envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros and Effects order.
 
@@ -165,16 +166,16 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **Tempo.** Synced LFOs and the delay always follow the project's tempo (120 BPM in a host that doesn't send one), so the plugin has no BPM knob. LFOs follow the tempo but aren't locked to the bar: they free-run as on the website.
 
-**Grain** runs from 1% of the run to all of it (the website stops at 40%). At 100% every frame of the road oscillators is the whole run, so Position only moves the route oscillators. Changing Grain rebuilds the wavetables in the background (about 0.1 s for a short stretch of a marathon, 0.5 s for a long one), and the old ones keep playing until the new ones are ready. When Ableton renders offline (Freeze, Export), each block waits for the right tables, so bounces are exact.
+**Grain** runs from 1% of the activity to all of it (the website stops at 40%). At 100% every frame of the section oscillators is the whole activity, so Position only moves the activity oscillators. Changing Grain rebuilds the wavetables in the background (about 0.1 s for a short stretch of a marathon, 0.5 s for a long one), and the old ones keep playing until the new ones are ready. When Ableton renders offline (Freeze, Export), each block waits for the right tables, so bounces are exact.
 
 **Distortion** (new, on the website too): soft clipping with a little asymmetry, then a tone low-pass (700 Hz to 18 kHz) and a mix. It comes first in the effects chain.
 
 **Differences from the website.**
 - Host parameters are 32-bit, so values can differ from the website's by about one part in a million, which is inaudible.
 - MIDI velocity has 127 steps.
-- The explainer ("How a race becomes a wavetable") is behind ⓘ instead of under the synth, and there's no "What do these do?" help.
+- The explainer ("How an activity becomes a wavetable") is behind ⓘ instead of under the synth, and there's no "What do these do?" help.
 - **Connect MIDI**, the octave buttons and the velocity meter are hidden, because MIDI comes from Ableton.
-- Grain goes up to 100% of the run (the website's stops at 40%). A share link with Grain above 40% opens on the website at 40%.
+- Grain goes up to 100% of the activity (the website's stops at 40%). A share link with Grain above 40% opens on the website at 40%.
 
 ## What's here
 
@@ -198,7 +199,7 @@ ui/            the window's page
   explainer.js   the ⓘ panel: draws the website's explainer figures, live
   site/          the website's synth interface and explainer markup, unchanged (copied by tools/sync_from_site.js)
   fonts/         Figtree and DM Serif Display (SIL Open Font License, licenses alongside)
-data/          the built-in races and the website's presets (copied by tools/sync_from_site.js)
+data/          the built-in activities and the website's presets (copied by tools/sync_from_site.js)
 tests/         parity.cpp (C++ vs the website's engine), plugin_tests.cpp, host_check.cpp, ui/page_test.js
 tools/         wr_render (preset + race -> WAV), sync_from_site.js
 ```
@@ -222,7 +223,8 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The sustain pedal holds and releases notes.
 - Grain changes rebuild the tables, and offline renders wait for them.
 - Grain automation while notes play is safe.
-- All nine built-in routes (races, rides and hikes) load with heart rate and time, build their tables and play, finite and audible.
+- All ten built-in activities (races, rides and hikes) load with heart rate and time, build their tables and play, finite and audible.
+- A GPX file's power is read, and power and grade curves are made from it.
 - GPX files:
   - It reads watch extensions, namespaces and gaps, plus route files, and refuses bad or tiny files.
   - Saving and reopening a project gives back the same bytes, including a loaded GPX.
@@ -237,7 +239,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - A knob turned in the window changes only that parameter, inside a gesture, and isn't echoed back.
   - Automation reaches the window once.
   - Keys in the window play notes.
-  - Races, GPX files and saved presets work, and a link typed or pasted into the Share box loads its patch and race (a bad one says so).
+  - Activities, GPX files and saved presets work, and a link typed or pasted into the Share box loads its patch and activity (a bad one says so).
   - Held notes (and sustain-pedal notes) reach the window with their velocities, and the page sending back the plugin's own patch changes nothing.
   - Turning a macro in the window moves that one host parameter in a gesture; assigning one comes back as the map (only when it changes); the window learns the 72 knobs a macro can drive.
   - The spectrum analysis (4096-point FFT, 96 bands from 20 Hz to 20 kHz) puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
@@ -245,24 +247,24 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The window's files are in the plugin and served as UTF-8, and nothing else is served.
 
 **ui-page** (when Playwright is installed): the window's page in Chromium, with a stand-in for the plugin.
-- It builds the website's synth with the plugin's patch and race, with no BPM knob, Connect MIDI or text around the piano.
+- It builds the website's synth with the plugin's patch and activity, with no BPM knob, Connect MIDI or text around the piano.
 - The synth fits 1180×900, 900×640 and 1600×1000 windows without scrolling, and the mouse still lands on the right key and filter position when scaled.
 - Notes from the host light the piano.
 - The map spans the header's height with no box, the title sits right of it and the profile under the title; the profile's grain window and km caption sit at the patch's Position and follow the engine's modulated position; a GPX without elevation says so; a single loud band peaks the spectrum curve in its place.
-- The title is in the logo face, the race names have no distances (the run menu says Cherry Blossom, Eugene, Marine Corps, Philly, with the full name as a tooltip), the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
+- The title is in the logo face, the activities go by their short names (the activity menu says Blossom, Eugene, Marine, Brotherly…, with the full name as a tooltip), the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys and knobs send the right messages; the computer keyboard plays nothing.
-- The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
+- The page shows automation (without rebuilding the controls), engine state, activities, GPX and status messages.
 - Macros: each of the 72 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
 - The filter menu has Notch, Comb and Formant and the graph draws each; LFOs and the mod envelope can target Macro 1–4, an LFO on a macro takes the macro color, and a macro being moved shows its dot.
 - Amp envelope, Mod envelope 1 and Mod envelope 2 share the filter's row with knobs reading A D S R Vel / Amt (full names for screen readers), and Mod envelope 2's target reaches the plugin.
-- The shape menus are grouped (Basic shapes, Run waves, Metrics) and the target menus (Synth, Macros), and still set the patch; LFO and mod envelope reach shows on Cutoff and Position with a live dot while a note sounds, and goes when the modulation does.
+- The shape menus are grouped (Basic shapes, Activity waves, Metrics) and the target menus (Synth, Macros), and still set the patch; LFO and mod envelope reach shows on Cutoff and Position with a live dot while a note sounds, and goes when the modulation does.
 - Dragging Reverb to the front moves it there and tells the plugin; a drag from the name doesn't switch the effect; the chevrons follow; Alt+Left moves an effect; the plugin's order places the cards and survives a rebuild.
 - Lit keys are shaded by velocity, and no computer-keyboard range is marked.
 - Each effect has a picture, and all four redraw when their settings change, by automation or by turning a knob.
-- The title row: the run menu ends with Load a GPX file… (no separate button) and is as wide as the race it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
-- ⓘ opens the explainer under the header with the map and all six oscillators' figures drawn, the route oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.
-- The run menu groups Races, Rides and Hikes; choosing Nakasendo Trail asks the plugin for it and draws it, with heart rate.
-- The run menu, Load a GPX file…, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
+- The title row: the activity menu ends with Load a GPX file… (no separate button) and is as wide as the activity it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
+- ⓘ opens the explainer under the header with the map and all six oscillators' figures drawn, the activity oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.
+- The activity menu groups Races, Rides and Hikes; choosing Nakasendo Trail asks the plugin for it and draws it, with heart rate.
+- The activity menu, Load a GPX file…, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this activity, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
 - Master sits beside the level meter.
 - Idle modules: an LFO at 0% dims but one with an amount doesn't; its Amount stays bright while Rate dims; Mod envelope 2 with no target dims; Sub oct dims with Sub at 0, Color doesn't while Noise plays; the meter's scale is in negative dB; the spectrum and meter describe their peak and levels; the synth is at most 900 px tall; the macro assign instruction fits the status line.
 - Tooltips: all knobs have one and an accessible description; hover shows one after a moment (not at once), inside the window; moving to the next knob shows its tooltip straight away; a click hides it; the short envelope labels give full names; tabbing shows one and Escape hides it; the filter menu describes its type; an LFO's knobs, menus and switches all have one; an oscillator's name says what it's made of; none while assigning a macro; all come back after a preset rebuilds the controls.
@@ -283,7 +285,7 @@ On Linux, the window needs a display with a window manager. `xvfb-run` alone isn
 ## Keeping it in step with the website
 
 When the website's synth changes:
-1. Run `node tools/sync_from_site.js ../kevinstabinski.com` to copy the new engine snapshot, presets, races and interface.
+1. Run `node tools/sync_from_site.js ../kevinstabinski.com` to copy the new engine snapshot, presets, activities and interface.
 2. Make the same change in `src/core/`.
 3. Run the tests.
 
@@ -295,4 +297,4 @@ Measured in a Linux container. The worst case is 8 voices × 6 oscillators × 8 
 - About 15% of one core at 48 kHz.
 - About 29% at 96 kHz.
 
-Building a race's tables takes 50–80 ms, on a background thread.
+Building an activity's tables takes 50–80 ms, on a background thread.

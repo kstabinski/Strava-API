@@ -3,7 +3,7 @@
 Build waverunner.json for the Waverunner page (synth and explainer) on kevinstabinski.com.
 
 Each run is stored as its GPS track: latitude and longitude in millionths of a degree and
-altitude in tenths of a metre, plus seconds, heart rate and cadence when the run has them,
+altitude in tenths of a metre, plus seconds, heart rate, cadence and power when the activity has them,
 each as the change from the previous point. That is lossless for Strava's and most watches'
 precision, and small. The page works out the route map, stretches, synth wavetables,
 Run the race timing and the heart rate / cadence / pace modulation itself, the same way
@@ -18,6 +18,7 @@ Each run can be tagged with a kind, which groups the race menus (races, rides, h
     python3 make_waverunner_data.py --out ../kevinstabinski.com/waverunner.json --add --points 1200 \\
         --run lake-serene "Lake Serene" "May 2026" lake-serene.gpx --kind lake-serene hike --kind eugene race
 
+--label and --full rename a run and give it a full name (its tooltip), for runs already there too.
 --add keeps the runs already in --out (a run with the same id is replaced) and adds these after
 them, so the file can grow without fetching every run again; --kind can also tag runs already
 there. A source is a GPX file or strava:<activity id> (uses strava_credentials.json, like
@@ -41,13 +42,13 @@ def from_strava(activity_id, creds_path):
     creds = load_credentials(creds_path)
     header = {"Authorization": "Bearer " + get_access_token(creds, creds_path)}
     res = requests.get(f"https://www.strava.com/api/v3/activities/{activity_id}/streams", headers=header, timeout=60,
-                       params={"keys": "time,latlng,altitude,heartrate,cadence", "key_by_type": "true"})
+                       params={"keys": "time,latlng,altitude,heartrate,cadence,watts", "key_by_type": "true"})
     res.raise_for_status()
     s = res.json()
     if "latlng" not in s or "altitude" not in s:
         raise ValueError("no GPS/elevation data")
     get = lambda k: np.asarray(s[k]["data"], float) if k in s else None
-    return {"latlng": get("latlng"), "alt": get("altitude"), "time": get("time"), "hr": get("heartrate"), "cad": get("cadence")}
+    return {"latlng": get("latlng"), "alt": get("altitude"), "time": get("time"), "hr": get("heartrate"), "cad": get("cadence"), "pwr": get("watts")}
 
 
 def from_gpx(path):
@@ -65,7 +66,8 @@ def from_gpx(path):
         except ValueError:
             secs = np.nan
         num = lambda k: float(kids[k]) if kids.get(k) not in (None, "") else np.nan
-        rows.append((float(p.get("lat")), float(p.get("lon")), num("ele"), secs, num("hr"), num("cad")))
+        power = next((num(k) for k in ("power", "PowerInWatts", "Watts") if kids.get(k) not in (None, "")), np.nan)
+        rows.append((float(p.get("lat")), float(p.get("lon")), num("ele"), secs, num("hr"), num("cad"), power))
     if len(rows) < 2:
         raise ValueError("no track points")
     a = np.array(rows, float)
@@ -73,7 +75,7 @@ def from_gpx(path):
     fill = lambda col: None if col is None else np.interp(np.arange(len(col)), np.flatnonzero(np.isfinite(col)), col[np.isfinite(col)])
     alt = fill(a[:, 2]) if np.isfinite(a[:, 2]).any() else np.zeros(len(a))
     t = fill(mostly(a[:, 3]))
-    return {"latlng": a[:, :2], "alt": alt, "time": None if t is None else t - t[0], "hr": fill(mostly(a[:, 4])), "cad": fill(mostly(a[:, 5]))}
+    return {"latlng": a[:, :2], "alt": alt, "time": None if t is None else t - t[0], "hr": fill(mostly(a[:, 4])), "cad": fill(mostly(a[:, 5])), "pwr": fill(mostly(a[:, 6]))}
 
 
 def track_of(source, creds_path):
@@ -93,7 +95,7 @@ def encode(track):
     ll = track["latlng"]
     out = {"lat": delta(np.round(ll[:, 0] * 1e6).astype(np.int64)), "lng": delta(np.round(ll[:, 1] * 1e6).astype(np.int64)),
            "alt": delta(np.round(track["alt"] * 10).astype(np.int64))}
-    for key, src in (("time", "time"), ("hr", "hr"), ("cad", "cad")):
+    for key, src in (("time", "time"), ("hr", "hr"), ("cad", "cad"), ("pwr", "pwr")):
         if track.get(src) is not None:
             out[key] = delta(np.round(track[src]).astype(np.int64))
     return out
@@ -110,6 +112,10 @@ def main():
     parser.add_argument("--kind", nargs=2, action="append", default=[], metavar=("ID", "KIND"),
                         help="tag a run as race, ride or hike (or any word): the menus group runs by it")
     parser.add_argument("--add", action="store_true", help="keep the runs already in --out and add these to them")
+    parser.add_argument("--label", nargs=2, action="append", default=[], metavar=("ID", "LABEL"),
+                        help="rename a run (its short name in the menus); with --add, runs already there too")
+    parser.add_argument("--full", nargs=2, action="append", default=[], metavar=("ID", "NAME"),
+                        help="a run's full name, shown as its tooltip (e.g. the race's official name)")
     args = parser.parse_args()
 
     runs = []
@@ -122,19 +128,20 @@ def main():
         x, y = _to_metres(track["latlng"])
         km = round(float(np.hypot(np.diff(x), np.diff(y)).sum()) / 1000, 2)
         runs.append({"id": run_id, "day": label, "where": sub, "km": km, "track": encode(track)})
-        extras = ", ".join(k for k in ("time", "hr", "cad") if track.get(k) is not None) or "no time or heart rate"
+        extras = ", ".join(k for k in ("time", "hr", "cad", "pwr") if track.get(k) is not None) or "no time or heart rate"
         print(f"{label}: {km:.2f} km, {len(track['latlng'])} points ({extras})")
     if args.add and os.path.exists(args.out):
         with open(args.out) as f:
             kept = [r for r in json.load(f)["runs"] if r["id"] not in {n["id"] for n in runs}]
         runs = kept + runs
-    kinds = dict(args.kind)
-    for r in runs:
-        if r["id"] in kinds:
-            r["kind"] = kinds[r["id"]]
-    unknown = set(kinds) - {r["id"] for r in runs}
-    if unknown:
-        print("--kind for no such run: " + ", ".join(sorted(unknown)), file=sys.stderr)
+    for flag, key, given in (("--kind", "kind", args.kind), ("--label", "day", args.label), ("--full", "fullName", args.full)):
+        wanted = dict(given)
+        for r in runs:
+            if r["id"] in wanted:
+                r[key] = wanted[r["id"]]
+        unknown = set(wanted) - {r["id"] for r in runs}
+        if unknown:
+            print(f"{flag} for no such run: " + ", ".join(sorted(unknown)), file=sys.stderr)
     if not runs:
         sys.exit("no runs to write")
     with open(args.out, "w") as f:

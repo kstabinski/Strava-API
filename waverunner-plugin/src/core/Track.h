@@ -15,7 +15,7 @@ constexpr int kNumKeys = 20;      // keyframes in progress mode (sets the minimu
 
 struct Track {
     std::vector<double> lat, lng, alt;
-    std::vector<double> secs, hr, cad;   // empty when the run doesn't have them
+    std::vector<double> secs, hr, cad, pwr;   // empty when the activity doesn't have them
     bool hasEle = true;
     std::string id, label, sub;          // page id, race name, small text
     double km = 0;
@@ -50,7 +50,7 @@ std::vector<double> wavTransform(const std::vector<double>& v, int n = kFrame);
 // 0..1 across the run; empty when the run doesn't have the reading. Pace is speed (faster = higher).
 struct BodyCurves {
     int n = 0;
-    std::vector<double> time, hr, cad, pace;
+    std::vector<double> time, hr, cad, pace, pwr, grade;
     double totalSecs = 0;
 };
 BodyCurves bodyCurves(const Track& track, int n = 512);

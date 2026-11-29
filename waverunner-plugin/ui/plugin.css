@@ -103,12 +103,15 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .explain-body .panel { padding: 10px 12px; gap: 6px; background: var(--bg-raise); align-content: start; min-height: 0; }
 .explain-body .panel h2 { text-wrap: balance; font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }
 .explain-body .cap { font-size: 12.5px; line-height: 1.4; max-width: 78ch; }
+.explain-body .osc-about { max-width: 300px; font-size: 12.5px; text-wrap: balance; color: var(--ink-soft); }   /* both three even lines */
 .explain-body .fig { position: relative; min-height: 0; }
 .explain-body .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* The map. */
 .explain-body .pair > .panel:first-child { grid-area: map; grid-template-rows: auto minmax(0, 1fr) auto; }
-/* The road oscillators and the route oscillators: each figure takes an equal share of the column. */
-.explain-body .pair > .panel:last-child { grid-area: road; grid-template-rows: auto minmax(0, 1fr); }
+/* The section oscillators and the activity oscillators, side by side in equal columns: each opens
+   with a description (the same length, so the two wrap to the same number of lines), then its
+   figures, each an equal share of the column. */
+.explain-body .pair > .panel:last-child { grid-area: road; grid-template-rows: auto auto minmax(0, 1fr); }
 .explain-body > .panel { grid-area: axes; grid-template-rows: auto auto minmax(0, 1fr); }
 .explain-body .ing-stack, .explain-body .trio { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 8px; min-height: 0; }
 .explain-body .ing-stack > div, .explain-body .trio > div { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 3px; min-height: 0; }
