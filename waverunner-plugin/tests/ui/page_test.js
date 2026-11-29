@@ -60,6 +60,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("Loads the website's synth with the plugin's patch and race");
   check(await page.inputValue("#race") === "race:eugene", "race picker shows Eugene");
   check((await page.$$eval("#race optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
+  const groups = await page.$$eval("#race optgroup", (g) => g.map((x) => x.label + ":" + [...x.querySelectorAll("option")].map((o) => o.textContent).join("/")));
+  check(groups.join(" | ") === "Races:Cherry Blossom/Eugene/Marine Corps/Philly | Rides:DC Border/Pisa-Florence | Hikes:Nakasendo Trail/Lake Serene/Lake Twenty-Two | Your run:Load a GPX file\u2026",
+    "the run menu groups races, rides and hikes, then your own: " + groups.join(" | "));
   check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your run"; }), "loading a GPX is the run menu's last choice");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
   const menuW = await page.$eval("#race", (s) => s.getBoundingClientRect().width);
@@ -201,6 +204,16 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await clearSent();
   await page.selectOption("#race", "race:philly");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));   // the plugin confirms the race
+  // A multi-day hike: the plugin is asked for it, and the page draws it when the plugin confirms.
+  await clearSent();
+  await page.selectOption("#race", "race:nakasendo");
+  check((await sent()).some((x) => x.type === "race" && x.id === "nakasendo"), "choosing Nakasendo Trail asks the plugin for it");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:nakasendo", label: "Nakasendo Trail", km: 31.2 }));
+  await page.waitForTimeout(150);
+  const hike = await page.evaluate(() => ({ id: window.waverunnerRun && window.waverunnerRun.id, hr: !!(window.waverunnerRun && window.waverunnerRun.track.hr), km: document.getElementById("stretch-km").textContent }));
+  check(hike.id === "nakasendo" && hike.hr && /km/.test(hike.km), "and draws it, with heart rate (" + hike.km + ")");
+  await page.selectOption("#race", "race:philly");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));
   await page.selectOption("#race", "load-gpx");
   check(await page.inputValue("#race") === "race:philly", "choosing Load a GPX file keeps the menu on the current run");
   await page.click("#syn-save"); await page.fill("#syn-save-name", "Test patch"); await page.press("#syn-save-name", "Enter");

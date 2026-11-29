@@ -99,7 +99,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **The window is the website's synth.** It's the same interface as kevinstabinski.com/waverunner.html, served from inside the plugin, so it works offline:
 - The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
-- The header's title row, left to right: the title (in the site's Nasalization logo face); the run, as one menu (the built-in races by name or place, without the distance, then your own: a loaded GPX and **Load a GPX file…**); the status line; the patch group (**Preset** menu, Save, Share); **Randomize** on its own; and **ⓘ**.
+- The header's title row, left to right: the title (in the site's Nasalization logo face); the run, as one menu (the built-in routes grouped as Races, Rides and Hikes, races named without the distance, then your own: a loaded GPX and **Load a GPX file…**); the status line; the patch group (**Preset** menu, Save, Share); **Randomize** on its own; and **ⓘ**.
 - **ⓘ** opens **How a race becomes a wavetable**, the website's explainer, over the synth and under the header, in three columns: the map with the stretch Position and Grain pick; the road oscillators (Bend, Heading, Hills) measured over that stretch, stacked; and the route oscillators (Latitude, Longitude, Elevation) over the whole run, stacked, each saying what it's made of, under a short caption. It redraws as you turn Position or Grain, or as notes move Position. Escape, Close or ⓘ again closes it. (The oscillator cards don't print what they're made of: hover over a wave to see it.)
 - The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber, a dot where it starts (where the road oscillators start reading) and a dashed line between its ends (what Bend and Heading are measured against), as in the explainer. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber and a dot where it starts. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
 - Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyzer** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
@@ -127,7 +127,8 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 
 **Races.**
-- The four races from the website are built in.
+- Nine routes from the website are built in, grouped in the run menu: **Races** (Cherry Blossom, Eugene, Marine Corps, Philly), **Rides** (DC Border, Pisa-Florence over three days) and **Hikes** (Nakasendo Trail over two days, Lake Serene, Lake Twenty-Two). Each has heart rate. A trip over several days plays as one journey, each day following the one before with the nights left out.
+- Heart rate, cadence and pace are each scaled to the route's own range, so an LFO on them sweeps fully on a slow hike as on a marathon.
 - **Load a GPX file…** at the end of the run menu, or dropping a `.gpx` file on the window, plays your own run, including heart rate and cadence if your watch recorded them.
 - A loaded GPX is saved inside your Ableton project, so the project reopens with it on any computer.
 
@@ -217,6 +218,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The sustain pedal holds and releases notes.
 - Grain changes rebuild the tables, and offline renders wait for them.
 - Grain automation while notes play is safe.
+- All nine built-in routes (races, rides and hikes) load with heart rate and time, build their tables and play, finite and audible.
 - GPX files:
   - It reads watch extensions, namespaces and gaps, plus route files, and refuses bad or tiny files.
   - Saving and reopening a project gives back the same bytes, including a loaded GPX.
@@ -255,6 +257,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - Each effect has a picture, and all four redraw when their settings change, by automation or by turning a knob.
 - The title row: the run menu ends with Load a GPX file… (no separate button) and is as wide as the race it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
 - ⓘ opens the explainer under the header with the map and all six oscillators' figures drawn, the route oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.
+- The run menu groups Races, Rides and Hikes; choosing Nakasendo Trail asks the plugin for it and draws it, with heart rate.
 - The run menu, Load a GPX file…, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
 - Master sits beside the level meter.
 - Undo and Redo: nothing to undo at first; Randomize offers Undo; Undo goes back one Randomize at a time (on the page and in the plugin), then offers Redo; Redo goes forward again; turning a knob withdraws the offer; a preset and a pasted link can be undone, and the preset menu goes back too; the offer stays while the pointer is on it and goes 8 seconds after it leaves; "Undid Randomize." shows in full beside the buttons.

@@ -84,6 +84,7 @@
   const W = () => window.WaverunnerCore;
   // One menu for the run: the built-in races, then your own (the GPX you loaded, and loading one).
   const LOAD = "load-gpx";
+  const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"]];
   // The menu names a race by its name or place, without the distance ("Cherry Blossom 10 Miler"
   // is "Cherry Blossom"), to keep the header short. The full name is the choice's tooltip.
   const shortName = (name) => String(name).replace(/\s+(half[ -]marathon|marathon|ultra|\d+(?:\.\d+)?\s*(?:-?\s*milers?|-?\s*miles?|k|km))$/i, "").trim() || String(name);
@@ -92,8 +93,13 @@
     sel.textContent = "";
     const group = (label) => { const g = document.createElement("optgroup"); g.label = label; sel.appendChild(g); return g; };
     const option = (parent, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; parent.appendChild(o); };
-    const races = group("My races");
-    for (const r of runs) { option(races, "race:" + r.id, shortName(r.day)); races.lastChild.title = r.day; }
+    // The built-in runs, grouped by kind as on the website: races, rides, hikes.
+    for (const [kind, label] of KINDS) {
+      const mine = runs.filter((r) => (KINDS.some(([k]) => k === r.kind) ? r.kind : "race") === kind);
+      if (!mine.length) continue;
+      const g = group(label);
+      for (const r of mine) { option(g, "race:" + r.id, shortName(r.day)); g.lastChild.title = r.day; }
+    }
     const yours = group("Your run");
     if (gpx) option(yours, "gpx", `Your GPX: ${gpx.day}`);
     option(yours, LOAD, "Load a GPX file\u2026");

@@ -224,6 +224,32 @@ int main() {
         CHECK(finite, "non-finite output while automating Grain");
     }
 
+    std::printf("Every built-in route: races, rides and hikes\n");
+    {
+        auto p = makeProcessor();
+        const auto& races = p->builtInRaces();
+        CHECK(races.size() == 9, "%zu built-in routes, expected 9", races.size());
+        juce::AudioBuffer<float> buf(2, 128);
+        for (const auto& r : races) {
+            p->selectRace(juce::String(r.id));
+            juce::MidiBuffer midi;
+            CHECK(waitForTables(*p, buf, midi), "%s: tables never arrived", r.id.c_str());
+            CHECK(!r.hr.empty() && !r.secs.empty(), "%s: no heart rate or time", r.id.c_str());
+            juce::MidiBuffer on;
+            on.addEvent(juce::MidiMessage::noteOn(1, 57, 1.0f), 0);
+            p->processBlock(buf, on);
+            double peak = 0;
+            for (int b = 0; b < 40; ++b) {
+                p->processBlock(buf, midi);
+                for (int i = 0; i < 128; ++i) peak = std::max(peak, double(std::abs(buf.getSample(0, i))));
+            }
+            CHECK(peak > 1e-3 && std::isfinite(peak), "%s: silent or not finite (peak %g)", r.id.c_str(), peak);
+            juce::MidiBuffer off;
+            off.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+            p->processBlock(buf, off);
+        }
+    }
+
     std::printf("GPX files\n");
     const Track cherry = makeProcessor()->builtInRaces().front();
     {

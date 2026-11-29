@@ -20,7 +20,7 @@ Every wavetable is saved twice: `<name>.wav` for Vital and `<name>_serum.wav` fo
 | `run_wavetables.py` | The shared wavetable code (both modes) |
 | `serum_wavetable.py` | Writes Serum-compatible `.wav` files and converts existing Vital ones |
 | `explorer/` + `make_explorer_data.py` | An interactive page that shows how progress mode turns a run into frames |
-| `make_waverunner_data.py` | Builds the races for the Waverunner synth (website and plugin) from GPX files or Strava |
+| `make_waverunner_data.py` | Builds the routes for the Waverunner synth (website and plugin) from GPX files or Strava; `--kind` tags each as a race, ride or hike for the menus, and `--add` adds to the routes already there |
 | `apple_health_routes.py` | Turns chosen workouts from an Apple Health export into small GPX files, with heart rate, ends trimmed and dates removed |
 
 ## Quick start without the Strava API

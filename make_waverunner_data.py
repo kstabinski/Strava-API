@@ -13,7 +13,14 @@ it does for a GPX file.
         --run cherry-blossom "Cherry Blossom 10 Miler" "Apr 2026" strava:18079400374 \\
         --run eugene "Eugene Marathon" "Apr 2026" runs/eugene.gpx
 
-A source is a GPX file or strava:<activity id> (uses strava_credentials.json, like
+Each run can be tagged with a kind, which groups the race menus (races, rides, hikes):
+
+    python3 make_waverunner_data.py --out ../kevinstabinski.com/waverunner.json --add --points 1200 \\
+        --run lake-serene "Lake Serene" "May 2026" lake-serene.gpx --kind lake-serene hike --kind eugene race
+
+--add keeps the runs already in --out (a run with the same id is replaced) and adds these after
+them, so the file can grow without fetching every run again; --kind can also tag runs already
+there. A source is a GPX file or strava:<activity id> (uses strava_credentials.json, like
 generate_wavetables.py, and fetches every GPS point). Add --points N to thin a track to
 about N points (the site uses 1200 per race to keep the file small).
 """
@@ -94,12 +101,15 @@ def encode(track):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--run", nargs=4, action="append", required=True, metavar=("ID", "LABEL", "SUB", "SOURCE"),
+    parser.add_argument("--run", nargs=4, action="append", default=[], metavar=("ID", "LABEL", "SUB", "SOURCE"),
                         help="one run: page id, button label, small text (e.g. the month), GPX path or strava:<id>")
     parser.add_argument("--credentials", default=os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                                               "strava_credentials.json"))
     parser.add_argument("--out", default="waverunner.json")
     parser.add_argument("--points", type=int, default=0, help="thin each track to about this many points")
+    parser.add_argument("--kind", nargs=2, action="append", default=[], metavar=("ID", "KIND"),
+                        help="tag a run as race, ride or hike (or any word): the menus group runs by it")
+    parser.add_argument("--add", action="store_true", help="keep the runs already in --out and add these to them")
     args = parser.parse_args()
 
     runs = []
@@ -114,6 +124,17 @@ def main():
         runs.append({"id": run_id, "day": label, "where": sub, "km": km, "track": encode(track)})
         extras = ", ".join(k for k in ("time", "hr", "cad") if track.get(k) is not None) or "no time or heart rate"
         print(f"{label}: {km:.2f} km, {len(track['latlng'])} points ({extras})")
+    if args.add and os.path.exists(args.out):
+        with open(args.out) as f:
+            kept = [r for r in json.load(f)["runs"] if r["id"] not in {n["id"] for n in runs}]
+        runs = kept + runs
+    kinds = dict(args.kind)
+    for r in runs:
+        if r["id"] in kinds:
+            r["kind"] = kinds[r["id"]]
+    unknown = set(kinds) - {r["id"] for r in runs}
+    if unknown:
+        print("--kind for no such run: " + ", ".join(sorted(unknown)), file=sys.stderr)
     if not runs:
         sys.exit("no runs to write")
     with open(args.out, "w") as f:
