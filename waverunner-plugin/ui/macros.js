@@ -218,7 +218,7 @@
     const main = document.querySelector("main");
     main.classList.toggle("assigning", m >= 0);
     knobs.forEach((k, i) => { k.assign.setAttribute("aria-pressed", String(i === m)); k.wrap.classList.toggle("active", i === m); });
-    if (m >= 0) say(`Assigning Macro ${m + 1}: drag a ringed knob up or down to set how far the macro moves it. Double-click one to remove it. Esc or the macro's name to finish.`);
+    if (m >= 0) say(`Macro ${m + 1}: drag a ringed knob to set its amount. Esc ends.`);
     else say("");
     redrawAll();
   }

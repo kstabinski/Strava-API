@@ -75,7 +75,7 @@
     "x.Reverb.Mix": MIX,
     "x.pow": "Switches this effect on or off. Drag the card by its name to change where it sits in the chain.",
     // Macros
-    macro: "Turns every knob this macro is assigned to, by the amount set for each. Click its name to assign it.",
+    macro: "Turns every knob this macro is assigned to, by the amount set for each. Click its name to assign: drag a ringed knob to set how far it moves, double-click one to remove it.",
   };
   // The filter menu explains the type it's set to.
   const FILTERS = {

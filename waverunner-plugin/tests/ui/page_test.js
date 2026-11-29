@@ -271,7 +271,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const turned = m.filter((x) => x.type === "macro" && x.i === 0).pop();
   check(turned && turned.value > 0.2 && turned.value < 0.5 && !m.some((x) => x.type === "params"), "turning Macro 1 sends its value (" + (turned && turned.value.toFixed(2)) + "), not a patch");
   await page.click(".knob.macro >> nth=0 >> .m-assign");
-  check(await page.$eval("main", (e) => e.classList.contains("assigning")) && /Assigning Macro 1/.test(await page.textContent("#race-status")), "clicking Macro 1's name puts it in assign mode, and says how");
+  check(await page.$eval("main", (e) => e.classList.contains("assigning")) && /Macro 1: drag a ringed knob/.test(await page.textContent("#race-status")), "clicking Macro 1's name puts it in assign mode, and says how");
+  const fitInfo = await page.$eval("#race-status", (s) => [s.scrollHeight, s.clientHeight, Math.round(s.getBoundingClientRect().width), s.textContent, document.getElementById("race").value]);
+  check(fitInfo[0] <= fitInfo[1] + 1, "the whole instruction fits in the status line: " + JSON.stringify(fitInfo));
   const cutDial2 = page.locator('.k-dial[data-param="cutoff"]');
   const cutBefore = await cutDial2.getAttribute("aria-valuenow");
   const cb = await cutDial2.boundingBox();
@@ -554,6 +556,26 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.dblclick(cut + " .k-out");
   check(!(await page.$(cut + " .k-edit")), "not while assigning a macro (the values show its amounts then)");
   await page.keyboard.press("Escape");
+
+  console.log("Idle modules look idle");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host,
+    lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, dest: "cutoff", amt: 0 } : i === 1 ? { ...l, dest: "cutoff", amt: 0.3 } : l)),
+    env3: { ...host.env3, dest: "none", amt: 0 }, sub: { ...host.sub, level: 0 }, noise: { ...host.noise, level: 0.2 } }));
+  await page.waitForTimeout(120);
+  const idleState = await page.evaluate(() => {
+    const lfos = [...document.querySelectorAll("#synth .syn-card.lfo")], env = [...document.querySelectorAll("#synth .syn-card.env")].find((c) => c.querySelector("h3").textContent.trim() === "Mod envelope 2");
+    const knob = (label) => [...document.querySelectorAll("#synth .syn-card.subnoise .knob")].find((k) => k.querySelector(".k-label").textContent.trim() === label);
+    const amt = lfos[0].querySelector(".knob.lead .k-label")?.textContent.trim();
+    return { l1: lfos[0].classList.contains("inert"), l2: lfos[1].classList.contains("inert"), env: env.classList.contains("inert"), amt,
+      amtBright: getComputedStyle(lfos[0].querySelector(".knob.lead .k-dial")).opacity, rateDim: getComputedStyle(lfos[0].querySelector(".knob:not(.lead) .k-dial")).opacity,
+      subOct: knob("Sub oct").classList.contains("inert"), color: knob("Color").classList.contains("inert") };
+  });
+  check(idleState.l1 && !idleState.l2, "an LFO at 0% dims; one with an amount doesn't");
+  check(idleState.amt === "Amount" && idleState.amtBright === "1" && idleState.rateDim < 0.5, "the idle LFO's Amount knob stays bright, its Rate dims");
+  check(idleState.env, "Mod envelope 2 with no target dims");
+  check(idleState.subOct && !idleState.color, "Sub oct dims while Sub is at 0; Color doesn't while Noise plays");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  check((await page.$eval(".output .meter", (m) => [...m.querySelectorAll(".mt")].map((t) => t.textContent).join(" "))) === "0 \u221212 \u221224 \u221248", "the meter's scale reads in negative dB");
 
   console.log("Tooltips on every knob, and on the menus and switches that need one");
   const tipped = await page.evaluate(() => {

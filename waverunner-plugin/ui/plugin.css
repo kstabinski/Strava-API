@@ -141,7 +141,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .status-line { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
 /* Up to two lines (the full text is its tooltip), so messages aren't cut short beside Undo. */
 .status-line .plugin-status {
-  flex: 0 1 auto; white-space: normal; font-size: 11.5px; line-height: 1.2; overflow-wrap: anywhere;
+  flex: 0 1 auto; white-space: normal; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
 }
 .syn-title-row .undo-btn {
@@ -380,6 +380,11 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 .syn-card.fx .picks .tog { padding: 1px 6px; font-size: 11px; }
 /* On a switched-off effect its switches keep their setting but dim with its knobs, so the card
    doesn't look half on. */
+/* Idle modules (host.js markInert): dimmed like a switched-off one, except the Amount knob and the
+   target menu, which bring it in. */
+.syn-card.inert .knob:not(.lead) .k-dial, .knob.inert .k-dial, .syn-card.inert .lfog, .syn-card.inert .envg { opacity: .38; }
+.syn-card.inert .knob:not(.lead) .k-label, .syn-card.inert .knob:not(.lead) .k-out, .knob.inert .k-label, .knob.inert .k-out { color: var(--ink-faint); }
+#synth .syn-card.lfo.inert .card-head .pick:last-child select { color: var(--ink-soft); }
 .syn-card.off .picks .tog[aria-pressed="true"] { background: transparent; color: var(--ink-soft); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
 .syn-card.fx > .knobs { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 0; }
 .syn-card.fx .knob { width: 48px; flex: none; }

@@ -466,8 +466,30 @@
   }
   const queuePictures = () => {
     if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, null);   // the LFOs' reach follows the patch too
-    if (!picsQueued) { picsQueued = true; requestAnimationFrame(drawFxPictures); }
+    if (!picsQueued) { picsQueued = true; requestAnimationFrame(() => { drawFxPictures(); markInert(); }); }
   };
+  // Modules that do nothing right now look it, like a switched-off oscillator: an LFO or mod
+  // envelope with no target or no amount, and Sub oct or Color while Sub or Noise is at 0. Their
+  // Amount knob and target menu stay bright: they're what brings the module in.
+  function markInert() {
+    const p = lastPatch;
+    if (!p) return;
+    const idle = (m) => !!m && (m.dest === "none" || Math.abs(+m.amt || 0) < 1e-6);
+    const nameOf = (k) => { const l = k.querySelector(".k-label"); return l ? (l.dataset.full || l.textContent).trim() : ""; };
+    const mark = (card, on) => {
+      card.classList.toggle("inert", on);
+      card.querySelectorAll(".knob").forEach((k) => k.classList.toggle("lead", on && /^(Amount|Amt)$/.test(nameOf(k))));
+    };
+    document.querySelectorAll("#synth .syn-card.lfo").forEach((c, i) => mark(c, idle(p.lfo && p.lfo[i])));
+    document.querySelectorAll("#synth .syn-card.env").forEach((c) => {
+      const t = c.querySelector("h3")?.textContent.trim();
+      mark(c, t === "Mod envelope 1" ? idle(p.env2) : t === "Mod envelope 2" ? idle(p.env3) : false);
+    });
+    document.querySelectorAll("#synth .syn-card.subnoise .knob").forEach((k) => {
+      const l = nameOf(k);
+      k.classList.toggle("inert", (l === "Sub oct" && !(p.sub && p.sub.level > 0)) || (l === "Color" && !(p.noise && p.noise.level > 0)));
+    });
+  }
 
   // ---- the plugin's layout of the website's synth ---------------------------------------------
   // Sub & noise sits beside the oscillators as a column, with Analog (oscillator drift) in it,
