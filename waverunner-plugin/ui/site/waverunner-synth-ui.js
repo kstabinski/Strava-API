@@ -18,12 +18,12 @@
   const store = HOST ? HOST.storage : { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
   const OSC = [
-    { name: "Bend", sub: "Route off the straight line", color: "--bend", file: "bend" },
-    { name: "Heading", sub: "Direction vs a steady turn", color: "--turn", file: "heading" },
-    { name: "Hills", sub: "Climbs vs a steady slope", color: "--hill", file: "hills" },
-    { name: "Longitude", sub: "East–west, whole activity", color: "--lon", file: "longitude" },
-    { name: "Elevation", sub: "Height, whole activity", color: "--ele", file: "elevation" },
-    { name: "Latitude", sub: "North–south, whole activity", color: "--lat", file: "latitude" },
+    { name: "Bend", sub: "How far the route strays from the straight line", color: "--bend", file: "bend" },
+    { name: "Heading", sub: "Direction of travel, with the overall turn taken out", color: "--turn", file: "heading" },
+    { name: "Hills", sub: "Height above or below a steady slope", color: "--hill", file: "hills" },
+    { name: "Longitude", sub: "How far east or west, over the whole activity", color: "--lon", file: "longitude" },
+    { name: "Elevation", sub: "How high, over the whole activity", color: "--ele", file: "elevation" },
+    { name: "Latitude", sub: "How far north or south, over the whole activity", color: "--lat", file: "latitude" },
   ];
   const DESTS = [["none", "Off"], ["pos", "Position"], ["cutoff", "Cutoff"], ["res", "Resonance"], ["pitch", "Pitch"], ["vol", "Volume"], ["pan", "Pan"]];
   // A host with macros (the plugin) lets the LFOs and the mod envelope turn them too.

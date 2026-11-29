@@ -1,23 +1,22 @@
 <div class="pair">
     <section class="panel" aria-labelledby="map-h">
       <h2 id="map-h">Where in the activity</h2>
-      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the stretch the synth is playing highlighted"></svg>
-      <p class="cap">The highlighted section is what Bend, Heading and Hills are built from. Dashed: the straight line from its start to its end, which Bend and Heading are measured against.</p>
+      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the section the synth is playing highlighted, and a dashed straight line from its start to its end"></svg>
     </section>
     <section class="panel" aria-labelledby="ing-h">
       <h2 id="ing-h">The section oscillators</h2>
       <p class="cap osc-about">Bend, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
       <div class="ing-stack">
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Bend</b>: meters off the straight line (+ right, &minus; left)</p>
+          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Bend</b>: how far the route strays from the straight line, in meters (+ right, &minus; left)</p>
           <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the route bends from the straight line"></svg>
         </div>
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: degrees compared with a steady turn (+ left, &minus; right)</p>
+          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: the direction of travel in degrees, with the section&rsquo;s overall turn taken out (+ left, &minus; right)</p>
           <svg id="ing-turn" viewBox="0 0 520 120" role="img" aria-label="Direction of travel compared with a steady turn"></svg>
         </div>
         <div>
-          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: elevation in meters; the shaded gap from the steady slope is what counts</p>
+          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: height in meters; what counts is the shaded gap between the route and a steady slope from start to end</p>
           <svg id="ing-hill" viewBox="0 0 520 120" role="img" aria-label="Elevation compared with a steady slope"></svg>
         </div>
       </div>

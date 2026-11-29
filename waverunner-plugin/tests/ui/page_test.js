@@ -92,7 +92,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
   check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
-  check(await page.isVisible("#spectrum") && await page.isVisible(".meter"), "spectrum and meter in the header");
+  check(!(await page.$("#spectrum")) && await page.isVisible(".meter"), "the header has the level meter, and no spectrum");
   const natural = await page.$eval("main", (m) => m.offsetHeight);
   check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1180x900 window shows it unscaled (" + natural + " px)");
   // The header: the route map as tall as the header, unboxed, on the left; the title to its right
@@ -195,25 +195,17 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(/^3[12]\.\d\d\u201334\.\d\d km$/.test(await page.textContent("#stretch-km")), "the stretch caption follows the engine: " + await page.textContent("#stretch-km"));
   const lit2 = await litAt();
   check(lit2 > 0.76 && lit2 < 0.84, "and the grain window follows the engine's position to 80% (" + lit2.toFixed(3) + ")");
-  // The spectrum and meter draw what the plugin sends: one loud band (band 40 of 96, about 357 Hz)
-  // puts the curve's peak 42% of the way across.
+  // The meter draws what the plugin sends.
   for (let f = 0; f < 30; f++)
     await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
       notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 96 }, (_, b) => (b === 40 ? 250 : 20)) }));
-  const peakAt = await page.$eval("#spectrum", (c) => {
-    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 200 && d[i] > 200) return [x / c.width, y / c.height]; }
-    return [-1, -1];
-  });
-  check(peakAt[0] > 0.39 && peakAt[0] < 0.46 && peakAt[1] < 0.2, "a loud band peaks the spectrum curve in its place (" + peakAt.map((v) => v.toFixed(3)).join(", ") + ")");
   const lv = await page.$$eval(".meter i", (b) => b.map((x) => parseFloat(x.style.getPropertyValue("--lvl"))));
   check(lv[0] > 0.85 && lv[0] < 0.95 && lv[1] > lv[0] - 0.15 && lv[1] < lv[0], "the meter shows -6 dB left, -12 dB right (" + lv.join(", ") + ")");
   // Their text equivalents, for screen readers.
   await page.waitForTimeout(1100);
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
     notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 96 }, (_, b) => (b === 40 ? 250 : 20)) }));
-  const specLabel = await page.getAttribute("#spectrum", "aria-label"), meterLabel = await page.getAttribute(".output .meter", "aria-label");
-  check(/loudest around 3\d0 Hz/.test(specLabel), "the spectrum says where it's loudest: " + specLabel);
+  const meterLabel = await page.getAttribute(".output .meter", "aria-label");
   check(meterLabel === "Output level, peak: left \u22126 dB, right \u221212 dB", "the meter says its peaks: " + meterLabel);
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[48,67]", "notes from the host light the piano");
@@ -477,7 +469,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(ln.length === 2 && ln[0] === ln[1], "the section and activity descriptions take the same number of lines (" + ln.join(" and ") + ")");
   const cols = await page.evaluate(() => ["map-h", "ing-h", "axes-h"].map((id) => Math.round(document.getElementById(id).closest(".panel").getBoundingClientRect().left)));
   check(cols[0] < cols[1] && cols[1] < cols[2], "map, section oscillators and activity oscillators side by side (" + cols.join(", ") + ")");
-  check(caps[0] === "Latitude: north\u2013south, whole activity" && caps[2].startsWith("Elevation") && caps.length === 3, "the activity oscillators say what they're made of: " + caps.join(" | "));
+  check(caps[0] === "Latitude: how far north or south, over the whole activity" && caps[2].startsWith("Elevation") && caps.length === 3, "the activity oscillators say what they're made of: " + caps.join(" | "));
   const ex = await page.evaluate(() => { const e = document.getElementById("explain").getBoundingClientRect(), h = document.querySelector(".syn-head").getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return [e.top - h.bottom, m.bottom - e.bottom, e.height]; });
   check(ex[0] >= 0 && ex[0] < 12 && ex[1] >= 0 && ex[1] < 16, "it sits under the header, over the synth (" + ex.map(Math.round).join(", ") + ")");
   const scrolls = await page.$$eval("#explain, #explain .panel", (p) => p.filter((x) => x.scrollHeight > x.clientHeight + 1).length);

@@ -222,47 +222,10 @@
   }
   window.addEventListener("waverunner:synth", () => drawProfile());
 
-  // ---- the output: spectrum and level meter ---------------------------------------------------
-  // The spectrum is a live curve, 20 Hz to 20 kHz left to right, -84 to 0 dB bottom to top: it rises
-  // at once and falls back smoothly, like an analyzer on a mixing console. The meter shows each
-  // channel's peak (top: 0 dB, bottom: -60 dB), with a peak marker that falls back.
-  const spectrum = { cur: null };
+  // ---- the output: level meter -----------------------------------------------------------------
+  // Each channel's peak (top: 0 dB, bottom: -60 dB), with a peak marker that falls back.
   const meter = { hold: [-60, -60], shown: [-60, -60] };
-  function drawSpectrum(bands) {
-    const cv = $("spectrum");
-    if (!cv) return;
-    const n = bands.length;
-    if (!spectrum.cur || spectrum.cur.length !== n) spectrum.cur = new Float32Array(n);
-    const cur = spectrum.cur;
-    for (let b = 0; b < n; b++) { const v = Math.max(0, Math.min(1, bands[b] / 255)); cur[b] = v > cur[b] ? v : cur[b] * 0.82 + v * 0.18; }
-    const box = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-    const W = Math.max(1, Math.round(box.width * dpr)), H = Math.max(1, Math.round(box.height * dpr));
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const g = cv.getContext("2d"), k = W / cv.clientWidth, w = cv.clientWidth, h = cv.clientHeight, top = 4, bottom = h - 1;
-    g.setTransform(k, 0, 0, k, 0, 0);
-    g.clearRect(0, 0, w, h);
-    // Level lines at -24 and -48 dB.
-    g.strokeStyle = "rgba(147,124,102,0.18)"; g.lineWidth = 1;
-    for (const db of [-24, -48]) { const Y = Math.round(top + (-db / 84) * (bottom - top)) + 0.5; g.beginPath(); g.moveTo(0, Y); g.lineTo(w, Y); g.stroke(); }
-    const pts = [];
-    for (let b = 0; b < n; b++) pts.push([((b + 0.5) / n) * w, bottom - cur[b] * (bottom - top)]);
-    // A smooth curve through every band's value (Catmull-Rom), so a single tone reads at its level.
-    const path = () => {
-      g.beginPath(); g.moveTo(0, pts[0][1]); g.lineTo(pts[0][0], pts[0][1]);
-      for (let i = 0; i < n - 1; i++) {
-        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
-        const c1y = Math.max(top, Math.min(bottom, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.max(top, Math.min(bottom, p2[1] - (p3[1] - p1[1]) / 6));
-        g.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, c1y, p2[0] - (p3[0] - p1[0]) / 6, c2y, p2[0], p2[1]);
-      }
-      g.lineTo(w, pts[n - 1][1]);
-    };
-    const fill = g.createLinearGradient(0, top, 0, bottom);
-    fill.addColorStop(0, "rgba(224,138,60,0.42)"); fill.addColorStop(1, "rgba(224,138,60,0.02)");
-    path(); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = fill; g.fill();
-    path(); g.strokeStyle = "#e08a3c"; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
-  }
   function showOutput(bands, peak) {
-    drawSpectrum(bands);
     for (let c = 0; c < 2; c++) {
       const db = Math.max(-60, 20 * Math.log10(Math.max(peak[c], 1e-6)));
       meter.shown[c] = Math.max(db, meter.shown[c] - 1.5);          // falls about 45 dB a second
@@ -274,20 +237,14 @@
     }
     describeOutput();
   }
-  // Text equivalents, for screen readers: about once a second, the spectrum's loudest frequency and
-  // the meter's peaks become their labels (read when someone reaches them, never announced).
+  // A text equivalent, for screen readers: about once a second the meter's peaks become its label
+  // (read when someone reaches it, never announced).
   let described = 0;
-  const hzText = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + " kHz" : Math.round(f / 10) * 10 + " Hz");
   const dbText = (db) => (db <= -59.5 ? "silent" : db > -0.5 ? "clipping" : "\u2212" + Math.round(-db) + " dB");
   function describeOutput() {
     const now = performance.now();
-    if (now - described < 1000 || !spectrum.cur) return;
+    if (now - described < 1000) return;
     described = now;
-    const cur = spectrum.cur, n = cur.length;
-    let best = 0;
-    for (let b = 1; b < n; b++) if (cur[b] > cur[best]) best = b;
-    const spec = cur[best] < 0.05 ? "silent" : `loudest around ${hzText(20 * Math.pow(1000, (best + 0.5) / n))} (${dbText(cur[best] * 84 - 84)})`;
-    $("spectrum").setAttribute("aria-label", "Spectrum of the output, 20 Hz to 20 kHz: " + spec);
     const [l, r] = meter.hold.map((v) => Math.max(-60, v));
     const lvl = l <= -59.5 && r <= -59.5 ? "silent" : `left ${dbText(l)}, right ${dbText(r)}`;
     document.querySelector(".output .meter").setAttribute("aria-label", "Output level, peak: " + lvl);
@@ -644,7 +601,7 @@
     if (m.type === "state") {
       if (host.onState) host.onState(m);
       showKeys(m.notes || [], m.vels);
-      if (m.spec) showOutput(m.spec, m.peak || [0, 0]);
+      if (m.peak) showOutput(null, m.peak);
       if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros, m.macrosNow);
       if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, m);
     }
@@ -813,7 +770,7 @@
       // meter on the right.
       document.querySelector(".syn-title-row h2").after($("race-tools"));
       // The header: the route map as tall as the header on the left; the title row and, under it,
-      // the elevation profile, the global knobs and the output's spectrum. The status line sits in
+      // the elevation profile, the global knobs and the output's level meter. The status line sits in
       // the title row. The website's own readout and "What do these do?" aren't shown (the
       // profile's caption gives the stretch in km).
       const head = document.querySelector(".syn-head");
@@ -836,7 +793,6 @@
       $("explain-body").innerHTML = await (await fetch("site/explainer.html")).text();
       $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();
-      drawSpectrum(new Array(96).fill(0));
       $("output").hidden = false;
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
