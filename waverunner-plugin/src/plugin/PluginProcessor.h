@@ -15,6 +15,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "Macros.h"
 #include "ParamTable.h"
 #include "core/Engine.h"
 #include "core/Tables.h"
@@ -54,6 +55,9 @@ public:
     void setStateInformation(const void* data, int size) override;
 
     // ---- message thread ---------------------------------------------------------------------
+    Macros& macros() { return macros_; }
+    // What the engine played in the last block (the knobs plus the macros), for tests.
+    const Params& playedParams() const { return params_; }
     juce::AudioProcessorValueTreeState& state() { return state_; }
 
     const std::vector<Track>& builtInRaces() const { return races_; }
@@ -84,6 +88,7 @@ public:
     void fromInterface(UiEvent type, int note = 0, float value = 0);
     EngineState engineState() const;                            // last block's position, voices, etc.
     bool keyDown(int note) const;                               // held, by a key or the sustain pedal (any thread)
+    float keyVelocity(int note) const { return note >= 0 && note < 128 ? keyVel_[size_t(note)].load(std::memory_order_relaxed) / 127.0f : 0; }   // its last note-on
 
     // The output, for the window's level meter and spectrogram (any thread).
     static constexpr int kScopeSize = 4096;
@@ -108,6 +113,7 @@ private:
 
     juce::AudioProcessorValueTreeState state_;
     ParamReader reader_;
+    Macros macros_{state_};
     std::vector<Track> races_;
     std::vector<Preset> presets_;
 
@@ -139,6 +145,7 @@ private:
     bool sustain_ = false;
     std::array<bool, 128> down_{}, held_{};    // keys down; notes kept on by the sustain pedal
     std::array<std::atomic<uint64_t>, 2> keysShown_{};   // down_ | held_ as bits, for the interface
+    std::array<std::atomic<uint8_t>, 128> keyVel_{};      // each key's last velocity (0..127), for the interface
     std::array<std::atomic<float>, kScopeSize> scope_{};
     std::atomic<uint32_t> scopeWrite_{0};
     std::atomic<float> peakL_{0}, peakR_{0};

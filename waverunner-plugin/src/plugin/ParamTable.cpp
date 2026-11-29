@@ -1,5 +1,7 @@
 #include "ParamTable.h"
 
+#include "Macros.h"
+
 #include <cmath>
 
 namespace wr {
@@ -168,6 +170,8 @@ ParamTable::ParamTable() {
     num("reverbSize", "Reverb size", 0, 1, Curve::Linear, FIELD(fx.reverb.size), pct);
     num("reverbDamp", "Reverb damping", 0, 1, Curve::Linear, FIELD(fx.reverb.damp), pct);
     num("reverbMix", "Reverb mix", 0, 1, Curve::Linear, FIELD(fx.reverb.mix), pct);
+
+    for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }
 
 #undef FIELD
@@ -209,6 +213,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamTable::layout() const {
         for (; i < defs_.size() && defs_[i].group == g; ++i) group->addChild(make(defs_[i]));
         layout.add(std::move(group));
     }
+    Macros::addParameters(layout);
     return layout;
 }
 

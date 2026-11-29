@@ -11,6 +11,7 @@
 // bridge remembers the patch the page has, so it never sends the page's own changes back to it.
 #pragma once
 
+#include <array>
 #include <functional>
 #include <string>
 #include <vector>
@@ -55,6 +56,11 @@ private:
     juce::String errorShown_;
     std::vector<bool> inGesture_;
     std::vector<juce::uint32> touched_;
+    std::array<bool, Macros::kCount> macroGesture_{};       // a macro knob being turned in the window
+    std::array<juce::uint32, Macros::kCount> macroTouched_{};
+    uint32_t macrosShown_ = ~0u;                            // the assignments the window last got
+    juce::var macroMap() const;
+    juce::var macroValues() const;
     std::vector<float> scope_;             // spectrogram scratch: samples and window
 };
 

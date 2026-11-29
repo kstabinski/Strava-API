@@ -158,6 +158,7 @@ void WaverunnerProcessor::prepareToPlay(double sampleRate, int) {
         engineRaceVersion_ = -1;
         engineGrain_ = -1;
         reader_.read(params_);
+        macros_.apply(params_);
         grainNow_.store(float(params_.grain));
         builder_->rebuild();
         // Wait for the first tables here (the audio isn't running yet), so the first notes sound.
@@ -193,6 +194,7 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     if (!engine_) { buffer.clear(); return; }
 
     reader_.read(params_);
+    macros_.apply(params_);   // the macros' modulation on top of the knobs
     params_.cap = 8;
     // Synced LFOs and the delay follow the project's tempo (120 if the host doesn't say).
     params_.bpm = 120;
@@ -265,6 +267,7 @@ void WaverunnerProcessor::handleMidi(const juce::MidiMessage& m) {
         const int note = m.getNoteNumber();
         down_[size_t(note)] = true;
         held_[size_t(note)] = false;
+        keyVel_[size_t(note)].store(uint8_t(juce::jlimit(1, 127, juce::roundToInt(m.getFloatVelocity() * 127))), std::memory_order_relaxed);
         engine_->noteOn(note, m.getFloatVelocity());
     } else if (m.isNoteOff()) {
         const int note = m.getNoteNumber();
@@ -427,6 +430,7 @@ void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     for (auto* p : getParameters())
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p)) exact.set(rp->paramID.toStdString(), double(rp->getValue()));
     s.set("params", exact);
+    s.set("macros", macros_.toJson());   // what each macro drives (their values are in "params")
     Json race = Json::object();
     {
         const juce::ScopedLock l(raceLock_);
@@ -458,6 +462,7 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
         if (oldGrain && id == "grain") continue;
         else if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
+    macros_.fromJson(s["macros"]);
     const Json& race = s["race"];
     const juce::String key = race["key"].asString();
     if (key == "gpx" && race["track"].isObject()) {

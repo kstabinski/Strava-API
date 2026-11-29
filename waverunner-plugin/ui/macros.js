@@ -1,0 +1,261 @@
+/* The plugin's four macros (the website has none): a card of four knobs, and assign mode.
+
+   A macro drives any continuous knob it's assigned to, by its own amount (-100% to +100% of the
+   knob's travel), on top of where the knob is set. The plugin applies it (src/plugin/Macros.cpp);
+   this page only shows it and edits the assignments:
+
+     - Each macro knob is a host parameter: turning it here sends {type: "macro", i, value}.
+     - "Assign" puts a macro in assign mode. Every knob it can drive gets a ring; dragging one sets
+       how far the macro moves it ({type: "macroAmt", i, id, amt}), double-clicking or Delete
+       removes it, and Esc or Assign again finishes. Knobs keep their own settings meanwhile.
+     - A knob a macro drives shows the macro's reach as a thin arc outside its own, and a dot
+       where the macros have taken it right now.
+
+   To know which parameter a knob is, it's found by its card and its label (knobId below); the
+   page test checks every parameter a macro can drive is found exactly once. */
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const NS = "http://www.w3.org/2000/svg", COUNT = 4;
+  const A0 = Math.PI * 0.75, SPAN = Math.PI * 1.5;
+  const arc = (r, a0, a1) => {
+    const p = (a) => [24 + r * Math.cos(a), 24 + r * Math.sin(a)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    return `M${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
+  };
+  const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
+
+  let send = () => {};
+  let targets = {};                               // id -> [min, max, curve (0 linear, 1 log, 2 squared)]
+  let amounts = {};                               // id -> [a0, a1, a2, a3]
+  const values = [0, 0, 0, 0];
+  let assigning = -1;
+
+  // ---- which parameter a knob is -------------------------------------------------------------
+  const OSC_NAMES = ["Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
+  const SIMPLE = {
+    global: { Position: "pos", Grain: "grain", Glide: "glide", Master: "master", Analog: "analog" },
+    osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width" },
+    subnoise: { Sub: "sub", Noise: "noise", Color: "noiseColour" },
+    filter: { Cutoff: "cutoff", Res: "res", Drive: "drive", "Key track": "keytrack", Vel: "velCut" },
+    "Amp envelope": { Attack: "env1A", Decay: "env1D", Sustain: "env1S", Release: "env1R", Vel: "velAmp" },
+    "Mod envelope": { Attack: "env2A", Decay: "env2D", Sustain: "env2S", Release: "env2R", Amount: "env2Amt" },
+    lfo: { Rate: "Rate", Amount: "Amt" },
+    Distortion: { Drive: "distDrive", Tone: "distTone", Mix: "distMix" },
+    Chorus: { Rate: "chorusRate", Depth: "chorusDepth", Mix: "chorusMix" },
+    Delay: { Time: "delayTime", Feedback: "delayFb", Mix: "delayMix" },
+    Reverb: { Size: "reverbSize", Damp: "reverbDamp", Mix: "reverbMix" },
+  };
+  const isMacroKnob = (k) => !!k.closest(".macros");
+  function knobId(k) {
+    const label = k.querySelector(".k-label")?.textContent.trim();
+    if (!label || isMacroKnob(k)) return null;
+    // A synced LFO rate or delay time is a note value, not a continuous knob.
+    const top = k.querySelector(".k-dial")?.getAttribute("aria-valuemax");
+    if (label === "Rate" && k.closest(".lfo") && top !== "20" || label === "Time" && k.closest(".fx") && top !== "2.4") return null;
+    if (SIMPLE.global[label] && (k.closest("#syn-global-knobs, #master-slot") || label === "Analog")) return SIMPLE.global[label];
+    const osc = k.closest(".osc");
+    if (osc) {
+      const i = OSC_NAMES.indexOf(osc.querySelector(".pow")?.textContent.trim());
+      return i >= 0 && SIMPLE.osc[label] ? "osc" + (i + 1) + SIMPLE.osc[label] : null;
+    }
+    const card = k.closest(".syn-card");
+    if (!card) return null;
+    const title = card.querySelector("h3")?.textContent.trim();
+    if (card.classList.contains("subnoise")) return SIMPLE.subnoise[label] || null;
+    if (card.classList.contains("filter")) return SIMPLE.filter[label] || null;
+    if (card.classList.contains("lfo")) {
+      const i = [...document.querySelectorAll("#syn-mods .syn-card.lfo, #syn-lfos .syn-card.lfo")].indexOf(card);
+      return i >= 0 && SIMPLE.lfo[label] ? "lfo" + (i + 1) + SIMPLE.lfo[label] : null;
+    }
+    return (SIMPLE[title] && SIMPLE[title][label]) || null;
+  }
+  function mapKnobs() {
+    document.querySelectorAll("#synth .knob, #master-slot .knob").forEach((k) => {
+      const dial = k.querySelector(".k-dial");
+      if (!dial) return;
+      const id = knobId(k);
+      if (id && targets[id]) dial.dataset.param = id; else delete dial.dataset.param;
+    });
+    redrawAll();
+  }
+
+  // ---- a target's reach ------------------------------------------------------------------------
+  const toN = (id, x) => {
+    const [mn, mx, curve] = targets[id];
+    if (curve === 1) return Math.log(x / mn) / Math.log(mx / mn);
+    if (curve === 2) return 0.5 + 0.5 * Math.sign(x) * Math.sqrt(Math.abs(x) / mx);
+    return (x - mn) / (mx - mn);
+  };
+  function redraw(dial) {
+    const id = dial.dataset.param, svg = dial.querySelector("svg");
+    if (!svg) return;
+    let path = svg.querySelector(".k-mod"), dot = svg.querySelector(".k-moddot");
+    const a = id && amounts[id];
+    const shown = a && (assigning >= 0 ? [assigning] : [0, 1, 2, 3]).filter((m) => a[m]);
+    dial.classList.toggle("modded", !!(shown && shown.length));
+    if (!shown || !shown.length) { if (path) { path.remove(); dot.remove(); } return; }
+    if (!path) {
+      path = document.createElementNS(NS, "path"); path.setAttribute("class", "k-mod");
+      dot = document.createElementNS(NS, "circle"); dot.setAttribute("class", "k-moddot"); dot.setAttribute("r", "2.6");
+      svg.append(path, dot);
+    }
+    const n0 = clamp(toN(id, parseFloat(dial.getAttribute("aria-valuenow"))), 0, 1);
+    let lo = n0, hi = n0, now = n0;
+    for (const m of shown) { lo += Math.min(0, a[m]); hi += Math.max(0, a[m]); }
+    for (let m = 0; m < COUNT; m++) now += values[m] * (a[m] || 0);
+    lo = clamp(lo, 0, 1); hi = clamp(hi, 0, 1); now = clamp(now, 0, 1);
+    path.setAttribute("d", hi - lo < 1e-3 ? "" : arc(23, A0 + SPAN * lo, A0 + SPAN * hi));
+    const t = A0 + SPAN * (assigning >= 0 ? clamp(n0 + a[assigning], 0, 1) : now);
+    dot.setAttribute("cx", (24 + 23 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 23 * Math.sin(t)).toFixed(2));
+  }
+  function redrawAll() { document.querySelectorAll(".k-dial[data-param], .k-dial.modded").forEach(redraw); updateCounts(); }
+
+  // ---- the card --------------------------------------------------------------------------------
+  const card = document.createElement("section");
+  card.className = "syn-card macros";
+  card.innerHTML = `<div class="card-head"><h3>Macros</h3><span class="m-hint">Click a name to assign</span></div><div class="knobs"></div>`;
+  const knobs = [];
+  for (let m = 0; m < COUNT; m++) {
+    const wrap = document.createElement("div"); wrap.className = "knob macro";
+    const dial = document.createElement("div");
+    dial.className = "k-dial"; dial.tabIndex = 0; dial.setAttribute("role", "slider"); dial.id = "macro-" + (m + 1);
+    dial.setAttribute("aria-valuemin", "0"); dial.setAttribute("aria-valuemax", "1"); dial.setAttribute("aria-labelledby", dial.id + "-l");
+    dial.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><path class="k-track" d="${arc(19, A0, A0 + SPAN)}"/><path class="k-val"/><line class="k-tick"/></svg>`;
+    // The name is the macro's Assign button.
+    const assign = document.createElement("button"); assign.type = "button"; assign.className = "k-label m-assign"; assign.id = dial.id + "-l";
+    assign.setAttribute("aria-pressed", "false");
+    assign.textContent = "Macro " + (m + 1);
+    const out = document.createElement("span"); out.className = "k-out";
+    const count = document.createElement("span"); count.className = "m-count"; count.setAttribute("aria-hidden", "true");
+    assign.addEventListener("click", () => setAssigning(assigning === m ? -1 : m));
+    wrap.append(dial, count, assign, out);
+    card.querySelector(".knobs").appendChild(wrap);
+    const show = () => {
+      const v = values[m], a = A0 + SPAN * v;
+      dial.querySelector(".k-val").setAttribute("d", v < 1e-3 ? "" : arc(19, A0, a));
+      const tick = dial.querySelector(".k-tick");
+      tick.setAttribute("x1", (24 + 9 * Math.cos(a)).toFixed(2)); tick.setAttribute("y1", (24 + 9 * Math.sin(a)).toFixed(2));
+      tick.setAttribute("x2", (24 + 17 * Math.cos(a)).toFixed(2)); tick.setAttribute("y2", (24 + 17 * Math.sin(a)).toFixed(2));
+      out.textContent = Math.round(v * 100) + "%";
+      dial.setAttribute("aria-valuenow", v.toFixed(3)); dial.setAttribute("aria-valuetext", out.textContent);
+    };
+    const put = (v) => { values[m] = clamp(v, 0, 1); show(); send({ type: "macro", i: m, value: values[m] }); redrawAll(); };
+    let drag = null;
+    dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: values[m] }; dial.focus(); e.preventDefault(); });
+    dial.addEventListener("pointermove", (e) => { if (drag) put(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 1000 : 180)); });
+    const end = () => { drag = null; };
+    dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end);
+    dial.addEventListener("dblclick", () => put(0));
+    dial.addEventListener("wheel", (e) => { e.preventDefault(); put(values[m] - Math.sign(e.deltaY) * (e.shiftKey ? 0.002 : 0.02)); }, { passive: false });
+    dial.addEventListener("keydown", (e) => {
+      const d = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
+      if (d !== undefined) { put(values[m] + d * (e.shiftKey ? 0.2 : 1)); e.preventDefault(); e.stopPropagation(); }
+      else if (e.key === "Home" || e.key === "End") { put(e.key === "End" ? 1 : 0); e.preventDefault(); e.stopPropagation(); }
+    });
+    knobs.push({ wrap, dial, show, assign, count, dragging: () => !!drag });
+    show();
+  }
+  function updateCounts() {
+    knobs.forEach((k, m) => {
+      const n = Object.values(amounts).filter((a) => a[m]).length;
+      k.count.textContent = n ? String(n) : "";
+      k.assign.title = `Assign Macro ${m + 1}` + (n ? ` (it drives ${n} knob${n > 1 ? "s" : ""})` : "");
+    });
+  }
+
+  // ---- assign mode ------------------------------------------------------------------------------
+  const say = (text) => window.WaverunnerHost && window.WaverunnerHost.say && window.WaverunnerHost.say(text);
+  function setAssigning(m) {
+    if (assigning >= 0) document.querySelectorAll(".k-dial[data-param]").forEach((d) => d.closest(".knob")?.refresh?.());
+    assigning = m;
+    const main = document.querySelector("main");
+    main.classList.toggle("assigning", m >= 0);
+    knobs.forEach((k, i) => { k.assign.setAttribute("aria-pressed", String(i === m)); k.wrap.classList.toggle("active", i === m); });
+    if (m >= 0) say(`Assigning Macro ${m + 1}: drag a ringed knob up or down to set how far the macro moves it. Double-click one to remove it. Esc or the macro's name to finish.`);
+    else say("");
+    redrawAll();
+  }
+  const amountText = (a) => `M${assigning + 1} ${a > 0 ? "+" : a < 0 ? "−" : ""}${Math.abs(Math.round(a * 100))}%`;
+  function setAmount(dial, a) {
+    const id = dial.dataset.param;
+    a = Math.abs(a) < 0.005 ? 0 : clamp(a, -1, 1);
+    amounts[id] = amounts[id] || [0, 0, 0, 0];
+    amounts[id][assigning] = a;
+    send({ type: "macroAmt", i: assigning, id, amt: a });
+    const out = dial.closest(".knob").querySelector(".k-out");
+    if (out) out.textContent = amountText(a);
+    redraw(dial);
+    updateCounts();
+  }
+  const targetOf = (e) => (assigning >= 0 ? e.target.closest?.(".k-dial") : null);
+  let adrag = null;
+  document.addEventListener("pointerdown", (e) => {
+    const dial = targetOf(e);
+    if (!dial || dial.closest(".macros")) return;
+    e.stopPropagation(); e.preventDefault();
+    if (!dial.dataset.param) { say("A macro can only drive smooth knobs (not steps like octave, or note values)."); return; }
+    adrag = { dial, y: e.clientY, a: (amounts[dial.dataset.param] || [])[assigning] || 0 };
+    dial.setPointerCapture(e.pointerId);
+    dial.focus();
+  }, true);
+  document.addEventListener("pointermove", (e) => {
+    if (!adrag) return;
+    e.stopPropagation();
+    setAmount(adrag.dial, adrag.a + (adrag.y - e.clientY) / (e.shiftKey ? 1000 : 180));
+  }, true);
+  const endAssignDrag = (e) => { if (adrag) { e.stopPropagation(); adrag = null; } };
+  document.addEventListener("pointerup", endAssignDrag, true);
+  document.addEventListener("pointercancel", endAssignDrag, true);
+  document.addEventListener("dblclick", (e) => {
+    const dial = targetOf(e);
+    if (!dial || dial.closest(".macros")) return;
+    e.stopPropagation(); e.preventDefault();
+    if (dial.dataset.param) setAmount(dial, 0);
+  }, true);
+  document.addEventListener("wheel", (e) => {
+    const dial = targetOf(e);
+    if (!dial || dial.closest(".macros") || !dial.dataset.param) return;
+    e.stopPropagation(); e.preventDefault();
+    setAmount(dial, ((amounts[dial.dataset.param] || [])[assigning] || 0) - Math.sign(e.deltaY) * 0.02);
+  }, { capture: true, passive: false });
+  document.addEventListener("keydown", (e) => {
+    if (assigning < 0) return;
+    if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); setAssigning(-1); return; }
+    const dial = document.activeElement?.closest?.(".k-dial[data-param]");
+    if (!dial || dial.closest(".macros")) return;
+    const cur = (amounts[dial.dataset.param] || [])[assigning] || 0;
+    const d = { ArrowUp: 0.01, ArrowRight: 0.01, ArrowDown: -0.01, ArrowLeft: -0.01, PageUp: 0.1, PageDown: -0.1 }[e.key];
+    if (d !== undefined) { e.stopPropagation(); e.preventDefault(); setAmount(dial, cur + d); }
+    else if (e.key === "Delete" || e.key === "Backspace") { e.stopPropagation(); e.preventDefault(); setAmount(dial, 0); }
+  }, true);
+
+  // A knob's own setting moving (automation, a preset, dragging it) moves its reach with it.
+  new MutationObserver((list) => {
+    for (const r of list) if (r.target.classList && r.target.classList.contains("k-dial") && r.target.dataset.param && amounts[r.target.dataset.param]) redraw(r.target);
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-valuenow"] });
+
+  // ---- from the plugin -------------------------------------------------------------------------
+  window.WaverunnerMacros = {
+    card,
+    setSend(fn) { send = fn; },
+    mount(where) { if (card.parentElement !== where) where.appendChild(card); },
+    map: mapKnobs,
+    info(t) { targets = t || {}; mapKnobs(); },
+    assignments(json) {
+      amounts = {};
+      let list = [];
+      try { list = JSON.parse(json); } catch (err) { list = []; }
+      (Array.isArray(list) ? list : []).forEach((ts, m) => (ts || []).forEach((t) => { (amounts[t.id] = amounts[t.id] || [0, 0, 0, 0])[m] = t.amt; }));
+      if (assigning < 0 || !adrag) redrawAll();
+    },
+    values(v) {
+      if (!Array.isArray(v)) return;
+      let moved = false;
+      v.forEach((x, m) => { if (m < COUNT && !knobs[m].dragging() && Math.abs(values[m] - x) > 1e-4) { values[m] = x; knobs[m].show(); moved = true; } });
+      if (moved) redrawAll();
+    },
+    get assigning() { return assigning; },
+    stop() { if (assigning >= 0) setAssigning(-1); },
+  };
+})();

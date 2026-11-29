@@ -104,8 +104,12 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber, a dot where it starts (where the road oscillators start reading) and a dashed line between its ends (what Bend and Heading are measured against), as in the explainer. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber and a dot where it starts. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
 - Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyzer** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
 - The route oscillators sit in the order Latitude, Longitude, Elevation (Elevation under Hills). Only the cards move: patches, links and host parameters keep the website's order.
-- **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators. The bottom row holds the four effects: **Distortion**, Chorus, Delay, Reverb.
-- The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included).
+- **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators.
+- **Filter and envelopes:** the filter graph's frequency labels are readable, and each envelope is drawn across its whole card. Every menu has the same flat style.
+- **LFOs:** each card takes the color of what it modulates (Position amber, Cutoff and Resonance teal, Pitch coral, Volume gold, Pan blue, Off gray). A shape that is a run wave or a metric keeps its own color. Sync and Trig form one switch beside a wide picture of the shape.
+- **Effects:** **Distortion → Chorus → Delay → Reverb**, in the order the sound goes through them, with chevrons between them and a small picture of each. Each effect's switch is a light in front of its name (clicking the name works too).
+- **Macros:** four knobs at the end of the bottom row (see below).
+- The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included), shaded by how hard you played them. The computer keyboard's range is an amber underline.
 - The computer keyboard and the on-screen piano play the synth too (Z/X change octave, C/V velocity).
 - The whole synth always fits the window: it's laid out at the website's desktop width and scaled to the window size, so nothing scrolls. Make the window bigger to make it bigger.
 
@@ -126,7 +130,13 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **Share links work both ways.**
 - **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the race, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
 
-**Automation.** All 128 settings can be automated. They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Chorus, Delay and Reverb.
+**Automation.** All 128 settings can be automated, plus the four macros (132 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros.
+
+**Macros** (the plugin's own; the website has none). Each of the four macros can drive any smooth knob (not steps like octave, unison or note values), with its own amount from -100% to +100% of that knob's travel.
+- Click a macro's name to assign it: the knobs it can drive get a ring. Drag one up or down to set how far the macro moves it, double-click it (or press Delete) to remove it, and press Esc or click the name again to finish. The knob's own setting doesn't change.
+- A macro modulates rather than moves its knobs: the engine hears the knob's position plus each macro's value × amount, stopping at the ends of the knob's range. So you automate one macro in Ableton and the patch keeps its settings. Several macros on one knob add up.
+- A knob a macro drives shows the macros' reach as a thin arc outside its own, and a dot where they've taken it right now. The small number on a macro is how many knobs it drives.
+- The assignments are saved with the project. Presets and share links are the website's patches, so loading one keeps the macros as they are, and links don't carry them.
 
 **MIDI.**
 - Notes play on the exact sample.
@@ -158,6 +168,7 @@ src/core/      the synth, with no dependencies (the same code for the plugin, th
   Json         a small JSON reader/writer
 src/plugin/    the JUCE plugin
   PluginProcessor   host parameters, MIDI, tempo, threads, state, races, links
+  Macros            the four macros: their host parameters, assignments, and the modulation they add
   ParamTable        every patch field as a host parameter, with the website's ranges and knob curves
   Gpx               GPX reading (port of the website's parseGPX)
   WebEditor         the window: a web view showing ui/, served from inside the plugin
@@ -196,13 +207,15 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - It reads watch extensions, namespaces and gaps, plus route files, and refuses bad or tiny files.
   - Saving and reopening a project gives back the same bytes, including a loaded GPX.
   - Grain reaches 100%, and a project saved when Grain stopped at 40% reopens with the same Grain.
+- Macros: only smooth knobs can be targets; at 0 they change nothing; Macro 1 at 100% moves Cutoff a quarter of its travel (on its log curve) while the knob stays at 1 kHz; a push past the top stops there; two macros add up; assignments and values reopen with the project, survive loading a preset, and a project without macros clears them.
 - Share links round-trip with the website's format.
 - The bridge to the window, without a web view:
   - A knob turned in the window changes only that parameter, inside a gesture, and isn't echoed back.
   - Automation reaches the window once.
   - Keys in the window play notes.
   - Races, GPX files and saved presets work, and a link typed or pasted into the Share box loads its patch and race (a bad one says so).
-  - Held notes (and sustain-pedal notes) reach the window, and the page sending back the plugin's own patch changes nothing.
+  - Held notes (and sustain-pedal notes) reach the window with their velocities, and the page sending back the plugin's own patch changes nothing.
+  - Turning a macro in the window moves that one host parameter in a gesture; assigning one comes back as the map (only when it changes); the window learns the 67 knobs a macro can drive.
   - The spectrum analysis (4096-point FFT, 96 bands from 20 Hz to 20 kHz) puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
   - Junk messages are ignored.
 - The window's files are in the plugin and served as UTF-8, and nothing else is served.
@@ -215,6 +228,8 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The title is in the logo face, the race names have no distances, the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys, the computer keyboard and knobs send the right messages.
 - The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
+- Macros: each of the 67 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
+- Lit keys are shaded by velocity, and the computer keyboard's range is an underline.
 - The title row: the run menu ends with Load a GPX file… (no separate button) and is as wide as the race it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
 - ⓘ opens the explainer under the header with the map and all six oscillators' figures drawn, the route oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.
 - The run menu, Load a GPX file…, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
@@ -222,7 +237,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.
-- It's an instrument with stereo out and 128 automatable parameters, each with a name and readable values.
+- It's an instrument with stereo out and 132 automatable parameters (128 and 4 macros), each with a name and readable values.
 - It plays at 44.1/48/96 kHz with blocks from 1 to 4096 samples: finite, audible, and silent once everything has rung out.
 - Parameters can be changed from another thread while it plays.
 - State restores exactly into a new instance.

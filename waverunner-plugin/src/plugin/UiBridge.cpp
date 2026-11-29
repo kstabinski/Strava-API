@@ -112,6 +112,11 @@ void UiBridge::writeFromPage(const Params& p) {
 void UiBridge::endGestures(bool all) {
     const auto& defs = ParamTable::get().defs();
     const auto now = juce::Time::getMillisecondCounter();
+    for (int m = 0; m < Macros::kCount; ++m)
+        if (macroGesture_[size_t(m)] && (all || now - macroTouched_[size_t(m)] > kGestureEndMs)) {
+            proc_.state().getParameter(Macros::paramId(m))->endChangeGesture();
+            macroGesture_[size_t(m)] = false;
+        }
     for (size_t i = 0; i < defs.size(); ++i)
         if (inGesture_[i] && (all || now - touched_[i] > kGestureEndMs)) {
             proc_.state().getParameter(defs[i].id)->endChangeGesture();
@@ -148,6 +153,16 @@ void UiBridge::handle(const juce::var& m) {
         const auto err = proc_.applyLink(type == "applyLink" ? m["text"].toString() : juce::SystemClipboard::getTextFromClipboard());
         say(err.isEmpty() ? juce::String("Loaded the patch from the link.") : err, err.isNotEmpty());
         tick();   // send the new patch (and race) now
+    } else if (type == "macro") {   // a macro knob turned in the window
+        const int i = int(m["i"]);
+        if (i >= 0 && i < Macros::kCount) {
+            auto* param = proc_.state().getParameter(Macros::paramId(i));
+            if (!macroGesture_[size_t(i)]) { param->beginChangeGesture(); macroGesture_[size_t(i)] = true; }
+            param->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(double(m["value"]))));
+            macroTouched_[size_t(i)] = juce::Time::getMillisecondCounter();
+        }
+    } else if (type == "macroAmt") {   // assign mode: how far macro i moves a knob (0 removes it)
+        proc_.macros().setAmount(int(m["i"]), m["id"].toString(), float(double(m["amt"])));
     } else if (type == "copy") {
         juce::SystemClipboard::copyTextToClipboard(m["text"].toString());
     } else if (type == "store") {
@@ -161,6 +176,14 @@ void UiBridge::handle(const juce::var& m) {
         known_ = currentPatch(proc_.state());
         emit_(object({{"type", "patch"}, {"json", juce::String(known_)}}));
         sendRace();
+        // What macros can drive: every continuous knob, with its range and curve (so the window
+        // can draw a macro's reach on it), and what each macro drives now.
+        juce::DynamicObject::Ptr info = new juce::DynamicObject();
+        for (const auto& d : ParamTable::get().defs())
+            if (d.kind == ParamDef::Kind::Float)
+                info->setProperty(d.id, juce::Array<juce::var>{d.min, d.max, int(d.curve)});
+        emit_(object({{"type", "macroInfo"}, {"targets", juce::var(info.get())}}));
+        macrosShown_ = ~0u;
         const auto err = proc_.lastError();
         errorShown_ = err;
         if (err.isNotEmpty()) say(err, true);
@@ -189,17 +212,31 @@ juce::var UiBridge::spectrum() {
     return bands;
 }
 
+juce::var UiBridge::macroValues() const {
+    juce::Array<juce::var> v;
+    for (int m = 0; m < Macros::kCount; ++m) v.add(proc_.macros().value(m));
+    return v;
+}
+
+juce::var UiBridge::macroMap() const {
+    return object({{"type", "macroMap"}, {"map", juce::var(juce::String(proc_.macros().toJson().dump()))}});
+}
+
 void UiBridge::tick() {
     // What the engine is doing, for the map, displays and readout.
     const auto s = proc_.engineState();
     juce::Array<juce::var> lfos;
     for (size_t i = 0; i < 4; ++i) lfos.add(s.lfoShown[i] ? pair(s.lfoPhase[i], s.lfoValue[i]) : juce::var());
-    juce::Array<juce::var> notes;   // keys held from Ableton (or the window), to light up on the piano
-    for (int n = 0; n < 128; ++n) if (proc_.keyDown(n)) notes.add(n);
+    juce::Array<juce::var> notes, vels;   // keys held from Ableton (or the window), to light up on the piano, and how hard
+    for (int n = 0; n < 128; ++n) if (proc_.keyDown(n)) { notes.add(n); vels.add(std::round(proc_.keyVelocity(n) * 100) / 100); }
     const auto [pl, pr] = proc_.takePeaks();
     emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"lfos", lfos},
-                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes},
-                  {"peak", pair(pl, pr)}, {"spec", spectrum()}}));
+                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes}, {"vels", vels},
+                  {"peak", pair(pl, pr)}, {"spec", spectrum()}, {"macros", macroValues()}}));
+    if (proc_.macros().version() != macrosShown_) {
+        macrosShown_ = proc_.macros().version();
+        emit_(macroMap());
+    }
 
     // Parameters the host changed.
     const auto cur = currentPatch(proc_.state());

@@ -122,7 +122,8 @@ int main() {
         }
         // Every patch field except BPM: the project's tempo sets that.
         CHECK(ParamTable::get().defs().size() == 128, "expected 128 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 128, "expected 128 host parameters, got %d", p->getParameters().size());
+        CHECK(p->getParameters().size() == 132, "expected 132 host parameters (the patch's and 4 macros), got %d", p->getParameters().size());
+        CHECK(p->getParameters()[128]->getName(20) == "Macro 1" && p->getParameters()[131]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
         CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
 
@@ -292,6 +293,50 @@ int main() {
         CHECK(std::abs(paramsFrom(c->state()).grain - 0.12) < 1e-4, "an old project's Grain reopened as %g, not 0.12", paramsFrom(c->state()).grain);
     }
 
+    std::printf("Macros\n");
+    {
+        auto p = makeProcessor();
+        juce::AudioBuffer<float> buf(2, 128);
+        juce::MidiBuffer midi;
+        auto block = [&] { buf.clear(); p->processBlock(buf, midi); };
+        setParam(*p, "cutoff", 1000.0f);
+        setParam(*p, "reverbMix", 0.9f);
+        auto& m = p->macros();
+        m.setAmount(0, "cutoff", 0.25f);
+        m.setAmount(0, "reverbMix", 0.5f);    // pushed past the top: stops at 100%
+        m.setAmount(1, "cutoff", -0.25f);
+        m.setAmount(0, "osc1Oct", 0.5f);      // a stepped knob: not a target
+        CHECK(m.amount(0, "osc1Oct") == 0 && !Macros::assignable("voices") && Macros::assignable("cutoff"), "only continuous knobs can be targets");
+        block();
+        CHECK(std::abs(p->playedParams().filter.cutoff - 1000) < 0.01, "macros at 0 change nothing: cutoff %g", p->playedParams().filter.cutoff);
+        setParam(*p, "macro1", 1.0f);
+        block();
+        auto* cut = p->state().getParameter("cutoff");
+        const double want = cut->convertFrom0to1(cut->convertTo0to1(1000.0f) + 0.25f);
+        CHECK(std::abs(p->playedParams().filter.cutoff - want) < 0.5, "Macro 1 at 100%% moves cutoff a quarter of its travel: %g, want %g", p->playedParams().filter.cutoff, want);
+        CHECK(std::abs(p->playedParams().fx.reverb.mix - 1.0) < 1e-6, "and reverb mix stops at the top: %g", p->playedParams().fx.reverb.mix);
+        CHECK(std::abs(paramsFrom(p->state()).filter.cutoff - 1000) < 0.01, "the knob itself stays at 1 kHz (%g)", paramsFrom(p->state()).filter.cutoff);
+        setParam(*p, "macro2", 1.0f);
+        block();
+        CHECK(std::abs(p->playedParams().filter.cutoff - 1000) < 0.5, "two macros add up (here, cancel): %g", p->playedParams().filter.cutoff);
+
+        // Saved with the project, kept by presets, cleared by a project that has none.
+        juce::MemoryBlock saved;
+        p->getStateInformation(saved);
+        auto q = makeProcessor();
+        q->setStateInformation(saved.getData(), int(saved.getSize()));
+        CHECK(q->macros().amount(0, "cutoff") == 0.25f && q->macros().amount(1, "cutoff") == -0.25f && q->macros().amount(0, "reverbMix") == 0.5f,
+              "assignments reopen with the project");
+        CHECK(std::abs(q->state().getParameter("macro2")->getValue() - 1.0f) < 1e-6f, "and so do the macros' values");
+        q->applyPreset(3);
+        CHECK(q->macros().amount(0, "cutoff") == 0.25f, "loading a preset keeps the assignments");
+        Json old = Json::parse(saved.toString().toStdString());
+        old.set("macros", Json());
+        const std::string oldText = old.dump();
+        q->setStateInformation(oldText.data(), int(oldText.size()));
+        CHECK(q->macros().toJson().dump() == "[[],[],[],[]]", "a project without macros clears them: %s", q->macros().toJson().dump().c_str());
+    }
+
     std::printf("Share links\n");
     {
         auto a = makeProcessor();
@@ -386,6 +431,7 @@ int main() {
         bridge.tick();
         auto held = [&] { std::vector<int> v; for (auto& n : *of("state").back()["notes"].getArray()) v.push_back(int(n)); return v; };
         CHECK((held() == std::vector<int>{48, 60, 67}), "held notes sent to the page");
+        CHECK(std::abs(double(of("state").back()["vels"][1]) - 0.7) < 0.01, "with how hard each was played (%g)", double(of("state").back()["vels"][1]));
         juce::MidiBuffer pedal;
         pedal.addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), 0);
         pedal.addEvent(juce::MidiMessage::noteOff(1, 48), 1);
@@ -430,6 +476,29 @@ int main() {
             CHECK(loud < 20 && double(of("state").back()["peak"][0]) < 1e-3, "silence shows nothing (loudest band %d)", loud);
             writeParams(p->state(), Params::init());
         }
+
+        // Macros from the window: turning one is a host gesture; assigning one comes back as the map.
+        sent.clear();
+        bridge.handle(msg({{"type", "ready"}}));
+        CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 67,
+              "ready: the 67 knobs a macro can drive (as tests/ui/macro_targets.js lists them)");
+        const int m3 = p->state().getParameter("macro3")->getParameterIndex();
+        counter.changes.clear(); counter.begins.clear();
+        bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));
+        CHECK(std::abs(p->state().getParameter("macro3")->getValue() - 0.6f) < 1e-6f && counter.begins[m3] == 1 && counter.changes.size() == 1,
+              "turning Macro 3 in the window moves that one host parameter, in a gesture");
+        bridge.handle(msg({{"type", "macroAmt"}, {"i", 2}, {"id", "res"}, {"amt", -0.4}}));
+        sent.clear();
+        bridge.tick();
+        CHECK(std::abs(p->macros().amount(2, "res") + 0.4f) < 1e-6f && of("macroMap").size() == 1
+              && of("macroMap")[0]["map"].toString().contains("\"res\""), "assigning Resonance to Macro 3 comes back in the map");
+        CHECK(of("state").size() == 1 && std::abs(double(of("state")[0]["macros"][2]) - 0.6) < 1e-6, "the state carries the macros' values");
+        sent.clear();
+        bridge.tick();
+        CHECK(of("macroMap").empty(), "the map is only sent when it changes");
+        bridge.handle(msg({{"type", "macroAmt"}, {"i", 2}, {"id", "res"}, {"amt", 0}}));
+        p->state().getParameter("macro3")->setValueNotifyingHost(0);
 
         // Races and GPX.
         sent.clear();

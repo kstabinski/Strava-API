@@ -181,19 +181,52 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 /* Oscillators, filter, envelopes, LFOs, effects: tighter, with shorter displays. */
 .syn-oscs, .syn-mods, .syn-lfos, .syn-fx { gap: 6px; }
 .syn-card { padding: 5px 7px 6px; gap: 4px; }
-.card-head { min-height: 24px; }
-.fgraph { max-height: 62px; }
-.envg { height: 22px; }
-/* Filter: the five knobs in one row beside the graph, so the card is about half as tall. */
+.card-head { min-height: 24px; }   /* the same with or without a menu (menus are 24 px), so every card's body starts level */
+/* Filter: the graph at a size its frequency labels can be read at, and its five knobs in one row
+   beside it. */
+.fbody { grid-template-columns: 236px auto; gap: 10px; align-items: end; }
+.fgraph { width: 236px; height: auto; max-height: none; }
+.fgraph .fg-lab { font-size: 18.5px; }   /* user units: the graph is drawn at 0.59 size, so ~11 px */
 .fbody .knobs { grid-template-columns: repeat(5, 56px); }
 .fbody .knob { width: 56px; }
+/* Envelopes: the shape drawn across the whole card (host.js lets it stretch; the line keeps its
+   width and the dot stays round). */
+.envg { height: 26px; }
+.envg .viz-line, .envg .viz-fill { vector-effect: non-scaling-stroke; }
+.envg .viz-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
+/* Every menu inside the synth: the header's flat style, with its chevron (the same in every web view). */
+#synth .card-head select, #synth .pick select {
+  -webkit-appearance: none; appearance: none; height: 24px; padding: 2px 22px 2px 7px; font-size: 12.5px; line-height: 18px; color: var(--ink);
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c2ab94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center / 9px 5px;
+  border: 1px solid var(--line); border-radius: 2px;
+}
+#synth .card-head select:hover, #synth .pick select:hover { background-color: var(--sunk); }
+#synth .card-head select:focus-visible, #synth .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.lfog { max-height: 34px; }
-/* LFOs: Sync and Trig stacked beside the shape and knobs, instead of a row of their own. */
+/* LFOs: Sync and Trig as one switch block beside a shape picture that fills the card's width (it
+   stretches; the line keeps its width and the dot stays round), then Rate and Amount. Each card
+   takes the color of what it modulates (host.js sets data-dest): Position amber like the profile's
+   lit stretch, the filter teal, pitch coral, volume gold, pan blue; Off grey. A shape that is a run
+   wave or a metric keeps its own color, as on the website. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
 .syn-card.lfo > .card-head { grid-column: 1 / -1; }
-.syn-card.lfo > .tg-row { display: flex; flex-direction: column; gap: 4px; }
-.syn-card.lfo > .tg-row .tog { padding: 2px 8px; font-size: 12px; }
+.syn-card.lfo[data-dest="none"] { --c: var(--ink-faint); }
+.syn-card.lfo[data-dest="pos"] { --c: var(--accent); }
+.syn-card.lfo[data-dest="cutoff"], .syn-card.lfo[data-dest="res"] { --c: var(--accent-2); }
+.syn-card.lfo[data-dest="pitch"] { --c: #e0805f; }
+.syn-card.lfo[data-dest="vol"] { --c: #d6bd78; }
+.syn-card.lfo[data-dest="pan"] { --c: #93a8e6; }
+#synth .syn-card.lfo .card-head .pick:last-child select { color: var(--c); }
+.syn-card.lfo > .tg-row { display: flex; flex-direction: column; gap: 0; }
+.syn-card.lfo > .tg-row .tog { padding: 3px 9px; font-size: 11.5px; border-radius: 0; }
+.syn-card.lfo > .tg-row .tog:first-child { border-radius: 3px 3px 0 0; }
+.syn-card.lfo > .tg-row .tog + .tog { margin-top: -1px; border-radius: 0 0 3px 3px; }
+.syn-card.lfo > .tg-row .tog:focus-visible { position: relative; z-index: 1; }
+.syn-card.lfo .lbody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.lfog { height: 44px; max-height: none; align-self: center; }
+.lfog .viz-line, .lfog .viz-fill, .lfog path { vector-effect: non-scaling-stroke; }
+.lfog .viz-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
+.syn-card.lfo .knob { width: 52px; }
 
 /* Just the piano: no octave buttons, velocity or key help beneath the synth. The computer
    keyboard still plays (Z/X move the octave, C/V the velocity). */
@@ -202,9 +235,12 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .keys { height: 46px; }
 .key.white span { font-size: 11px; }
 
-/* Notes held in Ableton light up the piano. */
-.key.midi.white { background: color-mix(in oklab, var(--accent) 80%, #e9dccb); }
-.key.midi.black { background: color-mix(in oklab, var(--accent) 80%, #1b130d); }
+/* Notes held in Ableton light up the piano, shaded by how hard they were played (as keys played in
+   the window are). The computer keyboard's range is just its amber underline, not a tint. */
+.key.white.qw { background: #e9dccb; }
+.key.white.qw:hover { background: #f6eadb; }
+.key.midi.white { background: color-mix(in oklab, var(--accent) calc(35% + var(--v, 1) * 65%), #e9dccb); }
+.key.midi.black { background: color-mix(in oklab, var(--accent) calc(35% + var(--v, 1) * 65%), #1b130d); }
 
 .drop-hint {
   position: fixed; inset: 10px; z-index: 10; display: grid; place-items: center;
@@ -280,3 +316,56 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .syn-oscs > .subnoise .knob { width: 48px; }
 .syn-oscs > .subnoise .knob:last-child { grid-column: 1 / -1; grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
 
+
+/* ---- Macros ---------------------------------------------------------------------------------
+   Four knobs at the end of the effects row, each with Assign under it. A knob a macro drives
+   shows the macro's reach as a thin arc just outside its own, and a dot where the macros have
+   taken it; in assign mode the knobs a macro can drive are ringed and the rest step back. */
+:root { --macro: #7dd3e0; }
+/* The effects row: the four effects in the order the sound goes through them, chevrons between
+   them, then the Macros set apart at the end. */
+.syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)) 268px; column-gap: 14px; }
+.syn-fx > .syn-card.fx { position: relative; }
+.syn-fx > .syn-card.fx + .syn-card.fx::before {
+  content: ""; position: absolute; left: -11px; top: calc(50% - 4px); width: 6px; height: 6px;
+  border-top: 1.5px solid var(--ink-faint); border-right: 1.5px solid var(--ink-faint); transform: rotate(45deg);
+}
+.syn-fx > .syn-card.macros { margin-left: 6px; }
+.syn-card.fx > .card-head { gap: 7px; }
+.syn-card.fx > .card-head h3 { cursor: pointer; }
+.syn-card.fx .fx-pow {
+  flex: none; order: -1; width: 13px; height: 13px; padding: 0; font-size: 0; border-radius: 50%;
+  background: #120d0a; border: 1.5px solid var(--ink-faint);
+}
+.syn-card.fx .fx-pow[aria-pressed="true"] { background: var(--c); border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 22%, transparent); }
+.syn-card.fx .fx-pow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.syn-card.fx .picks .tog { padding: 1px 6px; font-size: 11px; }
+.syn-card.fx > .knobs { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 0; }
+.syn-card.fx .knob { width: 48px; flex: none; }
+.fx-pic { flex: none; align-self: center; width: 38px; height: 28px; margin: 0 2px 10px 0; overflow: visible; }
+.fx-pic path { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fx-pic .fx-faint { stroke: var(--ink-faint); stroke-width: 1.2; }
+.syn-card.fx.off .fx-pic { opacity: .4; }
+.syn-card.macros { color: var(--macro); }
+.syn-card.macros .knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; gap: 0 4px; }
+.knob.macro { width: 100%; }
+.knob.macro .k-val { stroke: var(--macro); }
+.knob.macro { position: relative; }
+.m-count { position: absolute; top: -4px; right: 2px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  font: 600 10px/15px var(--mono); text-align: center; color: #08191c; background: var(--macro); }
+.m-count:empty { display: none; }
+.syn-card.macros > .card-head { gap: 10px; }
+.m-hint { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.knob.macro .m-assign {
+  margin: 0; padding: 1px 4px; border: 1px solid transparent; border-radius: 2px; background: transparent;
+  font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-soft); cursor: pointer;
+}
+.knob.macro .m-assign:hover { color: var(--ink); border-color: var(--line); }
+.knob.macro .m-assign[aria-pressed="true"] { color: #08191c; background: var(--macro); border-color: var(--macro); }
+.k-dial svg { overflow: visible; }
+.k-mod { fill: none; stroke: var(--macro); stroke-width: 2; stroke-linecap: round; opacity: .9; }
+.k-moddot { fill: var(--macro); }
+main.assigning .k-dial[data-param] { box-shadow: 0 0 0 2px color-mix(in oklab, var(--macro) 45%, transparent); }
+main.assigning .k-dial[data-param]:hover, main.assigning .k-dial[data-param]:focus-visible { box-shadow: 0 0 0 2px var(--macro); }
+main.assigning .knob:not(.macro) .k-dial:not([data-param]) { opacity: .3; cursor: not-allowed; }
+main.assigning .knob.macro:not(.active) .k-dial { opacity: .45; }

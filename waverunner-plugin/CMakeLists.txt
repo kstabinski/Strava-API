@@ -89,7 +89,7 @@ if(WR_PLUGIN)
   # tools/sync_from_site.js). Every file needs a different name: the page finds them by name.
   juce_add_binary_data(WaverunnerData SOURCES
     data/waverunner.json data/presets.json
-    ui/index.html ui/host.js ui/plugin.css ui/explainer.js
+    ui/index.html ui/host.js ui/plugin.css ui/explainer.js ui/macros.js
     ui/site/base.css ui/site/logo-font.css ui/site/waverunner.css ui/site/synth-section.html ui/site/explainer.html
     ui/site/waverunner-core.js ui/site/waverunner-synth-ui.js ui/site/waverunner-tables.js
     ui/fonts/figtree.woff2 ui/fonts/dm-serif-display.woff2 ui/fonts/OFL-Figtree.txt ui/fonts/OFL-DMSerifDisplay.txt)
@@ -97,6 +97,7 @@ if(WR_PLUGIN)
 
   target_sources(Waverunner PRIVATE
     src/plugin/Gpx.cpp
+    src/plugin/Macros.cpp
     src/plugin/ParamTable.cpp
     src/plugin/PluginEditor.cpp
     src/plugin/PluginProcessor.cpp

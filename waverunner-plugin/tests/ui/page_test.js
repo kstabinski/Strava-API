@@ -86,7 +86,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
         "Sub & noise sits beside the oscillators, with Analog in it");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
   check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
-  check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb", "the bottom row: Distortion, Chorus, Delay, Reverb");
+  check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
   check(await page.isVisible("#spectrum") && await page.isVisible(".meter"), "spectrum and meter in the header");
   // The header: the route map as tall as the header, unboxed, on the left; the title to its right
   // and the elevation profile under the title.
@@ -174,6 +174,11 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(lv[0] > 0.85 && lv[0] < 0.95 && lv[1] > lv[0] - 0.15 && lv[1] < lv[0], "the meter shows -6 dB left, -12 dB right (" + lv.join(", ") + ")");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[48,67]", "notes from the host light the piano");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67], vels: [0.25, 1] }));
+  const shades = await page.$$eval('.key[data-note="48"], .key[data-note="67"]', (k) => k.map((x) => getComputedStyle(x).backgroundColor));
+  check(shades[0] !== shades[1], "shaded by how hard they were played (" + shades.join(" vs ") + ")");
+  const qw = await page.$eval(".key.white.qw", (k) => [getComputedStyle(k).backgroundColor, getComputedStyle(k).boxShadow]);
+  check(qw[0] === "rgb(233, 220, 203)" && /inset/.test(qw[1]), "the computer keyboard's range is an underline, not a tint");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[67]", "and go out when released");
   const gpxTrack = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "data/waverunner.json"), "utf8")).runs[0].track);
@@ -222,6 +227,61 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
   check(m.filter((x) => x.type === "copy").length === 1 && m.find((x) => x.type === "copy").text === link, "Copy copies the link");
   check(/Link copied/.test(await page.textContent("#race-status")), "the status line confirms the copy");
+
+  console.log("Macros: four knobs, assign mode, and their reach on the knobs they drive");
+  await page.evaluate((t) => window.WaverunnerHost.receive({ type: "macroInfo", targets: t }), require("./macro_targets.js"));
+  const mapped = await page.$$eval(".k-dial[data-param]", (d) => d.map((x) => x.dataset.param));
+  const wanted = Object.keys(require("./macro_targets.js"));
+  const missing = wanted.filter((id) => !mapped.includes(id)), twice = mapped.filter((id, i) => mapped.indexOf(id) !== i);
+  // A synced LFO rate or delay time is a note value, so it can't be a target while synced.
+  const syncedOff = await page.$$eval(".knob", (ks) => ks.filter((k) => /^(Rate|Time)$/.test(k.querySelector(".k-label")?.textContent) && !k.querySelector(".k-dial").dataset.param && (k.closest(".lfo") || k.closest(".fx"))).length);
+  check(twice.length === 0 && missing.length === syncedOff, `every knob a macro can drive is found once (${mapped.length} found; not found: ${missing.join(", ") || "none"})`);
+  check(await page.$$eval("#syn-fx .syn-card.macros .knob.macro", (k) => k.length) === 4, "a Macros card with four knobs, in the effects row");
+  await clearSent();
+  const m1 = await page.locator("#macro-1").boundingBox();
+  await page.mouse.move(m1.x + m1.width / 2, m1.y + m1.height / 2); await page.mouse.down(); await page.mouse.move(m1.x + m1.width / 2, m1.y - 60, { steps: 4 }); await page.mouse.up();
+  m = await sent();
+  const turned = m.filter((x) => x.type === "macro" && x.i === 0).pop();
+  check(turned && turned.value > 0.2 && turned.value < 0.5 && !m.some((x) => x.type === "params"), "turning Macro 1 sends its value (" + (turned && turned.value.toFixed(2)) + "), not a patch");
+  await page.click(".knob.macro >> nth=0 >> .m-assign");
+  check(await page.$eval("main", (e) => e.classList.contains("assigning")) && /Assigning Macro 1/.test(await page.textContent("#race-status")), "clicking Macro 1's name puts it in assign mode, and says how");
+  const cutDial2 = page.locator('.k-dial[data-param="cutoff"]');
+  const cutBefore = await cutDial2.getAttribute("aria-valuenow");
+  const cb = await cutDial2.boundingBox();
+  await clearSent();
+  await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2); await page.mouse.down(); await page.mouse.move(cb.x + cb.width / 2, cb.y + cb.height / 2 - 45, { steps: 5 }); await page.mouse.up();
+  m = await sent();
+  const amtMsg = m.filter((x) => x.type === "macroAmt").pop();
+  check(amtMsg && amtMsg.i === 0 && amtMsg.id === "cutoff" && Math.abs(amtMsg.amt - 0.25) < 0.02, "dragging Cutoff sets how far Macro 1 moves it (" + JSON.stringify(amtMsg) + ")");
+  check(await cutDial2.getAttribute("aria-valuenow") === cutBefore && !m.some((x) => x.type === "params"), "and leaves Cutoff's own setting alone");
+  check((await page.$eval('.k-dial[data-param="cutoff"] .k-mod', (p) => p.getAttribute("d"))).length > 10, "Cutoff shows the macro's reach");
+  check(/^M1 \+2[45]%$/.test(await page.$eval('.k-dial[data-param="cutoff"]', (d) => d.closest(".knob").querySelector(".k-out").textContent)), "and the amount while assigning");
+  const octDial = page.locator("#syn-oscs .osc >> nth=0 >> .k-dial >> nth=2");
+  const octBefore = await octDial.getAttribute("aria-valuenow");
+  const ob = await octDial.boundingBox();
+  await page.mouse.move(ob.x + ob.width / 2, ob.y + ob.height / 2); await page.mouse.down(); await page.mouse.move(ob.x + ob.width / 2, ob.y - 60, { steps: 3 }); await page.mouse.up();
+  check(await octDial.getAttribute("aria-valuenow") === octBefore && /smooth knobs/.test(await page.textContent("#race-status")), "a stepped knob (Oct) can't be assigned, and isn't moved either");
+  await clearSent();
+  await cutDial2.dblclick();
+  m = await sent();
+  check(m.some((x) => x.type === "macroAmt" && x.id === "cutoff" && x.amt === 0) && !(await page.$('.k-dial[data-param="cutoff"] .k-mod')), "double-clicking removes it");
+  await page.keyboard.press("Escape");
+  check(!(await page.$eval("main", (e) => e.classList.contains("assigning"))), "Escape ends assign mode");
+  check(/Hz$/.test(await page.$eval('.k-dial[data-param="cutoff"]', (d) => d.closest(".knob").querySelector(".k-out").textContent)), "and Cutoff shows its own value again");
+  // From the plugin: the assignments (as saved in the project) and the macros' values.
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "res", amt: 0.5 }], [], [{ id: "res", amt: -0.2 }], []]) }));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0.5, 0, 0.25, 0] }));
+  check(await page.getAttribute("#macro-3", "aria-valuetext") === "25%", "the macros' values come from the plugin (automation)");
+  check(await page.textContent(".knob.macro >> nth=0 >> .m-count") === "1" && await page.textContent(".knob.macro >> nth=1 >> .m-count") === ""
+        && /drives 1 knob\)/.test(await page.getAttribute(".knob.macro >> nth=0 >> .m-assign", "title")), "each macro shows how many knobs it drives");
+  check(await page.$('.k-dial[data-param="res"] .k-moddot') && !(await page.$('.k-dial[data-param="cutoff"] .k-mod')), "the plugin's assignments show on the knobs");
+  // The synth rebuilds its controls when the layout changes (here, LFO 1 synced): the knobs are found again.
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, lfo: host.lfo.map((l, i) => (i ? l : { ...l, sync: true })) }));
+  await page.waitForTimeout(50);
+  check(await page.$('.k-dial[data-param="res"] .k-mod') && !(await page.$('.k-dial[data-param="lfo1Rate"]')) && await page.$('.k-dial[data-param="lfo2Rate"]'),
+        "after a rebuild the knobs are found again (and a synced LFO rate isn't a target)");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
 
   console.log("Grain runs to the whole run; the map and profile mark where the stretch starts");
   const grainOut = () => page.$$eval("#syn-global-knobs .knob", (ks) => ks.find((k) => k.querySelector(".k-label").textContent === "Grain").querySelector(".k-out").textContent);

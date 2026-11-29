@@ -28,11 +28,14 @@ class ParamTable {
 public:
     static const ParamTable& get();
     const std::vector<ParamDef>& defs() const { return defs_; }
-    juce::AudioProcessorValueTreeState::ParameterLayout layout() const;
+    juce::AudioProcessorValueTreeState::ParameterLayout layout() const;   // the patch's, then the macros
+    // Parameter i's range and knob curve (safe on the audio thread).
+    const juce::NormalisableRange<float>& range(size_t i) const { return ranges_[i]; }
 
 private:
     ParamTable();
     std::vector<ParamDef> defs_;
+    std::vector<juce::NormalisableRange<float>> ranges_;
 };
 
 // Fast reads on the audio thread: the raw values, in table order.

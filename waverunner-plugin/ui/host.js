@@ -128,7 +128,9 @@
 
   // ---- notes from Ableton on the piano --------------------------------------------------------
   let lit = new Set();
-  function showKeys(notes) {
+  function showKeys(notes, vels) {
+    // How hard each was played shades it (the website's --v, as for keys played in the window).
+    notes.forEach((n, i) => { const k = document.querySelector(`.key[data-note="${n}"]`); if (k) k.style.setProperty("--v", vels && vels[i] != null ? vels[i] : 1); });
     const now = new Set(notes);
     for (const n of lit) if (!now.has(n)) { const k = document.querySelector(`.key[data-note="${n}"]`); if (k) k.classList.remove("midi"); }
     for (const n of now) if (!lit.has(n)) { const k = document.querySelector(`.key[data-note="${n}"]`); if (k) k.classList.add("midi"); }
@@ -275,6 +277,15 @@
     dot.setAttribute("cx", x0); dot.setAttribute("cy", y0);
   }
 
+  // Small pictures of the effects (44 x 32): a softly clipped wave, two detuned waves, a note and
+  // its fading echoes, a hit and its dense decaying tail.
+  const FX_PICTURES = {
+    Distortion: `<path class="fx-faint" d="M2 16C7 -2 15 -2 20 16S33 34 42 16"/><path d="M2 16C5 7 8 6 11 6H15C17 6 18 9 20 16S25 26 28 26H31C35 26 38 24 42 16"/>`,
+    Chorus: `<path d="M2 16C7 4 15 4 20 16S33 28 42 16"/><path class="fx-faint" d="M5 16C10 5 18 5 23 16S36 27 42 18"/>`,
+    Delay: `<path d="M4 28V6"/><path d="M15 28V12" opacity=".7"/><path d="M26 28V17" opacity=".45"/><path d="M37 28V21" opacity=".25"/><path class="fx-faint" d="M2 28H42"/>`,
+    Reverb: `<path d="M4 28V5"/><path class="fx-faint" d="M7 28V9M9 28V11M11 28V13M13 28V15M15 28V17M17 28V18.5M19 28V20M21 28V21.3M23 28V22.4M25 28V23.4M27 28V24.2M29 28V25M31 28V25.6M33 28V26.2M35 28V26.6M37 28V27M39 28V27.3"/><path class="fx-faint" d="M2 28H42"/>`,
+  };
+
   // ---- the plugin's layout of the website's synth ---------------------------------------------
   // Sub & noise sits beside the oscillators as a column, with Analog (oscillator drift) in it,
   // which leaves the bottom row for the four effects. The synth rebuilds its controls whenever a
@@ -307,10 +318,42 @@
     primary("#syn-mods .syn-card.env", "Amount");
     primary("#syn-mods .syn-card.lfo", "Amount");
     primary("#syn-fx > .syn-card.fx", "Mix");
+    // The effects, in the order the sound goes through them: each card's switch is a light in front
+    // of its name (the name switches it too), and a small picture of what it does sits before its
+    // knobs. (Chevrons between the cards, in plugin.css, show the chain.)
+    document.querySelectorAll("#syn-fx > .syn-card.fx").forEach((c) => {
+      const head = c.querySelector(".card-head"), h = head && head.querySelector("h3"), on = head && head.querySelector(".picks .tog");
+      if (!h || !on || c.dataset.fx) return;
+      c.dataset.fx = h.textContent.trim();
+      on.classList.add("fx-pow");
+      h.before(on);
+      h.addEventListener("click", () => on.click());
+      const pic = FX_PICTURES[c.dataset.fx];
+      if (pic) c.querySelector(".knobs").insertAdjacentHTML("afterbegin", `<svg class="fx-pic" viewBox="0 0 44 32" aria-hidden="true">${pic}</svg>`);
+    });
+    // The envelopes and LFO shapes stretch to their card's width: the dot is scaled back to a circle.
+    const stretch = (sel, vw, vh) => document.querySelectorAll(sel).forEach((g) => {
+      g.setAttribute("preserveAspectRatio", "none");
+      const w = g.clientWidth, h = g.clientHeight;
+      if (w && h) { const sx = w / vw, sy = h / vh; g.style.setProperty("--dot-x", (Math.min(sx, sy) / sx).toFixed(3)); g.style.setProperty("--dot-y", (Math.min(sx, sy) / sy).toFixed(3)); }
+    });
+    stretch("#synth .envg", 200, 52);
+    stretch("#synth .lfog", 120, 44);
+    // Each LFO card wears the color of what it modulates.
+    document.querySelectorAll("#synth .syn-card.lfo").forEach((c) => {
+      const sel = [...c.querySelectorAll(".card-head select")].find((x) => [...x.options].some((o) => o.value === "cutoff"));
+      if (sel) c.dataset.dest = sel.value;
+    });
+    // The macros: a card at the end of the effects row, and which knob is which parameter.
+    if (window.WaverunnerMacros) { window.WaverunnerMacros.mount($("syn-fx")); window.WaverunnerMacros.map(); }
     // Master sits with the output: beside the level meter.
     const master = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Master");
     if (master) $("master-slot").replaceChildren(master);
   }
+
+  // An LFO's target changing recolors its card (the synth doesn't rebuild for that).
+  document.addEventListener("change", (e) => { const c = e.target.closest && e.target.closest(".syn-card.lfo"); if (c && e.target.tagName === "SELECT") relayout(); });
+  window.addEventListener("resize", () => requestAnimationFrame(relayout));
 
   // ---- fit the window -------------------------------------------------------------------------
   // The synth is laid out at the website's desktop width (1180 px, plugin.css) and scaled to fill
@@ -331,7 +374,14 @@
   let pendingRace = first("race") || null;
   function fromPlugin(m) {
     if (!m || typeof m !== "object") return;
-    if (m.type === "state") { if (host.onState) host.onState(m); showKeys(m.notes || []); if (m.spec) showOutput(m.spec, m.peak || [0, 0]); }
+    if (m.type === "state") {
+      if (host.onState) host.onState(m);
+      showKeys(m.notes || [], m.vels);
+      if (m.spec) showOutput(m.spec, m.peak || [0, 0]);
+      if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros);
+    }
+    else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
+    else if (m.type === "macroMap") { if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
@@ -443,6 +493,9 @@
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
       await load("explainer.js");
+      await load("macros.js");
+      window.WaverunnerMacros.setSend(toPlugin);
+      host.say = say;
       const data = await (await fetch("waverunner.json")).json();
       runs = data.runs.map((r) => ({ ...r, track: W().decodeTrack(r.track) }));
       fillRaces();
