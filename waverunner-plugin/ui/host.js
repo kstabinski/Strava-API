@@ -104,6 +104,7 @@
     fillRaces();
     say("");
     window.dispatchEvent(new CustomEvent("waverunner:run", { detail: run }));
+    setProfile(run);
   }
   function say(text, error) {
     const s = $("race-status");
@@ -119,6 +120,73 @@
     for (const n of now) if (!lit.has(n)) { const k = document.querySelector(`.key[data-note="${n}"]`); if (k) k.classList.add("midi"); }
     lit = now;
   }
+
+  // ---- the route band: the run's elevation profile with the grain window --------------------------
+  // The whole run, start to finish, as height over distance. The stretch the road oscillators are
+  // built from (Position and Grain, after modulation) is lit amber, and the dot marks Position, the
+  // same spot as the dot on the map. Redrawn whenever the synth reports a new position or grain.
+  const profile = { run: null, d: null, a: null, lo: 0, hi: 1, total: 0, flat: false };
+  function setProfile(run) {
+    if (!run.raw) run.raw = W().resample(run.track.lat, run.track.lng, run.track.alt);
+    const r = run.raw, N = 600, d = new Float64Array(N), a = new Float64Array(N);
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < N; i++) {
+      const j = Math.round((i / (N - 1)) * (r.n - 1));
+      d[i] = r.u[j] / r.total; a[i] = r.A[j];
+      lo = Math.min(lo, a[i]); hi = Math.max(hi, a[i]);
+    }
+    const flat = run.track.hasEle === false || hi - lo < 0.5;
+    if (hi - lo < 8) { const mid = (hi + lo) / 2; lo = mid - 4; hi = mid + 4; }   // don't blow up GPS noise on a flat run
+    Object.assign(profile, { run, d, a, lo, hi, total: r.total, flat });
+    $("elev-range").textContent = flat ? "no elevation in this file" : `${Math.round(Math.min(...a))}\u2013${Math.round(Math.max(...a))} m`;
+    drawProfile();
+  }
+  function niceStep(km) {
+    for (const s of [0.5, 1, 2, 5, 10, 20, 50, 100]) if (km / s <= 6) return s;
+    return 200;
+  }
+  function drawProfile() {
+    const cv = $("profile"), p = profile;
+    if (!cv || !p.run) return;
+    const box = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(box.width * dpr)), H = Math.max(1, Math.round(box.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext("2d"), k = W / cv.clientWidth;   // canvas pixels per CSS pixel
+    g.setTransform(k, 0, 0, k, 0, 0);
+    const w = cv.clientWidth, h = cv.clientHeight, top = 8, axis = 15, base = h - axis;
+    const view = window.waverunnerSynthView || { pos: 0.35, grain: 0.05 };
+    const gw = Math.min(1, view.grain), s = view.pos * (1 - gw), e = s + gw;
+    const x = (f) => f * w, y = (v) => (p.flat ? base - (base - top) * 0.18 : base - ((v - p.lo) / (p.hi - p.lo)) * (base - top));
+    g.clearRect(0, 0, w, h);
+    const curve = () => { g.beginPath(); for (let i = 0; i < p.d.length; i++) { const X = x(p.d[i]), Y = y(p.a[i]); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } };
+    const area = () => { curve(); g.lineTo(w, base); g.lineTo(0, base); g.closePath(); };
+    // The whole run, quietly.
+    area(); g.fillStyle = "rgba(194,171,148,0.10)"; g.fill();
+    curve(); g.strokeStyle = "rgba(194,171,148,0.5)"; g.lineWidth = 1.25; g.stroke();
+    // The grain window: a lit column, and the stretch of road inside it in amber.
+    g.save();
+    g.beginPath(); g.rect(x(s), 0, Math.max(1, x(e) - x(s)), base); g.clip();
+    g.fillStyle = "rgba(224,138,60,0.07)"; g.fillRect(0, 0, w, base);
+    area(); g.fillStyle = "rgba(224,138,60,0.32)"; g.fill();
+    curve(); g.strokeStyle = "#e08a3c"; g.lineWidth = 2; g.stroke();
+    g.restore();
+    g.strokeStyle = "rgba(224,138,60,0.55)"; g.lineWidth = 1;
+    for (const f of [s, e]) { g.beginPath(); g.moveTo(Math.round(x(f)) + 0.5, top - 4); g.lineTo(Math.round(x(f)) + 0.5, base); g.stroke(); }
+    // Position: the same spot as the dot on the map.
+    let i = 0; while (i < p.d.length - 1 && p.d[i] < view.pos) i++;
+    g.fillStyle = "#f3e6d6"; g.beginPath(); g.arc(x(view.pos), y(p.a[i]), 3.2, 0, Math.PI * 2); g.fill();
+    // Distance along the bottom.
+    const km = p.total / 1000, step = niceStep(km);
+    g.fillStyle = "#937c66"; g.strokeStyle = "rgba(147,124,102,0.45)"; g.font = "11px ui-monospace, 'SF Mono', Menlo, Consolas, monospace"; g.textBaseline = "alphabetic";
+    g.beginPath(); g.moveTo(0, base + 0.5); g.lineTo(w, base + 0.5); g.stroke();
+    for (let t = step; t < km - step * 0.3; t += step) {
+      const X = Math.round(x(t / km)) + 0.5;
+      g.beginPath(); g.moveTo(X, base); g.lineTo(X, base + 3); g.stroke();
+      const label = (step < 1 ? t.toFixed(1) : String(t)) + (t === step ? " km" : "");
+      g.textAlign = "center"; g.fillText(label, X, h - 2);
+    }
+  }
+  window.addEventListener("waverunner:synth", () => drawProfile());
 
   // ---- the output: spectrogram and level meter --------------------------------------------------
   // The spectrogram scrolls right to left, low notes at the bottom; brighter is louder. The meter
@@ -239,9 +307,15 @@
       // readout (instead of the website's "What do these do?"), and the output's spectrogram and
       // meter on the right.
       document.querySelector(".syn-title-row h2").after($("race-tools"));
-      const info = document.querySelector(".syn-info");
-      if (info) info.replaceWith($("race-status")); else document.querySelector(".syn-sub-row").appendChild($("race-status"));
-      document.querySelector(".syn-head").appendChild($("output"));
+      // The route band takes the map and the position readout; the global knobs sit beside it with
+      // the status line under them; the website's "What do these do?" isn't shown.
+      const head = document.querySelector(".syn-head");
+      $("rb-map").appendChild($("syn-map"));
+      $("rb-caption").prepend($("syn-readout"));
+      head.appendChild($("route-band"));
+      head.appendChild($("race-status"));
+      head.appendChild($("output"));
+      document.querySelector(".syn-info")?.remove();
       $("output").hidden = false;
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
@@ -255,6 +329,7 @@
       const synStatus = $("syn-status");
       new MutationObserver(() => { if (synStatus.textContent) say(synStatus.textContent); }).observe(synStatus, { childList: true, characterData: true, subtree: true });
       new ResizeObserver(queueFit).observe(document.querySelector("main"));
+      new ResizeObserver(() => drawProfile()).observe($("profile"));
       relayout();
       new MutationObserver(relayout).observe($("syn-fx"), { childList: true });
       queueFit();

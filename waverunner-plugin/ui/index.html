@@ -19,9 +19,20 @@
     <button type="button" id="paste" title="Load a patch from a Waverunner link you've copied">Paste link</button>
   </div>
   <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
+  <div class="route-band" id="route-band">
+    <div class="rb-map" id="rb-map"></div>
+    <div class="rb-profile">
+      <canvas id="profile" role="img" aria-label="Elevation profile of the run, with the stretch the oscillators are built from highlighted"></canvas>
+      <div class="rb-caption" id="rb-caption"><span class="rb-elev" id="elev-range"></span></div>
+    </div>
+  </div>
   <div class="output" id="output" hidden>
-    <canvas id="spectro" width="560" height="176" role="img" aria-label="Spectrogram of the output: time left to right, pitch bottom to top"></canvas>
-    <div class="meter" role="img" aria-label="Output level"><i id="meter-l"></i><i id="meter-r"></i></div>
+    <div class="spectro-wrap">
+      <canvas id="spectro" width="440" height="220" role="img" aria-label="Spectrogram of the output: time left to right, pitch bottom to top"></canvas>
+      <span class="sg" style="--f:.188"><b>100</b></span><span class="sg" style="--f:.548"><b>1k</b></span><span class="sg" style="--f:.908"><b>10k</b></span>
+    </div>
+    <div class="meter" role="img" aria-label="Output level"><i id="meter-l"></i><i id="meter-r"></i>
+      <span class="mt" style="--d:0">0</span><span class="mt" style="--d:.2">12</span><span class="mt" style="--d:.4">24</span><span class="mt" style="--d:.8">48</span></div>
   </div>
   <div id="synth-slot"></div>
 </main>

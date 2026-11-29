@@ -74,12 +74,23 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb", "the bottom row: Distortion, Chorus, Delay, Reverb");
   check(await page.isVisible("#spectro") && await page.isVisible(".meter"), "spectrogram and meter in the header");
+  // The route band: the map, the readout and the elevation profile, with the grain window lit.
+  check(await page.$eval("#route-band", (b) => !!b.querySelector("#syn-map") && !!b.querySelector("#syn-readout") && !!b.querySelector("#profile")), "the route band holds the map, readout and profile");
+  check(/^\d+\u2013\d+ m$/.test(await page.textContent("#elev-range")), "the band shows the run's elevation range: " + await page.textContent("#elev-range"));
+  // Where the amber (the grain window) is on the profile, as a fraction of its width.
+  const litAt = () => page.$eval("#profile", (c) => {
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let sx = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 110 && d[i + 1] < 160 && d[i + 2] < 90) { sx += (i / 4) % c.width; n++; }
+    return n ? sx / n / c.width : -1;
+  });
   const fits = await page.evaluate(() => document.querySelector("main").getBoundingClientRect().bottom <= innerHeight + 1);
   check(fits, "the whole synth fits the window without scrolling");
   check((await sent()).some((m) => m.type === "params"), "sends its patch to the plugin on start");
   check((await page.$$eval("#syn-preset option", (o) => o.map((x) => x.textContent))).includes("Mine"), "user presets come from the plugin");
   await page.waitForFunction(() => /^\(\d+\.\d\d to \d+\.\d\d km\) of 42\.1 km \[grain [\d.]+ (km|m)\]$/.test(document.querySelector("#syn-readout").textContent));
   check(true, "readout");
+  const lit1 = await litAt();
+  check(lit1 > 0.36 && lit1 < 0.46, "the grain window sits at Position 42% on the profile (" + lit1.toFixed(3) + ")");
 
   console.log("Playing and turning knobs sends messages to the plugin");
   await clearSent();
@@ -121,6 +132,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const moved = await page.waitForFunction(() => /^\(32\.0\d to 34\.1\d km\)/.test(document.querySelector("#syn-readout").textContent), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(moved, "engine state moves the readout: " + await page.textContent("#syn-readout"));
+  const lit2 = await litAt();
+  check(lit2 > 0.76 && lit2 < 0.84, "and the grain window follows the engine's position to 80% (" + lit2.toFixed(3) + ")");
   // The spectrogram and meter draw what the plugin sends.
   for (let f = 0; f < 30; f++)
     await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
@@ -136,7 +149,11 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const gpxTrack = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "data/waverunner.json"), "utf8")).runs[0].track);
   await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Morning Run", km: 16.2, track }), gpxTrack);
   check(await page.inputValue("#race") === "gpx", "a loaded GPX shows in the race picker");
+  check(/^\d+\u2013\d+ m$/.test(await page.textContent("#elev-range")), "the GPX's elevation range shows");
   check((await page.textContent("#race option[value=gpx]")).startsWith("Your GPX: Morning Run"), "with its name");
+  const flatTrack = JSON.parse(gpxTrack); flatTrack.alt = flatTrack.alt.map(() => 0); flatTrack.hasEle = false;
+  await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "No hills", km: 16.2, track }), JSON.stringify(flatTrack));
+  check(await page.textContent("#elev-range") === "no elevation in this file", "a GPX without elevation says so");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "status", text: "That file isn't valid GPX.", error: true }));
   check(await page.textContent("#race-status") === "That file isn't valid GPX.", "plugin messages show in the status line");
 
