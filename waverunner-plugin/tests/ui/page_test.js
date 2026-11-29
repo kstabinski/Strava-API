@@ -283,6 +283,23 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
 
+  console.log("The effects' pictures follow their settings");
+  const pics = () => page.$$eval("#syn-fx .fx-pic", (p) => p.map((x) => x.innerHTML));
+  const before = await pics();
+  check(before.length === 4 && before.every((h) => h.length > 40), "each effect has a picture");
+  const fxp = JSON.parse(JSON.stringify(host.fx));
+  Object.assign(fxp.dist, { drive: 0.95 }); Object.assign(fxp.chorus, { depth: 0.9 }); Object.assign(fxp.delay, { fb: 0.8, pingpong: true }); Object.assign(fxp.reverb, { size: 0.1 });
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, fx: fxp }));
+  await page.waitForTimeout(60);
+  const after = await pics();
+  check(after.every((h, i) => h !== before[i]), "and all four redraw when their settings change (automation here)");
+  const revKnob = page.locator("#syn-fx .syn-card.fx >> nth=3 >> .k-dial >> nth=0");
+  const rb = await revKnob.boundingBox(), revBefore = (await pics())[3];
+  await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2); await page.mouse.down(); await page.mouse.move(rb.x + rb.width / 2, rb.y - 40, { steps: 3 }); await page.mouse.up();
+  await page.waitForTimeout(60);
+  check((await pics())[3] !== revBefore, "and as a knob is turned (Reverb size)");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+
   console.log("Grain runs to the whole run; the map and profile mark where the stretch starts");
   const grainOut = () => page.$$eval("#syn-global-knobs .knob", (ks) => ks.find((k) => k.querySelector(".k-label").textContent === "Grain").querySelector(".k-out").textContent);
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, pos: 0.5, grain: 1 }));

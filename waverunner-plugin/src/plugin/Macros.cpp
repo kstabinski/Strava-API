@@ -54,14 +54,14 @@ void Macros::clear() {
 void Macros::apply(Params& p) const {
     std::array<float, kCount> v{};
     bool any = false;
-    for (size_t m = 0; m < kCount; ++m) { v[m] = raw_[m]->load(std::memory_order_relaxed); any = any || v[m] != 0; }
+    for (size_t m = 0; m < kCount; ++m) { v[m] = raw_[m]->load(std::memory_order_relaxed); any = any || !juce::exactlyEqual(v[m], 0.0f); }
     if (!any) return;
     const auto& table = ParamTable::get();
     const auto& defs = table.defs();
     for (size_t i = 0; i < defs_; ++i) {
         float sum = 0;
         for (size_t m = 0; m < kCount; ++m) sum += v[m] * amt_[i * kCount + m].load(std::memory_order_relaxed);
-        if (sum == 0) continue;
+        if (juce::exactlyEqual(sum, 0.0f)) continue;   // no macro drives this one
         const auto& range = table.range(i);
         const float base = juce::jlimit(defs[i].min, defs[i].max, float(defs[i].get(p)));
         const float n = juce::jlimit(0.0f, 1.0f, range.convertTo0to1(base) + sum);
@@ -75,7 +75,7 @@ Json Macros::toJson() const {
     for (size_t m = 0; m < kCount; ++m) {
         Json list = Json::array();
         for (size_t i = 0; i < defs_; ++i)
-            if (const float a = amt_[i * kCount + m].load(); a != 0) {
+            if (const float a = amt_[i * kCount + m].load(); !juce::exactlyEqual(a, 0.0f)) {
                 Json t = Json::object();
                 t.set("id", defs[i].id.toStdString());
                 t.set("amt", double(a));

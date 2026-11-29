@@ -33,7 +33,7 @@
     siteUrl: "https://kevinstabinski.com/waverunner.html",
     grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
     send(m) {
-      if (m.type === "params") { const { cap, ...p } = m.p; lastPatch = p; toPlugin({ type: "params", json: JSON.stringify(m.p) }); }
+      if (m.type === "params") { const { cap, ...p } = m.p; lastPatch = p; queuePictures(); toPlugin({ type: "params", json: JSON.stringify(m.p) }); }
       else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
     },
     storage: {
@@ -277,14 +277,64 @@
     dot.setAttribute("cx", x0); dot.setAttribute("cy", y0);
   }
 
-  // Small pictures of the effects (44 x 32): a softly clipped wave, two detuned waves, a note and
-  // its fading echoes, a hit and its dense decaying tail.
+  // Small pictures of the effects (44 x 32), drawn from their own settings, so they change as the
+  // knobs turn: Distortion's wave squares off with Drive and rounds again as Tone comes down, with
+  // the clean wave faint behind and Mix blending the two; Chorus's second voice spreads from the
+  // first with Depth, drifts with Rate and strengthens with Mix; Delay's echoes are spaced by Time
+  // (or the synced note value, at 120 BPM), fade by Feedback and start at Mix, bouncing above and
+  // below the line when Ping-pong is on; Reverb's tail lengthens with Size, falls faster with
+  // Damping and rises with Mix.
+  const line = (pts) => pts.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join("");
+  const N = 64, X = (i) => 2 + (40 * i) / (N - 1), clamp01 = (v) => Math.min(1, Math.max(0, +v || 0));
+  const DIV_BEATS = (d) => { const m = /^1\/(\d+)([DT]?)$/.exec(d || ""); if (!m) return 0.5; return (4 / +m[1]) * (m[2] === "D" ? 1.5 : m[2] === "T" ? 2 / 3 : 1); };
   const FX_PICTURES = {
-    Distortion: `<path class="fx-faint" d="M2 16C7 -2 15 -2 20 16S33 34 42 16"/><path d="M2 16C5 7 8 6 11 6H15C17 6 18 9 20 16S25 26 28 26H31C35 26 38 24 42 16"/>`,
-    Chorus: `<path d="M2 16C7 4 15 4 20 16S33 28 42 16"/><path class="fx-faint" d="M5 16C10 5 18 5 23 16S36 27 42 18"/>`,
-    Delay: `<path d="M4 28V6"/><path d="M15 28V12" opacity=".7"/><path d="M26 28V17" opacity=".45"/><path d="M37 28V21" opacity=".25"/><path class="fx-faint" d="M2 28H42"/>`,
-    Reverb: `<path d="M4 28V5"/><path class="fx-faint" d="M7 28V9M9 28V11M11 28V13M13 28V15M15 28V17M17 28V18.5M19 28V20M21 28V21.3M23 28V22.4M25 28V23.4M27 28V24.2M29 28V25M31 28V25.6M33 28V26.2M35 28V26.6M37 28V27M39 28V27.3"/><path class="fx-faint" d="M2 28H42"/>`,
+    Distortion: (f) => {
+      const g = 1 + 11 * Math.pow(clamp01(f.drive), 1.3), mix = clamp01(f.mix), k = Math.round((1 - clamp01(f.tone)) * 4);
+      const dry = Array.from({ length: N }, (_, i) => Math.sin((2 * Math.PI * i) / (N - 1)));
+      let wet = dry.map((s) => Math.tanh(g * (s + 0.08)) - Math.tanh(g * 0.08));
+      const peak = Math.max(...wet.map(Math.abs)) || 1;
+      wet = wet.map((v) => v / peak);
+      if (k) wet = wet.map((_, i) => { let sum = 0; for (let j = -k; j <= k; j++) sum += wet[(i + j + N - 1) % (N - 1)]; return sum / (2 * k + 1); });
+      const out = dry.map((s, i) => (1 - mix) * s + mix * wet[i]);
+      return `<path class="fx-faint" d="${line(dry.map((v, i) => [X(i), 16 - v * 12]))}"/><path d="${line(out.map((v, i) => [X(i), 16 - v * 12]))}"/>`;
+    },
+    Chorus: (f) => {
+      const ph = 0.25 + clamp01(f.depth) * 1.6, drift = 1 + Math.log(Math.max(0.05, +f.rate || 0.5) / 0.05) / Math.log(100) * 0.35, mix = clamp01(f.mix);
+      const a = Array.from({ length: N }, (_, i) => [X(i), 16 - 11 * Math.sin((2 * Math.PI * i) / (N - 1))]);
+      const b = Array.from({ length: N }, (_, i) => [X(i), 16 - 11 * Math.sin((2 * Math.PI * i * drift) / (N - 1) + ph)]);
+      return `<path class="fx-faint" d="${line(a)}"/><path d="${line(b)}" style="opacity:${(0.3 + 0.7 * mix).toFixed(2)}"/><path d="${line(a)}" style="opacity:.55"/>`;
+    },
+    Delay: (f) => {
+      const sec = f.sync ? DIV_BEATS(f.div) * 0.5 : Math.max(0.02, +f.time || 0.35);
+      const gap = 3 + 11 * clamp01(Math.log(sec / 0.02) / Math.log(2.4 / 0.02)), fb = Math.min(0.95, Math.max(0, +f.fb || 0)), mix = clamp01(f.mix);
+      const pp = !!f.pingpong, mid = pp ? 16 : 28, full = pp ? 12 : 23;
+      let d = `<path d="M4 ${pp ? 4 : 28}V${pp ? 28 : 5}"/>`, h = full * Math.max(0.12, mix), k = 0;
+      for (let x = 4 + gap; x <= 42 && h > 0.8; x += gap, h *= fb, k++) {
+        const up = !pp || k % 2 === 0;
+        d += `<path d="M${x.toFixed(1)} ${mid}V${(up ? mid - h : mid + h).toFixed(1)}" style="opacity:${Math.max(0.25, 1 - k * 0.12).toFixed(2)}"/>`;
+        if (fb < 0.02) break;
+      }
+      return d + `<path class="fx-faint" d="M2 ${mid}H42"/>`;
+    },
+    Reverb: (f) => {
+      const len = 8 + clamp01(f.size) * 30, fall = 1.6 + clamp01(f.damp) * 4, top = 3 + clamp01(f.mix) * 17;
+      let tail = "";
+      for (let x = 7; x <= Math.min(42, 6 + len); x += 2) tail += `M${x} 28V${(28 - top * Math.exp((-fall * (x - 7)) / len)).toFixed(1)}`;
+      return `<path d="M4 28V5"/>${tail ? `<path class="fx-faint" d="${tail}"/>` : ""}<path class="fx-faint" d="M2 28H42"/>`;
+    },
   };
+  const FX_KEYS = { Distortion: "dist", Chorus: "chorus", Delay: "delay", Reverb: "reverb" };
+  let picsQueued = false;
+  function drawFxPictures() {
+    picsQueued = false;
+    const fx = lastPatch && lastPatch.fx;
+    if (!fx) return;
+    document.querySelectorAll("#syn-fx > .syn-card.fx[data-fx]").forEach((c) => {
+      const svg = c.querySelector(".fx-pic"), draw = FX_PICTURES[c.dataset.fx], f = fx[FX_KEYS[c.dataset.fx]];
+      if (svg && draw && f) svg.innerHTML = draw(f);
+    });
+  }
+  const queuePictures = () => { if (!picsQueued) { picsQueued = true; requestAnimationFrame(drawFxPictures); } };
 
   // ---- the plugin's layout of the website's synth ---------------------------------------------
   // Sub & noise sits beside the oscillators as a column, with Analog (oscillator drift) in it,
@@ -328,9 +378,9 @@
       on.classList.add("fx-pow");
       h.before(on);
       h.addEventListener("click", () => on.click());
-      const pic = FX_PICTURES[c.dataset.fx];
-      if (pic) c.querySelector(".knobs").insertAdjacentHTML("afterbegin", `<svg class="fx-pic" viewBox="0 0 44 32" aria-hidden="true">${pic}</svg>`);
+      if (FX_PICTURES[c.dataset.fx]) c.querySelector(".knobs").insertAdjacentHTML("afterbegin", `<svg class="fx-pic" viewBox="0 0 44 32" aria-hidden="true"></svg>`);
     });
+    queuePictures();
     // The envelopes and LFO shapes stretch to their card's width: the dot is scaled back to a circle.
     const stretch = (sel, vw, vh) => document.querySelectorAll(sel).forEach((g) => {
       g.setAttribute("preserveAspectRatio", "none");
@@ -339,6 +389,7 @@
     });
     stretch("#synth .envg", 200, 52);
     stretch("#synth .lfog", 120, 44);
+    stretch("#synth .fgraph", 400, 120);   // its labels and handle are scaled back the same way (plugin.css)
     // Each LFO card wears the color of what it modulates.
     document.querySelectorAll("#synth .syn-card.lfo").forEach((c) => {
       const sel = [...c.querySelectorAll(".card-head select")].find((x) => [...x.options].some((o) => o.value === "cutoff"));
@@ -382,7 +433,7 @@
     }
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
     else if (m.type === "macroMap") { if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
-    else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); }
+    else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
   }

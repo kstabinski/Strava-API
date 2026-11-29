@@ -19,11 +19,11 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 /* Header. The route map runs the full height on the left, with no box: the run is the first thing
    you see. To its right, the title row (title, race, status, presets), and under it the elevation
    profile with the grain window, the global knobs, and the output's spectrum and meter. */
-.panel.synth { padding: 10px 10px 8px; gap: 8px; }
+.panel.synth { padding: 10px 10px 8px; gap: 6px; }
 .syn-head {
   grid-template-columns: 208px minmax(0, 1fr) auto 262px; gap: 6px 18px; align-items: stretch;
   grid-template-areas: "map title title title" "map prof knobs out";
-  grid-template-rows: auto 104px;
+  grid-template-rows: auto 100px;
 }
 .syn-head-main { display: contents; }
 .syn-sub-row { display: none; }
@@ -182,16 +182,23 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .syn-oscs, .syn-mods, .syn-lfos, .syn-fx { gap: 6px; }
 .syn-card { padding: 5px 7px 6px; gap: 4px; }
 .card-head { min-height: 24px; }   /* the same with or without a menu (menus are 24 px), so every card's body starts level */
-/* Filter: the graph at a size its frequency labels can be read at, and its five knobs in one row
-   beside it. */
-.fbody { grid-template-columns: 236px auto; gap: 10px; align-items: end; }
-.fgraph { width: 236px; height: auto; max-height: none; }
-.fgraph .fg-lab { font-size: 18.5px; }   /* user units: the graph is drawn at 0.59 size, so ~11 px */
-.fbody .knobs { grid-template-columns: repeat(5, 56px); }
-.fbody .knob { width: 56px; }
-/* Envelopes: the shape drawn across the whole card (host.js lets it stretch; the line keeps its
-   width and the dot stays round). */
-.envg { height: 26px; }
+/* Filter: the graph fills the card, with its knobs in two rows beside it (Cutoff, Res, Drive over
+   Key track and Vel). The graph stretches (host.js), with its labels and handle kept their shape
+   and its lines their width. */
+.fbody { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: stretch; }
+.fgraph { width: 100%; height: auto; max-height: none; contain: size; }   /* as tall as the knobs beside it */
+.fgraph path, .fgraph line { vector-effect: non-scaling-stroke; }
+.fgraph text, .fgraph .fg-handle { transform-box: fill-box; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
+.fgraph text { transform-origin: left bottom; font-size: 11px; }
+.fgraph .fg-handle { transform-origin: center; }
+.fbody .knobs { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, auto); row-gap: 0; align-content: space-between; }
+.fbody .k-dial { width: 27px; height: 27px; }
+.fbody .knob.primary .k-dial { width: 29px; height: 29px; }
+.fbody .k-label, .fbody .k-out { line-height: 1.12; }
+.fbody .knob { width: 58px; }
+/* Envelopes: the shape drawn across the whole card at a height it can be read at (host.js lets
+   it stretch; the line keeps its width and the dot stays round). */
+.envg { height: 40px; }
 .envg .viz-line, .envg .viz-fill { vector-effect: non-scaling-stroke; }
 .envg .viz-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
 /* Every menu inside the synth: the header's flat style, with its chevron (the same in every web view). */
@@ -232,7 +239,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    keyboard still plays (Z/X move the octave, C/V the velocity). */
 .syn-play { gap: 0; }
 .syn-play > .row, #syn-status { display: none; }
-.keys { height: 46px; }
+.keys { height: 42px; }
 .key.white span { font-size: 11px; }
 
 /* Notes held in Ableton light up the piano, shaded by how hard they were played (as keys played in
@@ -260,7 +267,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .k-out { font-size: 11.5px; }
 .syn-card h3, .osc .pow { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
 
-.panel.synth { background: transparent; border: 0; padding: 2px 0 4px; gap: 12px; }
+.panel.synth { background: transparent; border: 0; padding: 2px 0 4px; gap: 10px; }
 .osc, .syn-card { background: var(--bg-raise); }
 .syn-lfos { margin-top: 6px; }
 /* Knob rows line up along their labels, whatever the dial size. */
@@ -342,7 +349,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .syn-card.fx .picks .tog { padding: 1px 6px; font-size: 11px; }
 .syn-card.fx > .knobs { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 0; }
 .syn-card.fx .knob { width: 48px; flex: none; }
-.fx-pic { flex: none; align-self: center; width: 38px; height: 28px; margin: 0 2px 10px 0; overflow: visible; }
+.fx-pic { flex: none; align-self: center; width: 44px; height: 32px; margin: 0 0 8px 0; overflow: visible; }
 .fx-pic path { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fx-pic .fx-faint { stroke: var(--ink-faint); stroke-width: 1.2; }
 .syn-card.fx.off .fx-pic { opacity: .4; }
