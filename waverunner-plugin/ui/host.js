@@ -254,6 +254,16 @@
     const card = document.querySelector("#syn-oscs > .subnoise");
     const analog = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Analog");
     if (card && analog) card.querySelector(".knobs").appendChild(analog);
+    // Each card's main control is drawn a size up.
+    const primary = (scope, label) => document.querySelectorAll(scope).forEach((card) => {
+      const k = [...card.querySelectorAll(".knob")].find((x) => x.querySelector(".k-label")?.textContent === label);
+      if (k) k.classList.add("primary");
+    });
+    primary("#syn-oscs > .osc", "Level");
+    primary("#syn-mods .syn-card.filter", "Cutoff");
+    primary("#syn-mods .syn-card.env", "Amount");
+    primary("#syn-mods .syn-card.lfo", "Amount");
+    primary("#syn-fx > .syn-card.fx", "Mix");
     // Master sits with the output: beside the level meter.
     const master = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Master");
     if (master) $("master-slot").replaceChildren(master);

@@ -35,7 +35,6 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-title-row h2 {
   font-family: "Nasalization", "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
   text-transform: uppercase; letter-spacing: .07em; font-size: 1.25rem; line-height: 1; color: var(--ink);
-  text-shadow: 0 0 14px rgba(224, 138, 60, .35);
 }
 .knob.big { width: 56px; }
 .knob.big .k-dial { width: 40px; height: 40px; }
@@ -122,14 +121,13 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .fgraph { max-height: 62px; }
 .envg { height: 22px; }
 /* Filter: the five knobs in one row beside the graph, so the card is about half as tall. */
-.fbody .knobs { grid-template-columns: repeat(5, 48px); }
-.fbody .knob { width: 48px; }
+.fbody .knobs { grid-template-columns: repeat(5, 56px); }
+.fbody .knob { width: 56px; }
 
 /* Sub & noise (with Analog): a column beside the oscillators, spanning both rows. */
 .syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; align-content: start; }
 .syn-oscs > .subnoise .knobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: 10px 0; }
 .syn-oscs > .subnoise .knob { width: 46px; }
-.syn-oscs > .subnoise h3 { font-size: 12px; }
 .lfog { max-height: 34px; }
 /* LFOs: Sync and Trig stacked beside the shape and knobs, instead of a row of their own. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
@@ -141,7 +139,8 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
    keyboard still plays (Z/X move the octave, C/V the velocity). */
 .syn-play { gap: 0; }
 .syn-play > .row, #syn-status { display: none; }
-.keys { height: 50px; }
+.keys { height: 46px; }
+.key.white span { font-size: 11px; }
 
 /* Notes held in Ableton light up the piano. */
 .key.midi.white { background: color-mix(in oklab, var(--accent) 80%, #e9dccb); }
@@ -153,3 +152,34 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
   color: var(--ink); font-size: 1.2rem; pointer-events: none;
 }
 .drop-hint[hidden] { display: none; }
+
+/* ---- Foundations: one type scale, one surface system, one spacing rhythm --------------------
+   Type: knob labels 11 px, values 11.5 px (mono, they're measurements), card titles 13 px.
+   Surfaces: the window's background; cards raised a step on it (no outer panel around them);
+   the displays inside cards sunk below, like screens.
+   Rhythm: 6 px inside a group, 12 px between groups (header, sources, shaping, movement,
+   effects, piano). */
+.k-label { font-size: 11px; letter-spacing: .02em; }
+.osc .k-label, .syn-card.env .k-label { letter-spacing: 0; }
+.k-out { font-size: 11.5px; }
+.syn-card h3, .osc .pow { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
+
+.panel.synth { background: transparent; border: 0; padding: 2px 0 4px; gap: 12px; }
+.osc, .syn-card { background: var(--bg-raise); }
+.syn-lfos { margin-top: 6px; }
+/* Knob rows line up along their labels, whatever the dial size. */
+.knobs, .osc .knobs, .fbody .knobs { align-items: end; }
+
+/* Each card's main control is a size up: oscillator Level, Cutoff, the mod envelope's and
+   LFOs' Amount, the effects' Mix. */
+.knob.primary .k-dial { width: 36px; height: 36px; }
+.knob.primary .k-label { color: var(--ink); }
+
+/* Switched off: the dials and waves step back, the words stay readable. */
+.osc.off { opacity: 1; }
+.osc.off .k-dial, .osc.off .scope { opacity: .38; }
+.osc.off .k-label, .osc.off .k-out, .osc.off .osc-sub { color: var(--ink-faint); }
+.syn-card.off .knobs, .syn-card.off .fx-graph { opacity: 1; }
+.syn-card.off .k-dial { opacity: .38; }
+.syn-card.off .k-label, .syn-card.off .k-out { color: var(--ink-faint); }
+
