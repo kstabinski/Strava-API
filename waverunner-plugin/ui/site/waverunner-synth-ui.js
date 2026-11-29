@@ -30,7 +30,7 @@
   if (HOST && HOST.macroDests) DESTS.push(["m1", "Macro 1"], ["m2", "Macro 2"], ["m3", "Macro 3"], ["m4", "Macro 4"]);
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
-    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Pace"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
+    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
   const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"],
     ["notch", "Notch 12"], ["comb", "Comb"], ["formant", "Formant"], ["off", "Off"]];
   const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];   // as in the engine: A E I O U
@@ -38,10 +38,9 @@
   const VOICES = [["8", "8 voices"], ["6", "6 voices"], ["4", "4 voices"], ["mono", "Mono"], ["legato", "Legato"]];
   // The activity's own readings as LFO shapes: the whole activity, start to finish, as one cycle.
   // Grade (how steep) comes from the elevation, so every activity with elevation has it.
-  const METRICS = { hr: { name: "Heart rate", color: "--hr" }, cad: { name: "Cadence", color: "--cad" }, pace: { name: "Pace", color: "--pace" },
+  const METRICS = { hr: { name: "Heart rate", color: "--hr" }, cad: { name: "Cadence", color: "--cad" }, pace: { name: "Speed", color: "--pace" },
     pwr: { name: "Power", color: "--pwr" }, grade: { name: "Grade", color: "--grade" } };
-  // Pace reads as Speed on a ride (it's the same curve: faster is higher).
-  const metricName = (k) => (k === "pace" && run && run.kind === "ride" ? "Speed" : METRICS[k].name);
+  const metricName = (k) => METRICS[k].name;
   // Phones and small laptops: fewer voices, so heavy patches don't crackle.
   const LOW_POWER = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
 

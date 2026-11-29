@@ -53,7 +53,7 @@
     "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the project's tempo.",
     "l.RateSync": SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
-    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, pace (speed on a ride), power or the grade over the whole activity.",
+    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
     "l.Sync": "Locks the rate to the project's tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
@@ -74,6 +74,8 @@
     "x.Reverb.Damp": "How quickly the high frequencies die away in the tail.",
     "x.Reverb.Mix": MIX,
     "x.pow": "Switches this effect on or off. Drag the card by its name to change where it sits in the chain.",
+    // The header
+    route3d: "The activity in 3D, at its real elevation (flat ones raised up to 10x), with the section Position and Grain pick lit. Drag to turn or tilt it; double-click puts it back.",
     // Macros
     macro: "Turns every knob this macro is assigned to, by the amount set for each. Click its name to assign: drag a ringed knob to set how far it moves, double-click one to remove it.",
   };
@@ -140,6 +142,7 @@
     if (key === "l.shape") return "LFO shape";
     if (key.endsWith(".target")) return "Target";
     if (key === "x.pow") return el.closest(".syn-card")?.querySelector("h3")?.textContent.trim() || "Effect";
+    if (key === "route3d") return "The activity";
     const lab = el.closest(".knob")?.querySelector(".k-label");
     return lab ? nameOf(lab) : el.textContent.trim();
   };

@@ -99,12 +99,37 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   // and the elevation profile under the title.
   const geo = await page.evaluate(() => {
     const r = (q) => document.querySelector(q).getBoundingClientRect();
-    const map = r("#rb-map"), head = r(".syn-head"), title = r(".syn-title-row h2"), prof = r("#rb-profile");
-    return { mapH: map.height / head.height, titleRight: title.left >= map.right, profUnder: prof.top >= title.bottom && prof.left >= map.right,
+    const map = r("#rb-map"), row = r(".syn-title-row"), head = r(".syn-head"), prof = r("#rb-profile");
+    return { under: map.top >= row.bottom - 1 && prof.top >= row.bottom - 1, wide: row.width / head.width, beside: prof.left >= map.right,
       border: getComputedStyle(document.querySelector("#rb-map")).borderTopWidth, readoutShown: !!document.querySelector("#syn-readout").offsetParent };
   });
-  check(geo.mapH > 0.9 && geo.border === "0px", "the map spans the header's height with no box (" + geo.mapH.toFixed(2) + ")");
-  check(geo.titleRight && geo.profUnder, "the title is right of the map and the profile under the title");
+  check(geo.under && geo.wide > 0.98 && geo.border === "0px", "the title row runs the header's full width, with the activity in 3D under it and no box (" + geo.wide.toFixed(2) + ")");
+  check(geo.beside, "the elevation profile sits beside the 3D view");
+  // The activity in 3D: drawn, described, turned by dragging and the arrow keys, put back by a double-click.
+  const v3 = () => page.evaluate(() => { const c = document.getElementById("route3d"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let lit = 0, amber = 0;
+    for (let i = 0; i < d.length; i += 16) { if (d[i + 3] > 0) lit++; if (d[i] > 200 && d[i + 1] > 110 && d[i + 1] < 160 && d[i + 2] < 90) amber++; }
+    return { lit, amber, label: c.getAttribute("aria-label"), inMap: !!c.closest("#rb-map"), flat: !!document.querySelector("#rb-map #syn-map") }; });
+  let s3 = await v3();
+  check(s3.inMap && !s3.flat && s3.lit > 500 && s3.amber > 10, "the header shows the activity in 3D (not the flat map), with its section lit amber");
+  check(/in 3D: \d+\.\d km, \d+ to \d+ m high; the section from [\d.]+ to [\d.]+ km is lit/.test(s3.label || ""), "and says what it shows: " + s3.label);
+  const shot = () => page.$eval("#route3d", (c) => c.toDataURL().length + ":" + c.toDataURL().slice(-80));
+  const before3d = await shot();
+  const b3 = await page.locator("#route3d").boundingBox();
+  await page.mouse.move(b3.x + b3.width / 2, b3.y + b3.height / 2); await page.mouse.down();
+  await page.mouse.move(b3.x + b3.width / 2 + 60, b3.y + b3.height / 2, { steps: 4 }); await page.mouse.up();
+  await page.waitForTimeout(60);
+  const turned3d = await shot(), angle = () => page.evaluate(() => window.WaverunnerHost.view3d());
+  const a1 = await angle();
+  check(turned3d !== before3d && Math.abs(a1.yaw - 0.72) < 0.05, "dragging 60 px turns it (yaw " + a1.yaw.toFixed(2) + ")");
+  await page.dblclick("#route3d"); await page.waitForTimeout(60);
+  const a2 = await angle();
+  check(a2.yaw === 0 && a2.pitch === 0.55, "double-clicking puts it back");
+  await page.focus("#route3d"); await page.keyboard.press("ArrowRight"); await page.waitForTimeout(60);
+  check(await shot() !== before3d, "the arrow keys turn it too");
+  await page.keyboard.press("Home"); await page.waitForTimeout(60);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("waverunner:synth", { detail: { pos: 0.9, grain: 0.05 } })));
+  await page.waitForTimeout(60);
+  check(/the section from 36\.0 to 38\.1 km/.test(await page.getAttribute("#route3d", "aria-label")), "its section follows Position: " + await page.getAttribute("#route3d", "aria-label"));
   check(!geo.readoutShown, "the website's long readout isn't shown");
   check(/^\d+\u2013\d+ m$/.test(await page.textContent("#elev-range")), "the band shows the run's elevation range: " + await page.textContent("#elev-range"));
   // Where the amber (the grain window) is on the profile, as a fraction of its width.
@@ -220,7 +245,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(/Power \|/.test(await metricText()) && /Grade$/.test(await metricText()) && /Cadence \(not in this activity\)/.test(await metricText()), "Eugene has Power and Grade, not Cadence: " + await metricText());
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:dc-border", label: "District", km: 90.4 }));
   await page.waitForTimeout(100);
-  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(not in this activity\)/.test(await metricText()), "on a ride, Pace reads Speed: " + await metricText());
+  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(not in this activity\)/.test(await metricText()), "the speed shape reads Speed, and a ride has no power: " + await metricText());
   // A multi-day hike: the plugin is asked for it, and the page draws it when the plugin confirms.
   await clearSent();
   await page.selectOption("#race", "race:nakasendo");

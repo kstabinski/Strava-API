@@ -325,6 +325,47 @@
     dot.setAttribute("cx", x0); dot.setAttribute("cy", y0);
   }
 
+  // ---- the activity in 3D ----------------------------------------------------------------------
+  // The header's picture: the route at its real elevation (drawn by route3d.js), with the section
+  // Position and Grain pick lit and a dot where it starts, following the engine's position. Drag to
+  // turn it (left and right) or tilt it (up and down); double-click puts it back; arrow keys turn
+  // and tilt it too. Its label says what it shows, for screen readers.
+  const view3d = (() => {
+    const canvas = document.createElement("canvas");
+    canvas.id = "route3d"; canvas.tabIndex = 0; canvas.setAttribute("role", "img");
+    canvas.dataset.tip = "route3d";
+    const st = { model: null, run: null, yaw: 0, pitch: 0.55, s0: 0, s1: 0.05, queued: false };
+    const R3 = () => window.WaverunnerRoute3D;
+    const km = (v) => (st.run ? (v * st.run.km).toFixed(1) : "0");
+    function draw() {
+      st.queued = false;
+      if (!st.model || !R3() || !canvas.isConnected) return;
+      R3().render(canvas, st.model, { look: "ridge", yaw: st.yaw, pitch: st.pitch, s0: st.s0, s1: st.s1, pad: 6 });
+      const a = st.run && st.run.track && st.run.track.alt, lo = a ? Math.round(Math.min(...a)) : 0, hi = a ? Math.round(Math.max(...a)) : 0;
+      canvas.setAttribute("aria-label", `${st.run ? st.run.day : "The activity"} in 3D: ${st.run ? st.run.km.toFixed(1) : "?"} km, ${lo} to ${hi} m high; the section from ${km(st.s0)} to ${km(st.s1)} km is lit. Drag or use the arrow keys to turn it.`);
+    }
+    const queue = () => { if (!st.queued) { st.queued = true; requestAnimationFrame(draw); } };
+    const useRun = (run) => { if (!run || !run.track || !R3()) return; st.run = run; st.model = R3().prepare(run.track); queue(); };
+    const useView = (v) => { if (!v) return; const w = Math.min(1, Math.max(0.001, v.grain)), s = Math.min(1, Math.max(0, v.pos)) * (1 - w); st.s0 = s; st.s1 = s + w; queue(); };
+    window.addEventListener("waverunner:run", (e) => useRun(e.detail));
+    window.addEventListener("waverunner:synth", (e) => useView(e.detail));
+    let drag = null;
+    const turn = (dyaw, dpitch) => { st.yaw += dyaw; st.pitch = Math.min(1.25, Math.max(0.12, st.pitch + dpitch)); queue(); };
+    canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY }; canvas.classList.add("turning"); e.preventDefault(); });
+    canvas.addEventListener("pointermove", (e) => { if (!drag) return; turn((e.clientX - drag.x) * 0.012, (e.clientY - drag.y) * 0.006); drag = { x: e.clientX, y: e.clientY }; });
+    const end = () => { drag = null; canvas.classList.remove("turning"); };
+    canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end); canvas.addEventListener("lostpointercapture", end);
+    canvas.addEventListener("dblclick", () => { st.yaw = 0; st.pitch = 0.55; queue(); });
+    canvas.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] }[e.key];
+      if (d) { turn(d[0], d[1]); e.preventDefault(); e.stopPropagation(); }
+      else if (e.key === "Home") { st.yaw = 0; st.pitch = 0.55; queue(); e.preventDefault(); }
+    });
+    if (window.ResizeObserver) new ResizeObserver(queue).observe(canvas);
+    return { canvas, queue, start() { useRun(window.waverunnerRun); useView(window.waverunnerSynthView); }, state: st };
+  })();
+  host.view3d = () => ({ yaw: view3d.state.yaw, pitch: view3d.state.pitch });   // for the tests
+
   // Small pictures of the effects (44 x 32), drawn from their own settings, so they change as the
   // knobs turn: Distortion's wave squares off with Drive and rounds again as Tone comes down, with
   // the clean wave faint behind and Mix blending the two; Chorus's second voice spreads from the
@@ -776,7 +817,10 @@
       // the title row. The website's own readout and "What do these do?" aren't shown (the
       // profile's caption gives the stretch in km).
       const head = document.querySelector(".syn-head");
-      $("rb-map").appendChild($("syn-map"));
+      // The header's picture is the activity in 3D (route3d.js); the website's flat map is kept out
+      // of sight (the synth still draws it).
+      $("hidden-parts").appendChild($("syn-map"));
+      $("rb-map").appendChild(view3d.canvas);
       head.prepend($("rb-map"));
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
@@ -796,10 +840,12 @@
       $("output").hidden = false;
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
+      await load("route3d.js");
       await load("explainer.js");
       await load("macros.js");
       await load("tooltips.js");
       window.WaverunnerMacros.setSend(toPlugin);
+      view3d.start();
       undo.watch();
       host.say = say;
       const data = await (await fetch("waverunner.json")).json();
