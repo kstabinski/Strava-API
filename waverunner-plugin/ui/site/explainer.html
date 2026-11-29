@@ -1,0 +1,44 @@
+<div class="pair">
+    <section class="panel" aria-labelledby="map-h">
+      <h2 id="map-h">Where in the race</h2>
+      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the stretch the synth is playing highlighted"></svg>
+      <p class="cap">The highlighted stretch is what Bend, Heading and Hills are built from. Dashed: the straight line from its start to its end, which Bend and Heading are measured against.</p>
+    </section>
+    <section class="panel" aria-labelledby="ing-h">
+      <h2 id="ing-h">The road oscillators</h2>
+      <div class="ing-stack">
+        <div>
+          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Bend</b>: metres off the straight line (+ right, &minus; left)</p>
+          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the road bends from the straight line"></svg>
+        </div>
+        <div>
+          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: degrees compared with a steady turn (+ left, &minus; right)</p>
+          <svg id="ing-turn" viewBox="0 0 520 120" role="img" aria-label="Direction of travel compared with a steady turn"></svg>
+        </div>
+        <div>
+          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: elevation in metres; the shaded gap from the steady slope is what counts</p>
+          <svg id="ing-hill" viewBox="0 0 520 120" role="img" aria-label="Elevation compared with a steady slope"></svg>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="axes-h">
+    <h2 id="axes-h">The route oscillators: longitude, elevation, latitude</h2>
+    <p class="cap">The first way I made these wavetables: take one reading from the whole run, start to finish, and squeeze it into a single cycle. Longitude is how far east or west you were, elevation how high, latitude how far north or south. In the synth, Position sets where in the cycle each one starts (the dashed line). These waves end at a different level from where they start, which gives them a buzzy edge; the road oscillators avoid that by measuring each stretch against a straight line from its start to its end.</p>
+    <div class="trio">
+      <div>
+        <p class="cap"><span class="swatch" style="background:var(--lon)"></span><b>Longitude</b></p>
+        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The run's longitude as one wave cycle"></svg>
+      </div>
+      <div>
+        <p class="cap"><span class="swatch" style="background:var(--ele)"></span><b>Elevation</b></p>
+        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The run's elevation as one wave cycle"></svg>
+        <p class="axis-note" id="ele-note" hidden>This file has no elevation, so this wave is flat.</p>
+      </div>
+      <div>
+        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
+        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The run's latitude as one wave cycle"></svg>
+      </div>
+    </div>
+  </section>

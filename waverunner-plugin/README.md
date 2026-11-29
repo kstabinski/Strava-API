@@ -99,7 +99,8 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **The window is the website's synth.** It's the same interface as kevinstabinski.com/waverunner.html, served from inside the plugin, so it works offline:
 - The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
-- The header has the title (in the site's Nasalization logo face), the race picker with **Load GPX...** and **Paste link**, and the presets.
+- The header's title row, left to right: the title (in the site's Nasalization logo face); the run, as one menu (the built-in races, then your own: a loaded GPX and **Load a GPX file…**); the status line; the patch group (**Preset** menu, Save, Share); **Randomize** on its own; and **ⓘ**.
+- **ⓘ** opens **How a race becomes a wavetable**, the website's explainer, over the synth and under the header: the map with the stretch Position and Grain pick, the road oscillators (Bend, Heading, Hills) measured over that stretch, and the route oscillators (Longitude, Elevation, Latitude) over the whole run, each saying what it's made of. It redraws as you turn Position or Grain, or as notes move Position. Escape, Close or ⓘ again closes it. (The oscillator cards don't print what they're made of: hover over a wave to see it.)
 - The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
 - Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyser** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators. The bottom row holds the four effects: **Distortion**, Chorus, Delay, Reverb.
@@ -116,7 +117,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **Races.**
 - The four races from the website are built in.
-- **Load GPX...**, or dropping a `.gpx` file on the window, plays your own run, including heart rate and cadence if your watch recorded them.
+- **Load a GPX file…** at the end of the run menu, or dropping a `.gpx` file on the window, plays your own run, including heart rate and cadence if your watch recorded them.
 - A loaded GPX is saved inside your Ableton project, so the project reopens with it on any computer.
 
 **Presets.** The website's presets are in the window's **Preset** menu. They aren't host "programs", because some hosts select program 1 when a project reopens, which would overwrite your sound.
@@ -141,7 +142,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **Differences from the website.**
 - Host parameters are 32-bit, so values can differ from the website's by about one part in a million, which is inaudible.
 - MIDI velocity has 127 steps.
-- There's no explainer ("How a race becomes a wavetable"), and no "What do these do?" help.
+- The explainer ("How a race becomes a wavetable") is behind ⓘ instead of under the synth, and there's no "What do these do?" help.
 - **Connect MIDI**, the octave buttons and the velocity meter are hidden, because MIDI comes from Ableton.
 
 ## What's here
@@ -161,8 +162,9 @@ src/plugin/    the JUCE plugin
   UiBridge          the messages between the page and the plugin (testable without a web view)
   PluginEditor      a plain interface, used only by builds without a web view
 ui/            the window's page
-  index.html, host.js, plugin.css   the race bar and the bridge (window.WaverunnerHost)
-  site/          the website's synth interface, unchanged (copied by tools/sync_from_site.js)
+  index.html, host.js, plugin.css   the header's additions, the layout and the bridge (window.WaverunnerHost)
+  explainer.js   the ⓘ panel: draws the website's explainer figures, live
+  site/          the website's synth interface and explainer markup, unchanged (copied by tools/sync_from_site.js)
   fonts/         Figtree and DM Serif Display (SIL Open Font License, licences alongside)
 data/          the built-in races and the website's presets (copied by tools/sync_from_site.js)
 tests/         parity.cpp (C++ vs the website's engine), plugin_tests.cpp, host_check.cpp, ui/page_test.js
@@ -210,7 +212,9 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The title is in the logo face, the race names have no distances, the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys, the computer keyboard and knobs send the right messages.
 - The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
-- The race picker, Load GPX, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
+- The title row: the run menu ends with Load a GPX file… (no separate button) and is as wide as the race it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
+- ⓘ opens the explainer under the header with the map and all six oscillators' figures drawn, the route oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.
+- The run menu, Load a GPX file…, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
 - Master sits beside the level meter.
 - There are no errors in the page.
 

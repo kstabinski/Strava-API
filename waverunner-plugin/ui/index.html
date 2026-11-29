@@ -13,9 +13,9 @@
 <!-- The plugin window: the website's synth (site/synth-section.html, loaded by host.js). host.js
      moves the race controls into the synth's header and the status line beside its title. -->
 <main class="app plugin">
-  <div class="race-tools" id="race-tools" role="group" aria-label="Choose a run">
-    <select id="race" aria-label="Race"></select>
-    <button type="button" id="gpx">Load GPX&hellip;</button>
+  <!-- The run: one menu, with your own GPX file as its last choice. -->
+  <div class="race-tools" id="race-tools">
+    <select id="race" aria-label="Run"></select>
   </div>
   <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
   <!-- The header, around the website's title row and knobs: the route map (as tall as the header),
@@ -44,6 +44,19 @@
       <div class="sp-row"><input id="share-paste" placeholder="Paste a Waverunner link" spellcheck="false" autocomplete="off"><button type="button" id="share-load">Load</button></div>
       <p class="sp-note" id="share-note">The link opens this patch on kevinstabinski.com, and here.</p>
     </div>
+  </div>
+  <!-- What the six oscillators are made of: the website's "How a race becomes a wavetable",
+       drawn live (explainer.js). It opens over the synth, under the header. -->
+  <button type="button" class="info-btn" id="explain-open" aria-haspopup="dialog" aria-expanded="false" aria-controls="explain" aria-label="How a race becomes a wavetable" title="How a race becomes a wavetable">
+    <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="6.1" r="1.15" fill="currentColor"/><path d="M10 9v5.6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+  </button>
+  <div class="explain" id="explain" role="dialog" aria-labelledby="explain-h" hidden>
+    <header class="explain-head">
+      <h2 id="explain-h">How a race becomes a wavetable</h2>
+      <p><b>Position</b> picks a stretch of road and <b>Grain</b> sets how long it is. Bend, Heading and Hills are built from that stretch; Longitude, Elevation and Latitude from the whole run. Everything here follows the knobs above, and notes that move Position.</p>
+      <button type="button" id="explain-close" aria-label="Close">Close</button>
+    </header>
+    <div class="explain-body" id="explain-body"></div>
   </div>
   <div hidden id="hidden-parts"></div>
   <div id="synth-slot"></div>

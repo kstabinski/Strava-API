@@ -59,7 +59,18 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
 
   console.log("Loads the website's synth with the plugin's patch and race");
   check(await page.inputValue("#race") === "race:eugene", "race picker shows Eugene");
-  check((await page.$$eval("#race option", (o) => o.length)) === 4, "four built-in races");
+  check((await page.$$eval("#race optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
+  check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your run"; }), "loading a GPX is the run menu's last choice");
+  check(!(await page.$("#gpx")), "no separate Load GPX button");
+  const menuW = await page.$eval("#race", (s) => s.getBoundingClientRect().width);
+  check(menuW > 120 && menuW < 220, "the run menu is as wide as the race it shows (" + Math.round(menuW) + " px)");
+  const row = await page.$eval(".syn-title-row", (r) => {
+    const g = r.querySelector(".patch-group"), at = (sel) => [...r.querySelectorAll("button, select")].findIndex((x) => x.matches(sel));
+    return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
+      random: !g?.contains(document.getElementById("syn-random")), order: at("#syn-random") < at("#explain-open") };
+  });
+  check(JSON.stringify(row.group) === '["syn-preset","syn-save","share"]', "Preset, Save and Share form one group: " + row.group.join(", "));
+  check(row.random && row.order, "Randomize stands on its own, then the \u24d8");
   check(await page.getAttribute("#syn-global-knobs .k-dial >> nth=0", "aria-valuenow") === "0.42", "Position comes from the plugin's patch");
   check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("BPM"), "no BPM knob (the project's tempo sets it)");
@@ -177,7 +188,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("Race picker, presets and links go to the plugin");
   await clearSent();
   await page.selectOption("#race", "race:philly");
-  await page.click("#gpx");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));   // the plugin confirms the race
+  await page.selectOption("#race", "load-gpx");
+  check(await page.inputValue("#race") === "race:philly", "choosing Load a GPX file keeps the menu on the current run");
   await page.click("#syn-save"); await page.fill("#syn-save-name", "Test patch"); await page.press("#syn-save-name", "Enter");
   // Share: one button opens the box with this patch's link (on this race) and a field to load one.
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));   // the plugin confirms the race
@@ -198,7 +211,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.isVisible("#syn-share")), "the website's Copy link button is replaced by Share");
   m = await sent();
   check(m.some((x) => x.type === "race" && x.id === "philly"), "choosing a race asks the plugin");
-  check(m.some((x) => x.type === "chooseGpx"), "Load GPX asks the plugin");
+  check(m.some((x) => x.type === "chooseGpx"), "Load a GPX file asks the plugin");
   check(m.some((x) => x.type === "applyLink" && x.text.endsWith("#patch=eyJwb3MiOjAuOX0a")), "Load sends the pasted link to the plugin");
   check(!m.some((x) => x.type === "noteOn" && x.note === 60 && m.indexOf(x) > m.findIndex((y) => y.type === "copy")), "typing in the Share box plays no notes");
   const store = m.find((x) => x.type === "store");
@@ -207,6 +220,25 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
   check(m.filter((x) => x.type === "copy").length === 1 && m.find((x) => x.type === "copy").text === link, "Copy copies the link");
   check(/Link copied/.test(await page.textContent("#race-status")), "the status line confirms the copy");
+
+  console.log("The \u24d8 opens the explainer, drawn live");
+  await page.click("#explain-open");
+  check(await page.isVisible("#explain") && await page.getAttribute("#explain-open", "aria-expanded") === "true", "the \u24d8 opens How a race becomes a wavetable");
+  const drawn = () => page.evaluate(() => ["map", "ing-bend", "ing-turn", "ing-hill", "axis-lon", "axis-ele", "axis-lat"].map((id) => document.getElementById(id).querySelectorAll("path").length));
+  check((await drawn()).every((n) => n > 0), "the map and all six oscillators' figures are drawn: " + (await drawn()).join(","));
+  const caps = await page.$$eval("#explain .trio .cap", (c) => c.map((x) => x.textContent.trim()));
+  check(caps[0] === "Longitude: east\u2013west, whole run" && caps.length === 3, "the route oscillators say what they're made of: " + caps.join(" | "));
+  const ex = await page.evaluate(() => { const e = document.getElementById("explain").getBoundingClientRect(), h = document.querySelector(".syn-head").getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return [e.top - h.bottom, m.bottom - e.bottom, e.height]; });
+  check(ex[0] >= 0 && ex[0] < 12 && ex[1] >= 0 && ex[1] < 16, "it sits under the header, over the synth (" + ex.map(Math.round).join(", ") + ")");
+  const scrolls = await page.$$eval("#explain, #explain .panel", (p) => p.filter((x) => x.scrollHeight > x.clientHeight + 1).length);
+  check(scrolls === 0, "everything in it fits without scrolling");
+  const bendBefore = await page.$eval("#ing-bend path:last-of-type", (p) => p.getAttribute("d"));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("waverunner:synth", { detail: { pos: 0.7, grain: 0.05 } })));
+  await page.waitForTimeout(80);
+  check(await page.$eval("#ing-bend path:last-of-type", (p) => p.getAttribute("d")) !== bendBefore, "moving Position redraws it");
+  await page.keyboard.press("Escape");
+  check(!(await page.isVisible("#explain")) && await page.evaluate(() => document.activeElement.id) === "explain-open", "Escape closes it and returns to the \u24d8");
+
   for (const [w, h] of [[900, 640], [1600, 1000]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);

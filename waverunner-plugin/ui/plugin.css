@@ -15,7 +15,6 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-card.filter { grid-column: auto; }
 .syn-lfos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.syn-save-form, .syn-actions { flex-wrap: nowrap; margin-left: auto; }
 
 /* Header. The route map runs the full height on the left, with no box: the run is the first thing
    you see. To its right, the title row (title, race, status, presets), and under it the elevation
@@ -37,18 +36,88 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 }
 .knob.big { width: 56px; }
 .knob.big .k-dial { width: 40px; height: 40px; }
-.race-tools { display: flex; align-items: center; gap: 6px; }
-.race-tools select { max-width: 11.5rem; padding: 4px 8px; font-size: 13px; }
-.race-tools button, .syn-title-row .syn-actions button { padding: 4px 9px; font-size: 13px; }
-.syn-actions select { max-width: 8.5rem; padding: 4px 8px; font-size: 13px; }
-.syn-actions { gap: 6px; }
+/* The title row, left to right: the title; the run (one menu, with loading your own GPX as its
+   last choice), set as the header's subject rather than a form field; the status line; the patch
+   (preset menu, Save, Share) as one joined group; Randomize on its own; the explainer's ⓘ. */
+.syn-title-row { align-items: center; }
+.syn-title-row h2, .syn-title-row button { flex: none; white-space: nowrap; }
+.syn-title-row select {
+  -webkit-appearance: none; appearance: none; padding: 4px 26px 4px 9px; font-size: 13px;
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c2ab94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 6px;
+}
+.syn-title-row select:hover { background-color: var(--sunk); }
+.syn-title-row select:focus-visible, .syn-title-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.race-tools { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; padding-left: 12px; border-left: 1px solid var(--line); }
+.race-tools select {
+  min-width: 0; max-width: 100%; padding: 3px 24px 3px 4px; font-size: 15px; font-weight: 600; color: var(--ink);
+  background-color: transparent; border-color: transparent; background-position: right 6px center;
+}
+.race-tools select:hover { background-color: var(--panel); border-color: var(--line); }
+.syn-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; }
 .syn-actions > .label { display: none; }   /* the menu itself says "Choose…" */
-.syn-title-row button { white-space: nowrap; }
-/* When the row is crowded (a saved preset adds Delete), the two menus give way first. */
-.syn-title-row h2, .syn-title-row button { flex: none; }
-.race-tools { min-width: 0; flex: 0 1 auto; }
-.race-tools select, .syn-actions select { flex: 0 1 auto; min-width: 6.5rem; }
-.syn-actions { min-width: 0; flex: 0 1 auto; }
+.syn-title-row .syn-actions button { padding: 4px 11px; font-size: 13px; }
+.patch-group { display: flex; align-items: stretch; min-width: 0; }
+.patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; border-radius: 2px 0 0 2px; }
+.patch-group > button, .patch-group > .share > button { margin-left: -1px; border-radius: 0; }
+.patch-group > :last-child, .patch-group > .share:last-child > button { border-radius: 0 2px 2px 0; }
+.patch-group > select:focus-visible, .patch-group button:focus-visible { position: relative; z-index: 1; }
+.patch-group .share { display: flex; }
+.syn-actions[hidden] { display: none; }
+#syn-del { font-family: inherit; font-size: 13px; color: var(--ink-soft); }
+#syn-del:hover { color: var(--ink); }
+/* Saving: the name field and its two buttons take the patch group's place. */
+.syn-save-form { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-left: auto; }
+.syn-save-form[hidden] { display: none; }
+.syn-save-form > .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.syn-save-form input { width: 13rem; padding: 4px 9px; font-size: 13px; color: var(--ink); background: var(--sunk); border: 1px solid var(--line); border-radius: 2px; }
+.syn-save-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.syn-title-row .syn-save-form button { padding: 4px 11px; font-size: 13px; }
+/* The ⓘ: the explainer. */
+.info-btn {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; margin-left: 2px;
+  color: var(--ink-soft); background: transparent; border-color: transparent; border-radius: 50%;
+}
+.info-btn svg { width: 20px; height: 20px; overflow: visible; }
+.info-btn:hover { color: var(--ink); background: var(--panel); }
+.info-btn[aria-expanded="true"] { color: var(--accent); background: var(--panel); border-color: var(--line); }
+
+/* The explainer, over the synth under the header (explainer.js sets its top), so Position and
+   Grain stay in reach. The website's figures and captions, laid out to fit: on the left the title,
+   what it shows, and the map; on the right the three road oscillators; underneath, the route
+   oscillators, their caption beside their three waves. */
+.explain {
+  position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 20; overflow: hidden;
+  display: grid; grid-template-columns: 340px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head road" "map road" "axes axes"; gap: 10px; padding: 12px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .5);
+}
+.explain[hidden] { display: none; }
+/* What it covers is hidden while it's open, so Tab doesn't reach controls you can't see. */
+main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, main.explaining .syn-play { visibility: hidden; }
+.explain-body, .explain-body .pair { display: contents; }
+.explain-head { grid-area: head; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; padding: 2px 2px 0; }
+.explain-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.55rem; letter-spacing: -.01em; line-height: 1.1; }
+.explain-head p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.explain-head p b { color: var(--ink); font-weight: 600; }
+#explain-close { grid-column: 2; grid-row: 1; padding: 3px 10px; font-size: 13px; }
+.explain-body .panel { padding: 10px 12px; gap: 6px; background: var(--bg-raise); align-content: start; min-height: 0; }
+.explain-body .panel h2 { text-wrap: balance; font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.explain-body .cap { font-size: 12.5px; line-height: 1.4; max-width: 78ch; }
+.explain-body .pair > .panel:first-child { grid-area: map; grid-template-rows: auto minmax(0, 1fr) auto; }
+.explain-body .pair > .panel:last-child { grid-area: road; }
+.explain-body .fig { position: relative; min-height: 0; }
+.explain-body .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.explain-body .ing-stack { gap: 2px; }
+.explain-body .ing-stack .fig { height: 112px; }
+.explain-body > .panel { grid-area: axes; grid-template-columns: 316px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 22px; }
+.explain-body > .panel > h2 { grid-column: 1; }
+.explain-body > .panel > .cap { grid-column: 1; grid-row: 2; }
+.explain-body > .panel > .trio { grid-column: 2; grid-row: 1 / span 2; align-self: stretch; gap: 14px; }
+.explain-body .trio > div { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 4px; min-height: 0; }
+.explain-body .trio .fig { min-height: 96px; }
+.explain-body .axis-note { font-size: 12px; }
+
 /* Share: one button, opening a box with this patch's link and a field for loading one. */
 #syn-share { display: none; }
 .share { position: relative; flex: none; }

@@ -73,23 +73,33 @@
   // ---- races --------------------------------------------------------------------------------
   let runs = [], gpx = null, gpxCount = 0, current = "";
   const W = () => window.WaverunnerCore;
+  // One menu for the run: the built-in races, then your own (the GPX you loaded, and loading one).
+  const LOAD = "load-gpx";
   function fillRaces() {
     const sel = $("race");
     sel.textContent = "";
-    for (const r of runs) {
-      const o = document.createElement("option");
-      o.value = "race:" + r.id;
-      o.textContent = r.day;
-      sel.appendChild(o);
-    }
-    if (gpx) {
-      const o = document.createElement("option");
-      o.value = "gpx";
-      o.textContent = `Your GPX: ${gpx.day}`;
-      sel.appendChild(o);
-    }
+    const group = (label) => { const g = document.createElement("optgroup"); g.label = label; sel.appendChild(g); return g; };
+    const option = (parent, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; parent.appendChild(o); };
+    const races = group("My races");
+    for (const r of runs) option(races, "race:" + r.id, r.day);
+    const yours = group("Your run");
+    if (gpx) option(yours, "gpx", `Your GPX: ${gpx.day}`);
+    option(yours, LOAD, "Load a GPX file\u2026");
     sel.value = current;
+    fitRaceMenu();
   }
+  // A menu is as wide as its longest choice; this one is as wide as the run it shows, so the
+  // chevron sits right after the name.
+  const measure = document.createElement("canvas").getContext("2d");
+  function fitRaceMenu() {
+    const sel = $("race"), o = sel.options[sel.selectedIndex];
+    if (!o) return;
+    const c = getComputedStyle(sel);
+    measure.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+    const pad = parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth);
+    sel.style.width = Math.ceil(measure.measureText(o.textContent).width + pad + 2) + "px";
+  }
+  if (document.fonts) document.fonts.ready.then(fitRaceMenu);
   function showRace(m) {
     let run;
     if (m.key === "gpx" && m.track) {
@@ -103,6 +113,7 @@
       if (!run.route) Object.assign(run, W().buildRun(run.track, run.id, run.day, run.where));
     }
     current = m.key;
+    window.waverunnerRun = run;
     fillRaces();
     say("");
     window.dispatchEvent(new CustomEvent("waverunner:run", { detail: run }));
@@ -305,9 +316,9 @@
   // ---- controls -------------------------------------------------------------------------------
   $("race").addEventListener("change", (e) => {
     const v = e.target.value;
-    if (v.startsWith("race:")) toPlugin({ type: "race", id: v.slice(5) });
+    if (v === LOAD) { e.target.value = current; toPlugin({ type: "chooseGpx" }); }   // stays on this run until a file loads
+    else if (v.startsWith("race:")) toPlugin({ type: "race", id: v.slice(5) });
   });
-  $("gpx").addEventListener("click", () => toPlugin({ type: "chooseGpx" }));
 
   // Share: one button opens a box with this patch's link (to copy) and a field for loading a
   // link someone sent. Links are the website's own: the patch, and the race if it's a built-in one.
@@ -390,14 +401,22 @@
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
       $("race-tools").after($("race-status"));
-      // Share takes the place of the website's Copy link.
+      // Share takes the place of the website's Copy link. The preset menu, Delete, Save and Share
+      // form one group (the patch); Randomize stands on its own, then the explainer's ⓘ.
       $("syn-share").before($("share-wrap"));
+      const patch = document.createElement("div");
+      patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
+      $("syn-preset").before(patch);
+      patch.append($("syn-preset"), $("syn-del"), $("syn-save"), $("share-wrap"));
+      document.querySelector(".syn-title-row").append($("explain-open"));
+      $("explain-body").innerHTML = await (await fetch("site/explainer.html")).text();
       $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();
       drawSpectrum(new Array(96).fill(0));
       $("output").hidden = false;
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
+      await load("explainer.js");
       const data = await (await fetch("waverunner.json")).json();
       runs = data.runs.map((r) => ({ ...r, track: W().decodeTrack(r.track) }));
       fillRaces();
