@@ -177,21 +177,22 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-card.off .k-label, .syn-card.off .k-out { color: var(--ink-faint); }
 
 /* ---- Oscillators -------------------------------------------------------------------------
-   Each card: a left column with the oscillator's name, what it's made of, and its wave on its own
-   screen at a shape you can read (not one cycle squeezed into a strip); the knobs in two rows
-   beside it, from the top: Level and Pan, then the pitch trio (Oct, Semi, Fine) after a
-   hairline; under them the unison trio (Uni, Detune, Width), spaced wider. The whole border
-   carries the oscillator's colour, dimmed; a switched-off oscillator has a plain one. */
+   Each card: a left column with the oscillator's name and, under it, its wave on a screen as
+   tall as the card, at a shape you can read; the knobs in two rows beside it, from the top: Level
+   and Pan, then the pitch trio (Oct, Semi, Fine) after a hairline; under them the unison trio
+   (Uni, Detune, Width), spaced wider. What each oscillator is made of isn't written on the card
+   (it's on the wave's hover text, and goes in the explainer). The whole border carries the
+   oscillator's colour, dimmed; a switched-off oscillator has a plain one. */
 .osc {
-  grid-template-columns: 124px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
+  grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
   gap: 4px 10px; padding: 6px 8px 7px;
   border: 1px solid color-mix(in oklab, var(--c) 45%, var(--line)); border-radius: 3px;
 }
 .osc.off { border-color: var(--line); }
-.osc > header { grid-area: head; flex-direction: column; align-items: flex-start; gap: 3px; }
-.osc .osc-sub { flex: none; white-space: normal; font-size: 12px; line-height: 1.25; min-height: 2.5em; }   /* two lines in every card, so every wave screen is the same size */
+.osc > header { grid-area: head; }
+.osc .osc-sub { display: none; }
 .osc > .scope {
-  grid-area: scope; width: 100%; height: 100%; min-height: 52px; align-self: stretch;
+  grid-area: scope; width: 100%; height: 100%; min-height: 60px; align-self: stretch;
   background: #0a0705; border: 1px solid var(--line); border-radius: 2px;
 }
 .osc > .knobs {
@@ -200,7 +201,7 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 }
 .osc > .knobs > .knob { grid-column: span 3; }               /* top row: five across */
 .osc > .knobs > .knob:nth-child(n + 6) { grid-column: span 5; } /* the unison trio: three across */
-.osc > .knobs > .knob:nth-child(3) { box-shadow: -5px 0 0 -4px var(--line); }   /* the hairline before the pitch trio */
+.osc > .knobs > .knob:nth-child(3) { box-shadow: -4px 0 0 -3px var(--line); }   /* the hairline before the pitch trio */
 .osc .k-dial { width: 30px; height: 30px; }
 .osc .knob.primary .k-dial { width: 34px; height: 34px; }
 

@@ -260,6 +260,12 @@
       if (k) k.classList.add("primary");
     });
     primary("#syn-oscs > .osc", "Level");
+    // The cards don't print what each oscillator is made of (plugin.css): it's the wave's hover
+    // text instead, and read out with it.
+    document.querySelectorAll("#syn-oscs > .osc").forEach((o) => {
+      const what = o.querySelector(".osc-sub")?.textContent, cv = o.querySelector(".scope");
+      if (what && cv) { cv.title = what; cv.setAttribute("aria-description", what); }
+    });
     primary("#syn-mods .syn-card.filter", "Cutoff");
     primary("#syn-mods .syn-card.env", "Amount");
     primary("#syn-mods .syn-card.lfo", "Amount");
