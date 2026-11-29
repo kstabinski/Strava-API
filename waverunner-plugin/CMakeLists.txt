@@ -103,9 +103,11 @@ if(WR_PLUGIN)
   add_test(NAME plugin COMMAND wr_plugin_tests)
 
   # A small host that loads the built plugin like a DAW does and checks it.
-  juce_add_console_app(wr_host_check PRODUCT_NAME "wr_host_check")
+  # AU hosting goes through PLUGINHOST_AU, not a plain define, so that on a Mac it also links the
+  # framework it needs (CoreAudioKit). VST3 hosting needs no extra frameworks.
+  juce_add_console_app(wr_host_check PRODUCT_NAME "wr_host_check" PLUGINHOST_AU TRUE)
   target_sources(wr_host_check PRIVATE tests/host_check.cpp)
-  target_compile_definitions(wr_host_check PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+  target_compile_definitions(wr_host_check PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
   target_link_libraries(wr_host_check PRIVATE juce::juce_audio_processors juce::juce_recommended_config_flags)
   add_dependencies(wr_host_check Waverunner_VST3)
   add_test(NAME host-vst3 COMMAND wr_host_check "$<GENEX_EVAL:$<TARGET_PROPERTY:Waverunner_VST3,JUCE_PLUGIN_ARTEFACT_FILE>>")
