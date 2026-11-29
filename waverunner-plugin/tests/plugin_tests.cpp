@@ -1,0 +1,323 @@
+// Tests of the plugin layer, run with the real processor (no host needed):
+//   - every preset survives the trip through the host parameters
+//   - playing through the processor sounds the same as the engine on its own, and MIDI lands
+//     on the exact sample
+//   - Grain changes rebuild the tables (in the background, and before rendering when offline)
+//   - the state saved with a project brings back the patch and the race, including a GPX
+//   - GPX files: watch extensions, namespaces, gaps, bad files
+//   - share links to and from the website
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+
+#if defined(__GNUC__)
+#pragma GCC diagnostic ignored "-Wfloat-equal"   // the tests compare audio exactly on purpose
+#endif
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "Gpx.h"
+#include "ParamTable.h"
+#include "PluginProcessor.h"
+#include "core/Engine.h"
+
+using namespace wr;
+
+namespace {
+int failures = 0, checks = 0;
+#define CHECK(cond, ...)                                                   \
+    do {                                                                   \
+        ++checks;                                                          \
+        if (!(cond)) { ++failures; std::printf("  FAIL %s:%d ", __FILE__, __LINE__); std::printf(__VA_ARGS__); std::printf("\n"); } \
+    } while (0)
+
+// Largest difference between two patches' numbers (after the JSON round trip), and the field.
+double patchDiff(const Json& a, const Json& b, std::string path, std::string& where) {
+    if (a.isNumber() || b.isNumber()) {
+        return std::abs(a.asNumber() - b.asNumber()) / std::max(1.0, std::abs(b.asNumber()));
+    }
+    if (a.isString() || a.isBool()) { if (a.dump() != b.dump()) { where = path; return 1; } return 0; }
+    double worst = 0;
+    auto take = [&](double d, const std::string& at) { if (d > worst) { worst = d; where = at; } };
+    std::string inner;
+    if (a.isArray()) for (size_t i = 0; i < a.size(); ++i) { const double d = patchDiff(a[i], b[i], path + "[" + std::to_string(i) + "]", inner); take(d, inner.empty() ? path + "[" + std::to_string(i) + "]" : inner); inner.clear(); }
+    if (a.isObject()) for (const auto& [k, v] : a.members()) { const double d = patchDiff(v, b[k], path + "." + k, inner); take(d, inner.empty() ? path + "." + k : inner); inner.clear(); }
+    return worst;
+}
+
+std::unique_ptr<WaverunnerProcessor> makeProcessor(double sr = 48000, int block = 128) {
+    auto p = std::make_unique<WaverunnerProcessor>();
+    p->setPlayConfigDetails(0, 2, sr, block);
+    p->prepareToPlay(sr, block);
+    return p;
+}
+
+void setParam(WaverunnerProcessor& p, const char* id, float value) {
+    auto* param = p.state().getParameter(id);
+    param->setValueNotifyingHost(param->convertTo0to1(value));
+}
+
+bool waitForTables(WaverunnerProcessor& p, juce::AudioBuffer<float>& buf, juce::MidiBuffer& midi) {
+    for (int i = 0; i < 300; ++i) {   // the builder runs in the background; keep the audio going
+        p.processBlock(buf, midi);
+        if (p.tablesReady()) return true;
+        juce::Thread::sleep(10);
+    }
+    return false;
+}
+
+// A GPX file of a built-in race, the way a Garmin watch writes one.
+juce::String garminGpx(const Track& t) {
+    juce::String s;
+    s << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<gpx xmlns=\"http://www.topografix.com/GPX/1/1\" "
+         "xmlns:gpxtpx=\"http://www.garmin.com/xmlschemas/TrackPointExtension/v1\" version=\"1.1\">\n"
+      << "<metadata><name>Metadata name</name></metadata><trk><name>Morning Run</name><trkseg>\n";
+    const juce::Time start(2025, 3, 5, 13, 0, 0, 0, false);
+    for (size_t i = 0; i < t.lat.size(); ++i) {
+        const auto when = start + juce::RelativeTime::seconds(t.secs[i] + 0.25);   // fractional seconds
+        s << "<trkpt lat=\"" << juce::String(t.lat[i], 6) << "\" lon=\"" << juce::String(t.lng[i], 6) << "\">";
+        if (i % 50 != 7) s << "<ele>" << juce::String(t.alt[i], 1) << "</ele>";   // a few gaps
+        s << "<time>" << when.toISO8601(true) << "</time><extensions><gpxtpx:TrackPointExtension>"
+          << "<gpxtpx:hr>" << juce::roundToInt(t.hr[i]) << "</gpxtpx:hr><gpxtpx:cad>" << (80 + int(i % 9)) << "</gpxtpx:cad>"
+          << "</gpxtpx:TrackPointExtension></extensions></trkpt>\n";
+    }
+    s << "</trkseg></trk></gpx>\n";
+    return s;
+}
+
+std::vector<float> renderPhrase(WaverunnerProcessor& p, int blocks, int block) {
+    juce::AudioBuffer<float> buf(2, block);
+    std::vector<float> out;
+    for (int b = 0; b < blocks; ++b) {
+        juce::MidiBuffer midi;
+        if (b == 0) { midi.addEvent(juce::MidiMessage::noteOn(1, 60, 0.8f), 0); midi.addEvent(juce::MidiMessage::noteOn(1, 67, 0.6f), 0); }
+        if (b == 100) midi.addEvent(juce::MidiMessage::noteOn(1, 48, 0.5f), 0);
+        if (b == 200) { midi.addEvent(juce::MidiMessage::noteOff(1, 60), 0); midi.addEvent(juce::MidiMessage::noteOff(1, 67), 0); }
+        if (b == 260) midi.addEvent(juce::MidiMessage::noteOff(1, 48), 0);
+        p.processBlock(buf, midi);
+        out.insert(out.end(), buf.getReadPointer(0), buf.getReadPointer(0) + block);
+        out.insert(out.end(), buf.getReadPointer(1), buf.getReadPointer(1) + block);
+    }
+    return out;
+}
+}  // namespace
+
+int main(int argc, char** argv) {
+    std::setvbuf(stdout, nullptr, _IONBF, 0);
+    juce::ScopedJuceInitialiser_GUI juce;
+
+    // wr_plugin_tests --snapshot out.png: a picture of the editor, for checking the layout.
+    if (argc == 3 && juce::String(argv[1]) == "--snapshot") {
+        auto p = makeProcessor();
+        p->applyPreset(5);
+        std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
+        const auto img = ed->createComponentSnapshot(ed->getLocalBounds(), true, 2.0f);
+        juce::File out(juce::File::getCurrentWorkingDirectory().getChildFile(juce::String(argv[2])));
+        out.deleteFile();
+        juce::FileOutputStream os(out);
+        const bool ok = juce::PNGImageFormat().writeImageToStream(img, os);
+        p->editorBeingDeleted(ed.get());
+        std::printf("%s %s\n", ok ? "Wrote" : "Couldn't write", out.getFullPathName().toRawUTF8());
+        return ok ? 0 : 1;
+    }
+
+    std::printf("Presets through the host parameters\n");
+    {
+        auto p = makeProcessor();
+        for (int i = 0; i < int(p->presets().size()); ++i) {
+            p->applyPreset(i);
+            const Json want = Params::fromJson(p->presets()[size_t(i)].patch).toJson();
+            const Json got = paramsFrom(p->state()).toJson();
+            std::string where;
+            const double d = patchDiff(got, want, "", where);
+            CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
+        }
+        CHECK(ParamTable::get().defs().size() == 125, "expected 125 patch parameters, got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 126, "expected 126 host parameters, got %d", p->getParameters().size());
+    }
+
+    std::printf("Processor vs engine, and sample-accurate MIDI\n");
+    {
+        for (int preset : {0, 5, 6, 9}) {   // Init, Warm Poly Pad, Ladder Bass (legato), Glide Lead
+            // Patch first, then prepareToPlay (which waits for the tables), then play straight away,
+            // so the processor's engine starts from the same state as the one below.
+            auto p = std::make_unique<WaverunnerProcessor>();
+            p->applyPreset(preset);
+            setParam(*p, "hostTempo", 0);
+            p->setPlayConfigDetails(0, 2, 48000, 128);
+            p->prepareToPlay(48000, 128);
+            CHECK(p->tablesReady(), "prepareToPlay didn't wait for the tables");
+            p->reseedForTests(99);
+            const auto viaPlugin = renderPhrase(*p, 320, 128);
+
+            // The same thing straight into the engine, with the patch as the parameters hold it.
+            Engine e(48000, 99);
+            Params params = paramsFrom(p->state());
+            params.cap = 8;
+            e.setParams(params);
+            TableBuilder tb;
+            const Track& race = p->builtInRaces().front();
+            e.setTables(tb.build(race, race.id, float(params.grain)));
+            const auto b = bodyCurves(race, 512);
+            e.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}}));
+            std::vector<float> direct, L(128), R(128);
+            for (int blk = 0; blk < 320; ++blk) {
+                auto vel = [](float v) { return juce::MidiMessage::noteOn(1, 60, v).getFloatVelocity(); };   // MIDI's 7-bit velocity
+                if (blk == 0) { e.noteOn(60, vel(0.8f)); e.noteOn(67, vel(0.6f)); }
+                if (blk == 100) e.noteOn(48, vel(0.5f));
+                if (blk == 200) { e.noteOff(60); e.noteOff(67); }
+                if (blk == 260) e.noteOff(48);
+                e.process(L.data(), R.data(), 128);
+                direct.insert(direct.end(), L.begin(), L.end());
+                direct.insert(direct.end(), R.begin(), R.end());
+            }
+            double worst = 0, peak = 0;
+            for (size_t i = 0; i < direct.size(); ++i) { worst = std::max(worst, double(std::abs(direct[i] - viaPlugin[i]))); peak = std::max(peak, double(std::abs(direct[i]))); }
+            CHECK(worst == 0 && peak > 0.05, "%s: max diff %g, peak %g", p->presets()[size_t(preset)].name.toRawUTF8(), worst, peak);
+        }
+
+        // A note 37 samples into a 512-sample block starts on sample 37.
+        auto p = makeProcessor(48000, 512);
+        juce::AudioBuffer<float> buf(2, 512);
+        juce::MidiBuffer midi;
+        CHECK(waitForTables(*p, buf, midi), "tables never arrived");
+        setParam(*p, "env1A", 0.001f);
+        p->processBlock(buf, midi);
+        midi.addEvent(juce::MidiMessage::noteOn(1, 64, 1.0f), 37);
+        p->processBlock(buf, midi);
+        int firstSound = -1;
+        for (int i = 0; i < 512 && firstSound < 0; ++i) if (buf.getSample(0, i) != 0 || buf.getSample(1, i) != 0) firstSound = i;
+        CHECK(firstSound >= 37 && firstSound <= 40, "the note started at sample %d", firstSound);
+
+        // Sustain pedal holds a released note; letting go of the pedal releases it.
+        juce::MidiBuffer m2;
+        m2.addEvent(juce::MidiMessage::controllerEvent(1, 64, 127), 0);
+        m2.addEvent(juce::MidiMessage::noteOff(1, 64), 10);
+        p->processBlock(buf, m2);
+        for (int i = 0; i < 40; ++i) { juce::MidiBuffer e; p->processBlock(buf, e); }
+        CHECK(p->engineState().voices == 1 && p->engineState().env1Stage < 4, "pedal didn't hold the note (stage %d)", p->engineState().env1Stage);
+        juce::MidiBuffer m3;
+        m3.addEvent(juce::MidiMessage::controllerEvent(1, 64, 0), 0);
+        p->processBlock(buf, m3);
+        CHECK(p->engineState().env1Stage == 4, "pedal up didn't release the note (stage %d)", p->engineState().env1Stage);
+    }
+
+    std::printf("Grain changes rebuild the tables\n");
+    {
+        auto p = makeProcessor();
+        juce::AudioBuffer<float> buf(2, 128);
+        juce::MidiBuffer midi;
+        CHECK(waitForTables(*p, buf, midi), "first tables never arrived");
+        setParam(*p, "grain", 0.2f);
+        p->processBlock(buf, midi);
+        CHECK(waitForTables(*p, buf, midi), "realtime: tables for Grain 20%% never arrived");
+        // Offline (freeze, export): the block waits for the right tables.
+        p->setNonRealtime(true);
+        setParam(*p, "grain", 0.03f);
+        p->processBlock(buf, midi);
+        CHECK(p->tablesReady(), "offline: the block didn't wait for the new tables");
+        // Hammer it: automating Grain while notes play must not crash or leak.
+        p->setNonRealtime(false);
+        juce::MidiBuffer on;
+        on.addEvent(juce::MidiMessage::noteOn(1, 60, 1.0f), 0);
+        p->processBlock(buf, on);
+        for (int i = 0; i < 400; ++i) {
+            setParam(*p, "grain", 0.01f + 0.39f * float((i * 37) % 100) / 100.0f);
+            if (i % 50 == 0) p->selectRace(juce::String(p->builtInRaces()[size_t(i / 50 % 4)].id));
+            p->processBlock(buf, midi);
+            if (i % 4 == 0) juce::Thread::sleep(1);
+        }
+        bool finite = true;
+        for (int i = 0; i < 128; ++i) finite = finite && std::isfinite(buf.getSample(0, i));
+        CHECK(finite, "non-finite output while automating Grain");
+    }
+
+    std::printf("GPX files\n");
+    const Track cherry = makeProcessor()->builtInRaces().front();
+    {
+        const Track g = parseGpx(garminGpx(cherry));
+        CHECK(g.lat.size() == cherry.lat.size(), "%zu points, expected %zu", g.lat.size(), cherry.lat.size());
+        CHECK(g.label == "Morning Run", "name: %s", g.label.c_str());
+        CHECK(!g.hr.empty() && std::abs(g.hr[10] - cherry.hr[10]) < 1e-9, "heart rate not read");
+        CHECK(!g.cad.empty() && g.cad[3] == 83, "cadence not read");
+        CHECK(!g.secs.empty() && std::abs(g.secs.back() - (cherry.secs.back() - cherry.secs.front())) < 1e-6, "time: %g vs %g", g.secs.empty() ? -1 : g.secs.back(), cherry.secs.back());
+        CHECK(g.hasEle && std::abs(g.alt[7] - g.alt[6]) < 1e-9, "elevation gap not filled from the reading before");
+        double worst = 0;
+        for (size_t i = 0; i < g.lat.size(); ++i) worst = std::max(worst, std::abs(g.lat[i] - cherry.lat[i]) + std::abs(g.lng[i] - cherry.lng[i]));
+        CHECK(worst < 1e-6, "positions differ by %g", worst);
+
+        const Track route = parseGpx("<gpx><rte><name>Route</name><rtept lat=\"40.0\" lon=\"-75.0\"/><rtept lat=\"40.001\" lon=\"-75.0\"/>"
+                                     "<rtept lat=\"40.002\" lon=\"-75.001\"/></rte></gpx>");
+        CHECK(route.lat.size() == 3 && !route.hasEle && route.alt[0] == 0 && route.secs.empty() && route.label == "Route", "route points");
+        for (const char* bad : {"not xml at all", "<gpx></gpx>", "<gpx><trk><trkseg><trkpt lat=\"x\" lon=\"y\"/></trkseg></trk></gpx>"}) {
+            bool threw = false;
+            try { parseGpx(bad); } catch (const std::exception&) { threw = true; }
+            CHECK(threw, "accepted a bad file: %s", bad);
+        }
+        auto p = makeProcessor();
+        CHECK(p->loadGpxText("<gpx><trk><trkseg><trkpt lat=\"40\" lon=\"-75\"/><trkpt lat=\"40.0001\" lon=\"-75\"/></trkseg></trk></gpx>", "tiny").contains("too short"),
+              "a 10 m track should be refused");
+        CHECK(p->raceKey().startsWith("race:"), "a refused GPX replaced the race");
+    }
+
+    std::printf("Saving and reopening a project\n");
+    {
+        auto a = makeProcessor();
+        a->applyPreset(10);   // Tape Keys
+        setParam(*a, "cutoff", 777.0f);
+        CHECK(a->loadGpxText(garminGpx(cherry), "file").isEmpty(), "GPX didn't load");
+        juce::MemoryBlock saved;
+        a->getStateInformation(saved);
+
+        auto b = makeProcessor();
+        b->setStateInformation(saved.getData(), int(saved.getSize()));
+        std::string where;
+        const double d = patchDiff(paramsFrom(b->state()).toJson(), paramsFrom(a->state()).toJson(), "", where);
+        CHECK(d == 0, "patch differs after reopening: %s by %g", where.c_str(), d);
+        CHECK(b->raceKey() == "gpx" && b->raceLabel() == "Morning Run", "race after reopening: %s %s", b->raceKey().toRawUTF8(), b->raceLabel().toRawUTF8());
+        CHECK(std::abs(b->raceKm() - a->raceKm()) < 1e-9 && a->raceKm() > 15, "km: %g vs %g", b->raceKm(), a->raceKm());
+        juce::MemoryBlock again;
+        b->getStateInformation(again);
+        CHECK(again == saved, "saving the reopened project gave different data");
+
+        // Garbage and other plugins' data leave the sound alone.
+        const juce::String before = juce::String(paramsFrom(b->state()).toJson().dump());
+        for (const char* junk : {"", "{", "{\"plugin\":\"Other\",\"patch\":{\"master\":0}}", "\x01\x02\x03"})
+            b->setStateInformation(junk, int(std::strlen(junk)));
+        CHECK(juce::String(paramsFrom(b->state()).toJson().dump()) == before, "junk state changed the patch");
+    }
+
+    std::printf("Share links\n");
+    {
+        auto a = makeProcessor();
+        a->applyPreset(8);   // Poly Pluck
+        a->selectRace("philly");
+        const auto link = a->shareLink();
+        CHECK(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&run=philly"), "link: %s", link.toRawUTF8());
+        auto b = makeProcessor();
+        CHECK(b->applyLink(link).isEmpty(), "link didn't apply");
+        std::string where;
+        const double ld = patchDiff(paramsFrom(b->state()).toJson(), paramsFrom(a->state()).toJson(), "", where);
+        CHECK(ld < 1e-5, "patch from link differs at %s by %g", where.c_str(), ld);
+        CHECK(b->raceKey() == "race:philly", "race from link: %s", b->raceKey().toRawUTF8());
+        // A link made by the website (a partial patch: the rest comes from Init).
+        const juce::String web = "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOSwiZmlsdGVyIjp7InR5cGUiOiJsYWRkZXIifX0&run=eugene";
+        CHECK(b->applyLink(web).isEmpty(), "website link didn't apply");
+        const Params p = paramsFrom(b->state());
+        CHECK(std::abs(p.pos - 0.9) < 1e-6 && p.filter.type == FilterType::Ladder && std::abs(p.filter.cutoff - 2400) < 1e-3, "website link values");
+        CHECK(b->raceKey() == "race:eugene", "website link race");
+        CHECK(b->applyLink("#patch=!!!").isNotEmpty() && b->applyLink("hello").isNotEmpty(), "bad links should be refused");
+        CHECK(b->applyLink("{\"master\": 0.3, \"voices\": \"mono\"}").isEmpty() && paramsFrom(b->state()).voices == VoiceMode::Mono, "patch JSON paste");
+    }
+
+    std::printf("Editor\n");
+    {
+        auto p = makeProcessor();
+        std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
+        CHECK(ed != nullptr && ed->getWidth() >= 720, "editor didn't open");
+        p->editorBeingDeleted(ed.get());
+    }
+
+    std::printf(failures ? "%d of %d checks failed\n" : "All %d checks passed\n", failures ? failures : checks, checks);
+    return failures ? 1 : 0;
+}

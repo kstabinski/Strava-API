@@ -6,12 +6,14 @@
 // loop), an amp envelope, a mod envelope and four LFOs (free-running or restarted on every note,
 // free or tempo-synced). After the voices: chorus, delay, reverb.
 //
-// Threading: everything here runs on the audio thread. setTables() only swaps pointers; the
-// tables it replaces are handed back through takeRetired() so they can be freed elsewhere.
+// Threading: everything here runs on the audio thread and nothing allocates or frees memory.
+// setTables() and setCurves() only swap pointers; what they replace is handed back through
+// takeRetired() so it can be freed on another thread.
 #pragma once
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "Params.h"
@@ -38,6 +40,7 @@ private:
 struct Curves {
     std::vector<float> hr, cad, pace;   // empty = the run doesn't have it
 };
+using CurvesPtr = std::shared_ptr<const Curves>;
 
 // What the interface shows: the newest voice's position, filter and envelopes, and the LFOs.
 struct EngineState {
@@ -60,9 +63,11 @@ public:
 
     void setParams(const Params& p) { p_ = p; hasParams_ = true; }
     const Params& params() const { return p_; }
+    double sampleRate() const { return sr_; }
     void setTables(const TableSet& t);      // crossfades from the previous tables over 30 ms
-    void setCurves(const Curves& c) { curves_ = c; }   // allocates: call from the audio thread only between blocks you don't mind
-    TableSet takeRetired();                 // tables no longer in use (free them off the audio thread)
+    void setCurves(CurvesPtr c);
+    struct Retired { TableSet tables; CurvesPtr curves; bool empty() const; };
+    Retired takeRetired();                  // what's no longer in use (free it off the audio thread)
 
     void noteOn(int note, double vel);      // vel 0..1
     void noteOff(int note);
@@ -94,8 +99,8 @@ private:
     struct Ring {
         std::vector<float> b;
         int n = 1, w = 0;
-        void init(int size) { n = size; b.assign(size, 0.0f); w = 0; }
-        void push(double x) { b[w] = float(x); w = (w + 1) % n; }
+        void init(int size) { n = size; b.assign(size_t(size), 0.0f); w = 0; }
+        void push(double x) { b[size_t(w)] = float(x); w = (w + 1) % n; }
         double read(double d) const;
     };
     struct Comb {
@@ -125,7 +130,8 @@ private:
     double sr_;
     Params p_;
     bool hasParams_ = false;
-    TableSet tables_{}, old_{}, retired_{};
+    TableSet tables_{}, old_{};
+    Retired retired_;
     std::array<double, 6> fade_{};
     std::array<Voice, kMaxVoices> voices_;
     std::array<double, 8> lfoPh_{}, lfoSH_{};
@@ -134,7 +140,7 @@ private:
     double pos_ = 0.35, bend_ = 0, wheel_ = 0;
     int64_t clock_ = 0;
     std::array<double, kBlock> bufL_{}, bufR_{};
-    Curves curves_;
+    CurvesPtr curves_;
     Random rng_;
     EngineState state_;
 

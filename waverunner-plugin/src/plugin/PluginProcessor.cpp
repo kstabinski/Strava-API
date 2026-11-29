@@ -1,0 +1,417 @@
+#include "PluginProcessor.h"
+
+#include <cmath>
+
+#include "BinaryData.h"
+#include "Gpx.h"
+#include "PluginEditor.h"
+
+namespace wr {
+
+namespace {
+constexpr const char* kSite = "https://kevinstabinski.com/waverunner.html";
+
+// base64url without padding, as the website's share links use.
+juce::String b64url(const std::string& bytes) {
+    static const char* abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    auto at = [&](size_t i) { return i < bytes.size() ? unsigned(static_cast<unsigned char>(bytes[i])) : 0u; };
+    juce::String out;
+    for (size_t i = 0; i < bytes.size(); i += 3) {
+        const unsigned v = at(i) << 16 | at(i + 1) << 8 | at(i + 2);
+        const size_t left = bytes.size() - i;   // 1, 2 or 3+ bytes in this group
+        out << abc[v >> 18 & 63] << abc[v >> 12 & 63];
+        if (left > 1) out << abc[v >> 6 & 63];
+        if (left > 2) out << abc[v & 63];
+    }
+    return out;
+}
+bool unb64url(const juce::String& s, std::string& out) {
+    out.clear();
+    unsigned acc = 0;
+    int bits = 0;
+    for (auto c : s) {
+        int v;
+        if (c >= 'A' && c <= 'Z') v = int(c - 'A');
+        else if (c >= 'a' && c <= 'z') v = int(c - 'a') + 26;
+        else if (c >= '0' && c <= '9') v = int(c - '0') + 52;
+        else if (c == '-' || c == '+') v = 62;
+        else if (c == '_' || c == '/') v = 63;
+        else if (c == '=') break;
+        else return false;
+        acc = (acc << 6) | unsigned(v);
+        bits += 6;
+        if (bits >= 8) { bits -= 8; out += char((acc >> bits) & 0xFF); }
+    }
+    return true;
+}
+// The run of characters after `key=` that match the website's pattern ([A-Za-z0-9_-]+).
+juce::String linkField(const juce::String& text, const juce::String& key) {
+    for (int at = text.indexOf(key + "="); at >= 0; at = text.indexOf(at + 1, key + "=")) {
+        if (at > 0 && text[at - 1] != '#' && text[at - 1] != '&') continue;
+        juce::String v;
+        for (int i = at + key.length() + 1; i < text.length(); ++i) {
+            const auto c = text[i];
+            if (!(juce::CharacterFunctions::isLetterOrDigit(c) || c == '-' || c == '_')) break;
+            v += c;
+        }
+        return v;
+    }
+    return {};
+}
+}  // namespace
+
+// ---- builds tables off the audio thread ---------------------------------------------------
+class WaverunnerProcessor::Builder : public juce::Thread {
+public:
+    explicit Builder(WaverunnerProcessor& p) : Thread("Waverunner tables"), owner_(p) { startThread(); }
+    ~Builder() override {
+        signalThreadShouldExit();
+        wake_.signal();
+        stopThread(5000);
+    }
+    void poke() { wake_.signal(); }
+    void rebuild() { force_ = true; wake_.signal(); }   // e.g. a new engine that has no tables yet
+
+    void run() override {
+        while (!threadShouldExit()) {
+            wake_.wait(40);
+            freeFinished();
+            const int version = owner_.raceVersion_.load();
+            const float grain = owner_.grainNow_.load();
+            if (!force_.exchange(false) && version == builtVersion_ && juce::exactlyEqual(grain, builtGrain_)) continue;
+            Race r;
+            {
+                const juce::ScopedLock l(owner_.raceLock_);
+                r = owner_.race_;
+            }
+            if (!r.track) continue;
+            Pending p;
+            try {
+                p.tables = builder_.build(*r.track, (r.key + "#" + juce::String(version)).toStdString(), grain);
+                if (version != curvesVersion_ || !curves_) {
+                    const auto b = bodyCurves(*r.track, 512);
+                    curves_ = std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}});
+                    curvesVersion_ = version;
+                }
+                p.curves = curves_;
+                p.raceVersion = version;
+                p.grain = grain;
+                p.ready = true;
+                const juce::ScopedLock l(owner_.raceLock_);
+                owner_.lastError_.clear();
+            } catch (const std::exception& e) {
+                const juce::ScopedLock l(owner_.raceLock_);
+                owner_.lastError_ = e.what();
+            }
+            builtVersion_ = version;
+            builtGrain_ = grain;
+            if (!p.ready) continue;
+            {
+                const juce::SpinLock::ScopedLockType l(owner_.handoff_);
+                std::swap(owner_.pending_, p);   // p now holds anything never picked up: freed below, not under the lock
+            }
+            owner_.published_.signal();
+        }
+    }
+
+private:
+    void freeFinished() {
+        Engine::Retired done;
+        const juce::SpinLock::ScopedLockType l(owner_.handoff_);
+        std::swap(done, owner_.graveyard_);
+        // `done` is destroyed after the lock is released (declared before it)
+    }
+
+    WaverunnerProcessor& owner_;
+    juce::WaitableEvent wake_;
+    std::atomic<bool> force_{false};
+    TableBuilder builder_;
+    int builtVersion_ = -1, curvesVersion_ = -1;
+    float builtGrain_ = -1;
+    CurvesPtr curves_;
+};
+
+// ---- setup ----------------------------------------------------------------------------------
+WaverunnerProcessor::WaverunnerProcessor()
+    : AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true)),
+      state_(*this, nullptr, "Waverunner", ParamTable::get().layout()),
+      reader_(state_),
+      params_(Params::init()) {
+    races_ = decodeRuns(Json::parse(std::string(BinaryData::waverunner_json, size_t(BinaryData::waverunner_jsonSize))));
+    for (auto& r : races_) r.id = r.id.empty() ? "race" : r.id;
+    const Json presets = Json::parse(std::string(BinaryData::presets_json, size_t(BinaryData::presets_jsonSize)));
+    for (const auto& p : presets["presets"].items()) presets_.push_back({juce::String(p["name"].asString()), p["patch"]});
+    race_ = {std::make_shared<const Track>(races_.front()), "race:" + juce::String(races_.front().id)};
+    builder_ = std::make_unique<Builder>(*this);
+}
+
+WaverunnerProcessor::~WaverunnerProcessor() { builder_.reset(); }
+
+bool WaverunnerProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const {
+    return layouts.getMainOutputChannelSet() == juce::AudioChannelSet::stereo() && layouts.getMainInputChannelSet().isDisabled();
+}
+
+void WaverunnerProcessor::prepareToPlay(double sampleRate, int) {
+    if (!engine_ || std::abs(engine_->sampleRate() - sampleRate) > 1e-6) {
+        engine_ = std::make_unique<Engine>(sampleRate, juce::Random::getSystemRandom().nextInt() | 1);
+        engineRaceVersion_ = -1;
+        engineGrain_ = -1;
+        reader_.read(params_);
+        grainNow_.store(float(params_.grain));
+        builder_->rebuild();
+        // Wait for the first tables here (the audio isn't running yet), so the first notes sound.
+        for (int i = 0; i < 40 && !tablesCurrent(); ++i) {
+            published_.wait(50);
+            adoptTables();
+        }
+    }
+    sustain_ = false;
+    down_.fill(false);
+    held_.fill(false);
+}
+
+// ---- audio ----------------------------------------------------------------------------------
+bool WaverunnerProcessor::tablesCurrent() const {
+    return engineRaceVersion_.load() == raceVersion_.load() && juce::exactlyEqual(engineGrain_.load(), grainNow_.load());
+}
+
+void WaverunnerProcessor::adoptTables() {
+    const juce::SpinLock::ScopedTryLockType l(handoff_);
+    if (!l.isLocked() || !pending_.ready || !graveyard_.empty()) return;
+    engine_->setTables(pending_.tables);
+    engine_->setCurves(pending_.curves);
+    engineRaceVersion_ = pending_.raceVersion;
+    engineGrain_ = pending_.grain;
+    pending_ = Pending{};                  // the engine holds these now, so nothing is freed here
+    graveyard_ = engine_->takeRetired();   // freed later by the builder thread
+}
+
+void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) {
+    juce::ScopedNoDenormals noDenormals;
+    const int n = buffer.getNumSamples();
+    if (!engine_) { buffer.clear(); return; }
+
+    reader_.read(params_);
+    params_.cap = 8;
+    if (reader_.hostTempo())
+        if (auto* head = getPlayHead())
+            if (auto pos = head->getPosition())
+                if (auto bpm = pos->getBpm(); bpm && *bpm > 0) params_.bpm = *bpm;
+    if (params_.voices != lastVoices_) { engine_->allOff(); lastVoices_ = params_.voices; }
+    engine_->setParams(params_);
+    grainNow_.store(float(params_.grain));
+
+    adoptTables();
+    if (isNonRealtime() && !tablesCurrent()) {
+        // Rendering offline (freeze, export): wait for the right tables rather than play stale ones.
+        builder_->poke();
+        for (int i = 0; i < 300 && !tablesCurrent(); ++i) {
+            published_.wait(10);
+            adoptTables();
+        }
+    }
+
+    float* L = buffer.getWritePointer(0);
+    float* R = buffer.getNumChannels() > 1 ? buffer.getWritePointer(1) : nullptr;
+    int from = 0;
+    for (const auto meta : midi) {
+        const int at = juce::jlimit(0, n, meta.samplePosition);
+        if (at > from) { render(L + from, R ? R + from : nullptr, at - from); from = at; }
+        handleMidi(meta.getMessage());
+    }
+    if (from < n) render(L + from, R ? R + from : nullptr, n - from);
+    for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear(ch, 0, n);
+
+    const juce::SpinLock::ScopedTryLockType l(stateLock_);
+    if (l.isLocked()) shown_ = engine_->state();
+}
+
+void WaverunnerProcessor::render(float* L, float* R, int n) {
+    if (R) { engine_->process(L, R, n); return; }
+    std::array<float, Engine::kBlock> scratch;
+    for (int done = 0; done < n; done += Engine::kBlock) {
+        const int m = std::min(Engine::kBlock, n - done);
+        engine_->process(L + done, scratch.data(), m);
+    }
+}
+
+void WaverunnerProcessor::handleMidi(const juce::MidiMessage& m) {
+    if (m.isNoteOn()) {
+        const int note = m.getNoteNumber();
+        down_[size_t(note)] = true;
+        held_[size_t(note)] = false;
+        engine_->noteOn(note, m.getFloatVelocity());
+    } else if (m.isNoteOff()) {
+        const int note = m.getNoteNumber();
+        down_[size_t(note)] = false;
+        if (sustain_) held_[size_t(note)] = true;
+        else engine_->noteOff(note);
+    } else if (m.isSustainPedalOn()) {
+        sustain_ = true;
+    } else if (m.isSustainPedalOff()) {
+        sustain_ = false;
+        for (int note = 0; note < 128; ++note)
+            if (held_[size_t(note)]) { held_[size_t(note)] = false; if (!down_[size_t(note)]) engine_->noteOff(note); }
+    } else if (m.isPitchWheel()) {
+        engine_->setBend((m.getPitchWheelValue() - 8192) / 8192.0 * 2);   // ±2 semitones, as on the website
+    } else if (m.isControllerOfType(1)) {
+        engine_->setWheel(m.getControllerValue() / 127.0);
+    } else if (m.isAllNotesOff() || m.isAllSoundOff()) {
+        engine_->allOff();
+        sustain_ = false;
+        down_.fill(false);
+        held_.fill(false);
+    }
+}
+
+EngineState WaverunnerProcessor::engineState() const {
+    const juce::SpinLock::ScopedLockType l(stateLock_);
+    return shown_;
+}
+
+// ---- races ----------------------------------------------------------------------------------
+void WaverunnerProcessor::setRace(Race r) {
+    {
+        const juce::ScopedLock l(raceLock_);
+        race_ = std::move(r);
+        lastError_.clear();
+    }
+    ++raceVersion_;
+    builder_->poke();
+}
+
+void WaverunnerProcessor::selectRace(const juce::String& id) {
+    for (const auto& t : races_)
+        if (juce::String(t.id) == id) { setRace({std::make_shared<const Track>(t), "race:" + id}); return; }
+}
+
+juce::String WaverunnerProcessor::loadGpx(const juce::File& file) {
+    if (!file.existsAsFile()) return "That file couldn't be opened.";
+    if (file.getSize() > 64 * 1024 * 1024) return "That file is too big to be a GPX track.";
+    return loadGpxText(file.loadFileAsString(), file.getFileNameWithoutExtension());
+}
+
+juce::String WaverunnerProcessor::loadGpxText(const juce::String& text, const juce::String& fallbackName) {
+    try {
+        Track t = parseGpx(text);
+        const Route route = resample(t.lat, t.lng, t.alt);   // throws for tracks under 50 m
+        // Store at the precision the project saves, so the sound is the same after reopening.
+        Track stored = decodeTrack(encodeTrack(t));
+        stored.id = "gpx";
+        stored.label = t.label.empty() ? fallbackName.toStdString() : t.label;
+        stored.km = std::round(route.total / 10) / 100;
+        setRace({std::make_shared<const Track>(std::move(stored)), "gpx"});
+        return {};
+    } catch (const std::exception& e) {
+        return e.what();
+    }
+}
+
+juce::String WaverunnerProcessor::raceKey() const { const juce::ScopedLock l(raceLock_); return race_.key; }
+juce::String WaverunnerProcessor::raceLabel() const { const juce::ScopedLock l(raceLock_); return race_.track ? juce::String(race_.track->label) : juce::String(); }
+double WaverunnerProcessor::raceKm() const { const juce::ScopedLock l(raceLock_); return race_.track ? race_.track->km : 0; }
+bool WaverunnerProcessor::raceHasMetric(int which) const {
+    const juce::ScopedLock l(raceLock_);
+    if (!race_.track) return false;
+    return which == 0 ? !race_.track->hr.empty() : which == 1 ? !race_.track->cad.empty() : !race_.track->secs.empty();
+}
+
+juce::String WaverunnerProcessor::status() const {
+    const juce::ScopedLock l(raceLock_);
+    if (lastError_.isNotEmpty()) return lastError_;
+    if (!race_.track) return "No race loaded.";
+    juce::String s = juce::String(race_.track->label) + ", " + juce::String(race_.track->km, 1) + " km";
+    if (engine_ && !tablesCurrent()) s << " - building wavetables...";
+    return s;
+}
+
+// ---- patches --------------------------------------------------------------------------------
+void WaverunnerProcessor::applyPreset(int index) {
+    if (index < 0 || index >= int(presets_.size())) return;
+    writeParams(state_, Params::fromJson(presets_[size_t(index)].patch, Params::init()));
+}
+
+juce::String WaverunnerProcessor::shareLink() const {
+    const std::string json = paramsFrom(state_).toJson().dump();
+    const juce::String key = raceKey();
+    return juce::String(kSite) + "#patch=" + b64url(json) + (key.startsWith("race:") ? "&run=" + key.fromFirstOccurrenceOf("race:", false, false) : juce::String());
+}
+
+juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
+    const auto t = text.trim();
+    std::string json;
+    const auto field = linkField(t, "patch");
+    if (field.isNotEmpty()) { if (!unb64url(field, json)) return "That link's patch couldn't be read."; }
+    else if (t.startsWithChar('{')) json = t.toStdString();
+    else return "Paste a Waverunner share link (it has #patch= in it) or a patch's JSON.";
+    try {
+        const Json j = Json::parse(json);
+        if (!j.isObject()) throw std::runtime_error("not a patch");
+        writeParams(state_, Params::fromJson(j, Params::init()));   // like the website: Init, then the link's values
+    } catch (const std::exception&) {
+        return "That link's patch couldn't be read.";
+    }
+    const auto run = linkField(t, "run");
+    if (run.isNotEmpty()) selectRace(run);
+    return {};
+}
+
+// ---- saving with the project ----------------------------------------------------------------
+void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
+    Json s = Json::object();
+    s.set("plugin", "Waverunner");
+    s.set("version", 1);
+    s.set("patch", paramsFrom(state_).toJson());   // readable, and what the website understands
+    // The parameters exactly as the host holds them (0..1), so reopening a project is exact.
+    Json exact = Json::object();
+    for (auto* p : getParameters())
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p)) exact.set(rp->paramID.toStdString(), double(rp->getValue()));
+    s.set("params", exact);
+    s.set("hostTempo", state_.getRawParameterValue("hostTempo")->load() > 0.5f);
+    Json race = Json::object();
+    {
+        const juce::ScopedLock l(raceLock_);
+        race.set("key", race_.key.toStdString());
+        if (race_.key == "gpx" && race_.track) {
+            race.set("label", race_.track->label);
+            race.set("km", race_.track->km);
+            race.set("track", encodeTrack(*race_.track));
+        }
+    }
+    s.set("race", race);
+    const std::string text = s.dump();
+    dest.replaceAll(text.data(), text.size());
+}
+
+void WaverunnerProcessor::setStateInformation(const void* data, int size) {
+    Json s;
+    try {
+        s = Json::parse(std::string(static_cast<const char*>(data), size_t(std::max(0, size))));
+    } catch (const std::exception&) {
+        return;   // not ours, or damaged: keep the current sound
+    }
+    if (s["plugin"].asString() != "Waverunner") return;
+    writeParams(state_, Params::fromJson(s["patch"], Params::init()));
+    if (auto* p = state_.getParameter("hostTempo")) p->setValueNotifyingHost(s["hostTempo"].asBool(true) ? 1.0f : 0.0f);
+    for (const auto& [id, v] : s["params"].members())
+        if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
+            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
+    const Json& race = s["race"];
+    const juce::String key = race["key"].asString();
+    if (key == "gpx" && race["track"].isObject()) {
+        Track t = decodeTrack(race["track"]);
+        t.id = "gpx";
+        t.label = race["label"].asString();
+        t.km = race["km"].asNumber();
+        if (t.lat.size() >= 2 && t.lat.size() == t.lng.size() && t.lat.size() == t.alt.size())
+            setRace({std::make_shared<const Track>(std::move(t)), "gpx"});
+    } else if (key.startsWith("race:")) {
+        selectRace(key.fromFirstOccurrenceOf("race:", false, false));
+    }
+}
+
+juce::AudioProcessorEditor* WaverunnerProcessor::createEditor() { return new WaverunnerEditor(*this); }
+
+}  // namespace wr
+
+juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new wr::WaverunnerProcessor(); }

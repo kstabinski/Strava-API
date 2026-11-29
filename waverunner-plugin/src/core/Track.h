@@ -24,6 +24,9 @@ struct Track {
 // Race tracks in waverunner.json: integers (lat/lng in millionths of a degree, altitude in
 // tenths of a metre, seconds, bpm, spm), each stored as the change from the previous point.
 Track decodeTrack(const Json& t);
+// The reverse: a track in that format (lat/lng rounded to 1e-6 degrees, altitude to 0.1 m,
+// seconds, heart rate and cadence to whole numbers). decodeTrack(encodeTrack(t)) is stable.
+Json encodeTrack(const Track& t);
 // Every run in a waverunner.json document.
 std::vector<Track> decodeRuns(const Json& doc);
 

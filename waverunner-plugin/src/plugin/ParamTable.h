@@ -1,0 +1,56 @@
+// Every field of a Waverunner patch as a host parameter (automatable in Ableton), with the same
+// ranges and knob curves as the website's knobs. One table drives the parameter layout, reading
+// the parameters into a wr::Params on the audio thread, and writing a patch into them.
+#pragma once
+
+#include <functional>
+#include <vector>
+
+#include <juce_audio_processors/juce_audio_processors.h>
+
+#include "core/Params.h"
+
+namespace wr {
+
+struct ParamDef {
+    enum class Kind { Float, Int, Bool, Choice };
+    juce::String id, name, group;
+    Kind kind = Kind::Float;
+    float min = 0, max = 1;
+    enum class Curve { Linear, Log, Squared } curve = Curve::Linear;   // Squared: bipolar, fine near 0
+    juce::StringArray choices;
+    std::function<double(const Params&)> get;
+    std::function<void(Params&, double)> set;
+    std::function<juce::String(float)> text;   // value shown by the host
+};
+
+class ParamTable {
+public:
+    static const ParamTable& get();
+    const std::vector<ParamDef>& defs() const { return defs_; }
+    juce::AudioProcessorValueTreeState::ParameterLayout layout() const;
+
+private:
+    ParamTable();
+    std::vector<ParamDef> defs_;
+};
+
+// Fast reads on the audio thread: the raw values, in table order.
+class ParamReader {
+public:
+    explicit ParamReader(const juce::AudioProcessorValueTreeState& state);
+    // Overwrites every parameter-backed field of p.
+    void read(Params& p) const;
+    bool hostTempo() const { return hostTempo_ && hostTempo_->load() > 0.5f; }
+
+private:
+    std::vector<std::atomic<float>*> raw_;
+    std::atomic<float>* hostTempo_ = nullptr;
+};
+
+// Message thread: sets every parameter to the patch's values (and tells the host).
+void writeParams(juce::AudioProcessorValueTreeState& state, const Params& p);
+// The patch the parameters describe right now.
+Params paramsFrom(const juce::AudioProcessorValueTreeState& state);
+
+}  // namespace wr

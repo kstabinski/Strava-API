@@ -86,7 +86,7 @@ int main(int argc, char** argv) {
         engine.setParams(p);
         engine.setTables(builder.build(*run, run->id, p.grain));
         const auto b = bodyCurves(*run, 512);
-        engine.setCurves({{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}});
+        engine.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}}));
 
         const int total = int(seconds * sr), step = 128;
         std::vector<float> L(static_cast<size_t>(total)), R(static_cast<size_t>(total));

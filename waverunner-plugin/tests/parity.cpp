@@ -79,10 +79,10 @@ Diff compareCurve(const std::vector<double>& mine, const Json& ref) {
     return d;
 }
 
-Curves curvesOf(const Track& t) {
+CurvesPtr curvesOf(const Track& t) {
     const auto b = bodyCurves(t, 512);
     auto f = [](const std::vector<double>& v) { return std::vector<float>(v.begin(), v.end()); };
-    return {f(b.hr), f(b.cad), f(b.pace)};
+    return std::make_shared<const Curves>(Curves{f(b.hr), f(b.cad), f(b.pace)});
 }
 
 }  // namespace

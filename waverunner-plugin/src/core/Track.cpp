@@ -114,6 +114,24 @@ Track decodeTrack(const Json& t) {
     return out;
 }
 
+Json encodeTrack(const Track& t) {
+    auto delta = [](const std::vector<double>& v, double scale) {
+        Json a = Json::array();
+        long long prev = 0;
+        for (double x : v) { const long long q = std::llround(x * scale); a.push(Json(double(q - prev))); prev = q; }
+        return a;
+    };
+    Json o = Json::object();
+    o.set("lat", delta(t.lat, 1e6));
+    o.set("lng", delta(t.lng, 1e6));
+    o.set("alt", delta(t.alt, 10));
+    if (!t.hasEle) o.set("hasEle", false);
+    if (!t.secs.empty()) o.set("time", delta(t.secs, 1));
+    if (!t.hr.empty()) o.set("hr", delta(t.hr, 1));
+    if (!t.cad.empty()) o.set("cad", delta(t.cad, 1));
+    return o;
+}
+
 std::vector<Track> decodeRuns(const Json& doc) {
     std::vector<Track> runs;
     for (const auto& r : doc["runs"].items()) {

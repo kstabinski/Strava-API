@@ -67,15 +67,26 @@ Engine::Engine(double sampleRate, uint32_t seed) : sr_(sampleRate), p_(Params::i
 
 void Engine::setTables(const TableSet& t) {
     for (int k = 0; k < kNumOscs; ++k) {
-        retired_[k] = std::move(old_[k]);
+        retired_.tables[k] = std::move(old_[k]);
         old_[k] = std::move(tables_[k]);
         tables_[k] = t[k];
         fade_[k] = old_[k] ? 1 : 0;
     }
 }
 
-TableSet Engine::takeRetired() {
-    TableSet out;
+void Engine::setCurves(CurvesPtr c) {
+    retired_.curves = std::move(curves_);
+    curves_ = std::move(c);
+}
+
+bool Engine::Retired::empty() const {
+    if (curves) return false;
+    for (const auto& t : tables) if (t) return false;
+    return true;
+}
+
+Engine::Retired Engine::takeRetired() {
+    Retired out;
     std::swap(out, retired_);
     return out;
 }
@@ -122,7 +133,8 @@ double Engine::shapeValue(const LfoParams& L, double ph, double sh) const {
     if (L.shape >= Shape::W0 && L.shape <= Shape::W5) return waveValue(int(L.shape) - int(Shape::W0), ph);
     if (L.shape == Shape::HeartRate || L.shape == Shape::Cadence || L.shape == Shape::Pace) {
         // heart rate, cadence or pace over the whole run, lowest -1 to highest +1
-        const auto& c = L.shape == Shape::HeartRate ? curves_.hr : L.shape == Shape::Cadence ? curves_.cad : curves_.pace;
+        if (!curves_) return 0;
+        const auto& c = L.shape == Shape::HeartRate ? curves_->hr : L.shape == Shape::Cadence ? curves_->cad : curves_->pace;
         return c.size() >= 2 ? lookup(c, ph) * 2 - 1 : 0;
     }
     return lfoBasic(L.shape, ph, sh);
