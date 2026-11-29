@@ -250,7 +250,7 @@ void UiBridge::tick() {
     for (int n = 0; n < 128; ++n) if (proc_.keyDown(n)) { notes.add(n); vels.add(std::round(proc_.keyVelocity(n) * 100) / 100); }
     const auto [pl, pr] = proc_.takePeaks();
     emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"lfos", lfos},
-                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes}, {"vels", vels},
+                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"env3", pair(s.env3Stage, s.env3Level)}, {"notes", notes}, {"vels", vels},
                   {"peak", pair(pl, pr)}, {"spec", spectrum()}, {"macros", macroValues(false)}, {"macrosNow", macroValues(true)}}));
     if (const int idx = fxorder::indexOf(proc_.fxOrder()); idx != fxOrderShown_) {
         fxOrderShown_ = idx;

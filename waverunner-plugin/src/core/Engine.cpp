@@ -152,10 +152,10 @@ void Engine::trigger(Voice& v, double vel, bool retrigger) {
     if (!retrigger) return;
     for (size_t i = 0; i < v.slop.size(); ++i) { v.slop[i] = rnd() * 2 - 1; v.drift[i] = v.driftTo[i] = rnd() * 2 - 1; }
     v.cutSlop = rnd() * 2 - 1;
-    v.e1.stage = 1; v.e2.stage = 1;
+    v.e1.stage = 1; v.e2.stage = 1; v.e3.stage = 1;
     for (int i = 0; i < 8; ++i) { v.lfoPh[i] = 0; v.lfoSH[i] = rnd() * 2 - 1; }
     if (!v.active) {
-        v.e1.level = 0; v.e2.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
+        v.e1.level = 0; v.e2.level = 0; v.e3.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
         for (int k = 0; k < 6; ++k) for (int u = 0; u < kMaxUni; ++u) v.ph[k][u] = k < 3 ? rnd() : 0;
     }
     v.active = true;
@@ -261,10 +261,11 @@ void Engine::processBlock(float* L, float* R, int N) {
         std::fill(br, br + N, 0.0);
 
         // Mod envelope (per voice, at 1/16 of the sample rate) and key-synced LFOs.
-        double e2 = 0;
-        for (int i = 0; i < N; i += 16) e2 = envStep(v.e2, p.env2, v.gate, sr / 16);
+        double e2 = 0, e3 = 0;
+        for (int i = 0; i < N; i += 16) { e2 = envStep(v.e2, p.env2, v.gate, sr / 16); e3 = envStep(v.e3, p.env3, v.gate, sr / 16); }
         Mod mod = globalMod;
         if (directDest(p.env2.dest)) mod[int(p.env2.dest) - 1] += p.env2.amt * e2;
+        if (directDest(p.env3.dest)) mod[int(p.env3.dest) - 1] += p.env3.amt * e3;
         for (int i = 0; i < 4; ++i) {
             const LfoParams& Lf = p.lfo[i];
             if (!Lf.retrig) continue;
@@ -492,6 +493,8 @@ void Engine::processBlock(float* L, float* R, int N) {
     s.env1Level = newestV ? newestV->e1.level : 0;
     s.env2Stage = newestV ? newestV->e2.stage : 0;
     s.env2Level = newestV ? newestV->e2.level : 0;
+    s.env3Stage = newestV ? newestV->e3.stage : 0;
+    s.env3Level = newestV ? newestV->e3.level : 0;
 }
 
 // Distortion (soft clipping with a little asymmetry, then a tone low-pass), chorus (Juno-style:

@@ -327,6 +327,18 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.waitForTimeout(40);
   check(!(await ring("pos")) && (await ring("cutoff")).length > 10, "and goes when the modulation does (Init's mod envelope still drives Cutoff)");
 
+  console.log("Two mod envelopes, with short knob names");
+  check((await page.$$eval("#syn-mods .syn-card.env h3", (h) => h.map((x) => x.textContent))).join() === "Amp envelope,Mod envelope 1,Mod envelope 2", "Amp envelope, Mod envelope 1 and Mod envelope 2");
+  const envLabels = await page.$$eval("#syn-mods .syn-card.env", (cs) => cs.map((c) => [...c.querySelectorAll(".knob .k-label")].map((l) => l.textContent).join(" ")));
+  check(envLabels.join(" | ") === "A D S R Vel | A D S R Amt | A D S R Amt", "their knobs read A D S R Vel / Amt: " + envLabels.join(" | "));
+  check(await page.$eval("#syn-mods .syn-card.env >> nth=2 >> .k-dial", (d) => d.getAttribute("aria-label")) === "Mod envelope 2: attack", "and keep their full names for screen readers");
+  const cards = await page.$$eval("#syn-mods > .syn-card", (cs) => cs.map((c) => Math.round(c.getBoundingClientRect().top)));
+  check(new Set(cards).size === 1, "the filter and the three envelopes share one row");
+  await clearSent();
+  await page.selectOption(".syn-card.env >> nth=2 >> select", "pitch");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).env3.dest === "pitch"), "Mod envelope 2's target goes to the plugin");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+
   console.log("Drag the effects into a new order");
   const fxRow = () => page.$$eval("#syn-fx > .syn-card", (cs) => cs.slice().sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((c) => c.querySelector("h3").textContent));
   check((await fxRow()).join() === "Distortion,Chorus,Delay,Reverb,Macros", "the effects start in the usual order");

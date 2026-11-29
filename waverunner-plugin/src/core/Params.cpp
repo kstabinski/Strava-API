@@ -66,6 +66,7 @@ Params Params::init() {
     p.osc[1].uni = 3;
     p.osc[1].detune = 0.15;
     p.env2.a = 0.01; p.env2.d = 0.6; p.env2.s = 0.2; p.env2.r = 0.5;
+    p.env3.a = 0.001; p.env3.d = 0.3; p.env3.s = 0; p.env3.r = 0.3; p.env3.dest = Dest::None; p.env3.amt = 0;
     auto lfo = [](Shape s, double rate, Dest d) { LfoParams l; l.shape = s; l.rate = rate; l.dest = d; return l; };
     p.lfo = {lfo(Shape::Tri, 0.15, Dest::Pos), lfo(Shape::Sine, 5, Dest::Pitch), lfo(Shape::Sine, 0.4, Dest::Cutoff), lfo(Shape::Random, 2, Dest::Pan)};
     return p;
@@ -109,6 +110,9 @@ Params Params::fromJson(const Json& j, const Params& base) {
     env(j["env2"], p.env2);
     choice(j["env2"], "dest", p.env2.dest, kDests, Dest::None);
     num(j["env2"], "amt", p.env2.amt);
+    env(j["env3"], p.env3);
+    choice(j["env3"], "dest", p.env3.dest, kDests, Dest::None);
+    num(j["env3"], "amt", p.env3.amt);
     for (int i = 0; i < 4; ++i) {
         const Json& l = j["lfo"][size_t(i)];
         LfoParams& L = p.lfo[i];
@@ -163,6 +167,7 @@ Json Params::toJson() const {
     o.set("filter", f);
     o.set("env1", envJson(env1));
     Json e2 = envJson(env2); e2.set("dest", destName(env2.dest)); e2.set("amt", env2.amt); o.set("env2", e2);
+    Json e3 = envJson(env3); e3.set("dest", destName(env3.dest)); e3.set("amt", env3.amt); o.set("env3", e3);
     Json lfos = Json::array();
     for (const auto& L : lfo) {
         Json x = Json::object();

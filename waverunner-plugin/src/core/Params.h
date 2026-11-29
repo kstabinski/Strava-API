@@ -64,6 +64,7 @@ struct Params {
     struct { FilterType type = FilterType::LP24; double cutoff = 2400, res = 0.2, drive = 0, keytrack = 0.3; } filter;
     EnvParams env1;
     ModEnvParams env2;
+    ModEnvParams env3;   // mod envelope 2
     std::array<LfoParams, 4> lfo;
     int cap = 8;   // voice cap for slow machines (not part of a saved patch)
 

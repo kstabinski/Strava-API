@@ -50,8 +50,8 @@ struct EngineState {
     std::array<double, 4> lfoPhase{}, lfoValue{};   // phase 0..1 and S&H value per LFO
     std::array<bool, 4> lfoShown{};                  // false: key-synced and no note playing
     std::array<double, 4> lfoOut{};                  // each LFO's output now, -1..1 (the newest note's, if key-synced)
-    int env1Stage = 0, env2Stage = 0;
-    double env1Level = 0, env2Level = 0;
+    int env1Stage = 0, env2Stage = 0, env3Stage = 0;
+    double env1Level = 0, env2Level = 0, env3Level = 0;
 };
 
 class Engine {
@@ -89,7 +89,7 @@ private:
         double vel = 0;
         bool gate = false, active = false;
         int64_t age = 0;
-        Env e1, e2;
+        Env e1, e2, e3;
         std::array<double, 8> f{};      // filter state: 2 channels x 4
         std::array<double, 2> lad{};    // ladder: last output per channel
         std::array<double, 2 * kComb> comb{};   // comb: the delay line per channel

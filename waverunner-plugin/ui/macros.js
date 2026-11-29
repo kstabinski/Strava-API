@@ -39,8 +39,10 @@
     osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width" },
     subnoise: { Sub: "sub", Noise: "noise", Color: "noiseColour" },
     filter: { Cutoff: "cutoff", Res: "res", Drive: "drive", "Key track": "keytrack", Vel: "velCut" },
-    "Amp envelope": { Attack: "env1A", Decay: "env1D", Sustain: "env1S", Release: "env1R", Vel: "velAmp" },
-    "Mod envelope": { Attack: "env2A", Decay: "env2D", Sustain: "env2S", Release: "env2R", Amount: "env2Amt" },
+    // The envelopes' knobs read A D S R Vel / Amt in the plugin (host.js); the website's names work too.
+    "Amp envelope": { Attack: "env1A", Decay: "env1D", Sustain: "env1S", Release: "env1R", Vel: "velAmp", A: "env1A", D: "env1D", S: "env1S", R: "env1R" },
+    "Mod envelope 1": { Attack: "env2A", Decay: "env2D", Sustain: "env2S", Release: "env2R", Amount: "env2Amt", A: "env2A", D: "env2D", S: "env2S", R: "env2R", Amt: "env2Amt" },
+    "Mod envelope 2": { Attack: "env3A", Decay: "env3D", Sustain: "env3S", Release: "env3R", Amount: "env3Amt", A: "env3A", D: "env3D", S: "env3S", R: "env3R", Amt: "env3Amt" },
     lfo: { Rate: "Rate", Amount: "Amt" },
     Distortion: { Drive: "distDrive", Tone: "distTone", Mix: "distMix" },
     Chorus: { Rate: "chorusRate", Depth: "chorusDepth", Mix: "chorusMix" },
@@ -126,8 +128,7 @@
       if (!svg || !targets[dest]) continue;
       let lo = 0, hi = 0;
       for (const L of srcPatch.lfo || []) if (L && L.dest === dest && L.amt) { const a = Math.abs(L.amt) * PER_UNIT[dest]; lo -= a; hi += a; }
-      const E = srcPatch.env2;
-      if (E && E.dest === dest && E.amt) { const a = E.amt * PER_UNIT[dest]; lo += Math.min(0, a); hi += Math.max(0, a); }
+      for (const E of [srcPatch.env2, srcPatch.env3]) if (E && E.dest === dest && E.amt) { const a = E.amt * PER_UNIT[dest]; lo += Math.min(0, a); hi += Math.max(0, a); }
       let ring = svg.querySelector(".k-src"), dot = svg.querySelector(".k-srcdot");
       dial.classList.toggle("lfo-modded", hi - lo > 1e-3);
       if (hi - lo <= 1e-3) { if (ring) { ring.remove(); dot.remove(); } continue; }

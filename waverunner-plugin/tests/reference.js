@@ -131,6 +131,9 @@ custom("comb with a cutoff LFO and full drive", "philly", { filter: { type: "com
   lfo: [{ shape: "tri", rate: 2.3, dest: "cutoff", amt: 0.6 }] }, phrase);
 custom("formant talking (LFO on cutoff)", "cherry-blossom", { filter: { type: "formant", cutoff: 600, res: 0.7, drive: 0.4 },
   lfo: [{ shape: "sine", rate: 1.7, dest: "cutoff", amt: 0.5 }] }, phrase);
+custom("two mod envelopes: a pitch drop and a resonance sweep", "marine-corps", {
+  env2: { a: 0.001, d: 0.4, s: 0.1, r: 0.3, dest: "cutoff", amt: 0.5 }, env3: { a: 0.001, d: 0.08, s: 0, r: 0.1, dest: "pitch", amt: -0.15 } },
+  [...phrase, { block: 200, type: "params", patch: { env3: { a: 0.3, d: 0.5, s: 0.4, r: 0.6, dest: "res", amt: 0.6 } } }]);
 custom("distortion, then the other effects", "philly", {
   fx: { dist: { on: true, drive: 0.8, tone: 0.45, mix: 0.85 }, chorus: { on: true, mix: 0.4 }, reverb: { on: true, mix: 0.3 } } }, phrase);
 custom("unsynced delay, chorus and reverb", "eugene", {

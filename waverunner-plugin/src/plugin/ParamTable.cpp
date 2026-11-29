@@ -132,6 +132,13 @@ ParamTable::ParamTable() {
     num("env2R", "Mod release", 0.005f, 8, Curve::Log, FIELD(env2.r), sec);
     choice("env2Dest", "Mod env target", kDests, EFIELD(env2.dest, Dest));
     num("env2Amt", "Mod env amount", -1, 1, Curve::Squared, FIELD(env2.amt), signedPct);
+    group = "Mod envelope 2";
+    num("env3A", "Mod 2 attack", 0.001f, 5, Curve::Log, FIELD(env3.a), sec);
+    num("env3D", "Mod 2 decay", 0.005f, 5, Curve::Log, FIELD(env3.d), sec);
+    num("env3S", "Mod 2 sustain", 0, 1, Curve::Linear, FIELD(env3.s), pct);
+    num("env3R", "Mod 2 release", 0.005f, 8, Curve::Log, FIELD(env3.r), sec);
+    choice("env3Dest", "Mod env 2 target", kDests, EFIELD(env3.dest, Dest));
+    num("env3Amt", "Mod env 2 amount", -1, 1, Curve::Squared, FIELD(env3.amt), signedPct);
 
     // LFOs
     for (size_t i = 0; i < 4; ++i) {

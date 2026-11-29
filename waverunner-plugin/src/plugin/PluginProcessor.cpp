@@ -206,7 +206,7 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     if (knobs_.voices != lastVoices_) { engine_->allOff(); lastVoices_ = knobs_.voices; }
     lfoDrivesMacros_ = false;
     for (const auto& L : knobs_.lfo) lfoDrivesMacros_ = lfoDrivesMacros_ || int(L.dest) >= int(Dest::M1);
-    lfoDrivesMacros_ = lfoDrivesMacros_ || int(knobs_.env2.dest) >= int(Dest::M1);
+    lfoDrivesMacros_ = lfoDrivesMacros_ || int(knobs_.env2.dest) >= int(Dest::M1) || int(knobs_.env3.dest) >= int(Dest::M1);
     modulate();
 
     adoptTables();
@@ -267,6 +267,7 @@ void WaverunnerProcessor::modulate() {
         for (size_t i = 0; i < 4; ++i)
             if (const int d = int(knobs_.lfo[i].dest) - int(Dest::M1); d >= 0) v[size_t(d)] += float(knobs_.lfo[i].amt * st.lfoOut[i]);
         if (const int d = int(knobs_.env2.dest) - int(Dest::M1); d >= 0) v[size_t(d)] += float(knobs_.env2.amt * st.env2Level);
+        if (const int d = int(knobs_.env3.dest) - int(Dest::M1); d >= 0) v[size_t(d)] += float(knobs_.env3.amt * st.env3Level);
     }
     for (int m = 0; m < Macros::kCount; ++m) {
         v[size_t(m)] = juce::jlimit(0.0f, 1.0f, v[size_t(m)]);

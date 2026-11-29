@@ -105,6 +105,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyzer** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
 - The route oscillators sit in the order Latitude, Longitude, Elevation (Elevation under Hills). Only the cards move: patches, links and host parameters keep the website's order.
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators.
+- **Two mod envelopes:** Mod envelope 1 and Mod envelope 2 (on the website too), each with its own target (anything an LFO can aim at, Macros included). The envelope knobs read A, D, S, R and Vel or Amt, so the filter and three envelopes share one row; each keeps its full name for screen readers. Both count in the reach arcs on Position, Cutoff and Resonance.
 - **Filter and envelopes:** the filter graph fills its card (its labels and handle keep their shape), with Cutoff, Res and Drive over Key track and Vel beside it. Each envelope is drawn across its whole card at a readable height. Every menu has the same flat style.
 - **Modulation on the knobs:** Position, Cutoff and Resonance show what the LFOs and the mod envelope can do to them as an outer cream arc, with a dot where the engine has them right now (Position always; Cutoff and Resonance, which include key tracking and velocity, while a note sounds). The macros' cyan arc sits just inside it. Pitch, Volume and Pan have no knob of their own; their LFO cards show it.
 - **Menus:** an LFO's shape menu is grouped into Basic shapes, Run waves (in the cards' order) and Metrics; the LFO and mod envelope target menus into Synth and Macros, after Off.
@@ -132,7 +133,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **Share links work both ways.**
 - **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the race, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
 
-**Automation.** All 128 settings can be automated, plus the four macros and the effects' order (133 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros and Effects order.
+**Automation.** All 134 settings can be automated, plus the four macros and the effects' order (139 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the amp envelope, the two mod envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros and Effects order.
 
 **Filter types.** Ladder 24, Low-pass 24 and 12, High-pass 12, Band-pass 12, and three more (on the website too):
 - **Notch 12** cuts a narrow band at the cutoff.
@@ -199,7 +200,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 `ctest` runs five suites.
 
 **parity:** the C++ engine against the website's own JavaScript engine (the snapshot in `tests/reference/`).
-- It renders 24 scenarios: every preset, plus cases for the run-shape and metric LFOs, the filter types (notch, comb following the note, comb with a cutoff LFO and full drive, formant talking), sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, distortion, and the other effects.
+- It renders 25 scenarios: every preset, plus cases for the run-shape and metric LFOs, the filter types (notch, comb following the note, comb with a cutoff LFO and full drive, formant talking), two mod envelopes at once, sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, distortion, and the other effects.
 - Both engines use the same seeded random numbers.
 - It also checks the wavetables and the heart rate/pace curves.
 - On x86-64 the output is identical to the last bit.
@@ -219,7 +220,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - Grain reaches 100%, and a project saved when Grain stopped at 40% reopens with the same Grain.
   - A project saved before the filter types and the LFO and mod envelope targets grew reopens with its filter type and targets.
 - Every filter type plays at full resonance and drive, finite and audible.
-- A square LFO on Macro 1 swings it (and, through it, Cutoff) exactly as far as its amount says, the knobs themselves don't move, and the engine modulates nothing else; a held note's mod envelope turns Macro 2 and Resonance up.
+- A square LFO on Macro 1 swings it (and, through it, Cutoff) exactly as far as its amount says, the knobs themselves don't move, and the engine modulates nothing else; a held note's mod envelope turns Macro 2 and Resonance up, and mod envelope 2 turns Macro 3 by its amount.
 - The effects' order: all 24 orders can be read back; reverb before distortion sounds different; a drag from the window sets it, a broken order is ignored, the window is told; it reopens with the project and survives a preset.
 - Macros: only smooth knobs can be targets; at 0 they change nothing; Macro 1 at 100% moves Cutoff a quarter of its travel (on its log curve) while the knob stays at 1 kHz; a push past the top stops there; two macros add up; assignments and values reopen with the project, survive loading a preset, and a project without macros clears them.
 - Share links round-trip with the website's format.
@@ -229,7 +230,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - Keys in the window play notes.
   - Races, GPX files and saved presets work, and a link typed or pasted into the Share box loads its patch and race (a bad one says so).
   - Held notes (and sustain-pedal notes) reach the window with their velocities, and the page sending back the plugin's own patch changes nothing.
-  - Turning a macro in the window moves that one host parameter in a gesture; assigning one comes back as the map (only when it changes); the window learns the 67 knobs a macro can drive.
+  - Turning a macro in the window moves that one host parameter in a gesture; assigning one comes back as the map (only when it changes); the window learns the 72 knobs a macro can drive.
   - The spectrum analysis (4096-point FFT, 96 bands from 20 Hz to 20 kHz) puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
   - Junk messages are ignored.
 - The window's files are in the plugin and served as UTF-8, and nothing else is served.
@@ -242,8 +243,9 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The title is in the logo face, the race names have no distances, the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys, the computer keyboard and knobs send the right messages.
 - The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
-- Macros: each of the 67 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
+- Macros: each of the 72 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
 - The filter menu has Notch, Comb and Formant and the graph draws each; LFOs and the mod envelope can target Macro 1–4, an LFO on a macro takes the macro color, and a macro being moved shows its dot.
+- Amp envelope, Mod envelope 1 and Mod envelope 2 share the filter's row with knobs reading A D S R Vel / Amt (full names for screen readers), and Mod envelope 2's target reaches the plugin.
 - The shape menus are grouped (Basic shapes, Run waves, Metrics) and the target menus (Synth, Macros), and still set the patch; LFO and mod envelope reach shows on Cutoff and Position with a live dot while a note sounds, and goes when the modulation does.
 - Dragging Reverb to the front moves it there and tells the plugin; a drag from the name doesn't switch the effect; the chevrons follow; Alt+Left moves an effect; the plugin's order places the cards and survives a rebuild.
 - Lit keys are shaded by velocity, and the computer keyboard's range is an underline.
@@ -255,7 +257,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.
-- It's an instrument with stereo out and 133 automatable parameters (128, 4 macros and the effects' order), each with a name and readable values.
+- It's an instrument with stereo out and 139 automatable parameters (134, 4 macros and the effects' order), each with a name and readable values.
 - It plays at 44.1/48/96 kHz with blocks from 1 to 4096 samples: finite, audible, and silent once everything has rung out.
 - Parameters can be changed from another thread while it plays.
 - State restores exactly into a new instance.

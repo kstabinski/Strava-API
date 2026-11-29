@@ -23,7 +23,7 @@ const DIV_BEATS = { "4 bars": 16, "2 bars": 8, "1 bar": 4, "1/2": 2, "1/4D": 1.5
 class Voice {
   constructor() {
     this.note = -1; this.vel = 0; this.gate = false; this.active = false; this.age = 0;
-    this.e1 = { stage: 0, level: 0 }; this.e2 = { stage: 0, level: 0 };
+    this.e1 = { stage: 0, level: 0 }; this.e2 = { stage: 0, level: 0 }; this.e3 = { stage: 0, level: 0 };
     this.f = new Float64Array(8);  // filter state: 2 channels x 4 (SVF uses 2 stages x 2, ladder 4 poles)
     this.lad = new Float64Array(2); // ladder: last output per channel, for the resonance feedback
     this.comb = new Float64Array(2 * COMB); this.combW = 0;   // comb: the delay line per channel, and where it writes
@@ -147,10 +147,10 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     if (!retrigger) return;
     for (let i = 0; i < v.slop.length; i++) { v.slop[i] = Math.random() * 2 - 1; v.drift[i] = v.driftTo[i] = Math.random() * 2 - 1; }
     v.cutSlop = Math.random() * 2 - 1;
-    v.e1.stage = 1; v.e2.stage = 1;
+    v.e1.stage = 1; v.e2.stage = 1; v.e3.stage = 1;
     for (let i = 0; i < 8; i++) { v.lfoPh[i] = 0; v.lfoSH[i] = Math.random() * 2 - 1; }
     if (!v.active) {
-      v.e1.level = 0; v.e2.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
+      v.e1.level = 0; v.e2.level = 0; v.e3.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
       for (let k = 0; k < 6; k++) for (let u = 0; u < MAX_UNI; u++) v.ph[k][u] = k < 3 ? Math.random() : 0;
     }
     v.active = true;
@@ -229,11 +229,12 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       const bl = this.bufL, br = this.bufR;
       bl.fill(0); br.fill(0);
 
-      // Mod envelope (per voice, sampled at block rate) and key-synced LFOs.
-      let e2 = 0;
-      for (let i = 0; i < N; i += 16) e2 = envStep(v.e2, p.env2, v.gate, sampleRate / 16);
+      // Mod envelopes 1 and 2 (per voice, sampled at block rate) and key-synced LFOs.
+      let e2 = 0, e3 = 0;
+      for (let i = 0; i < N; i += 16) { e2 = envStep(v.e2, p.env2, v.gate, sampleRate / 16); e3 = envStep(v.e3, p.env3, v.gate, sampleRate / 16); }
       const mod = { ...globalMod };
       if (p.env2.dest !== "none") mod[p.env2.dest] += p.env2.amt * e2;
+      if (p.env3.dest !== "none") mod[p.env3.dest] += p.env3.amt * e3;
       p.lfo.forEach((Lf, i) => {
         if (!Lf.retrig) return;
         const prev = v.lfoPh[i];
@@ -425,7 +426,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       const lfos = p.lfo.map((Lf, i) => (Lf.retrig ? (newestV ? [newestV.lfoPh[i], newestV.lfoSH[i]] : null) : [this.lfoPh[i], this.lfoSH[i]]));
       this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length,
         cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0, lfos,
-        env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0] });
+        env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0],
+        env3: newestV ? [newestV.e3.stage, newestV.e3.level] : [0, 0] });
     }
     return true;
   }

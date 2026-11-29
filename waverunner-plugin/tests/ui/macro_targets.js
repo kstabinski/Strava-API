@@ -7,6 +7,7 @@ const t = { pos: lin, grain: [0.01, 1, 1], analog: lin, glide: lin, master: lin,
   cutoff: [20, 20000, 1], res: lin, drive: lin, keytrack: lin, velCut: lin,
   env1A: [0.001, 5, 1], env1D: [0.005, 5, 1], env1S: lin, env1R: [0.005, 8, 1], velAmp: lin,
   env2A: [0.001, 5, 1], env2D: [0.005, 5, 1], env2S: lin, env2R: [0.005, 8, 1], env2Amt: amt,
+  env3A: [0.001, 5, 1], env3D: [0.005, 5, 1], env3S: lin, env3R: [0.005, 8, 1], env3Amt: amt,
   distDrive: lin, distTone: lin, distMix: lin, chorusRate: [0.05, 5, 1], chorusDepth: lin, chorusMix: lin,
   delayTime: [0.02, 2.4, 1], delayFb: [0, 0.95, 0], delayMix: lin, reverbSize: lin, reverbDamp: lin, reverbMix: lin };
 for (let k = 1; k <= 6; k++) Object.assign(t, { [`osc${k}Level`]: lin, [`osc${k}Pan`]: [-1, 1, 0], [`osc${k}Detune`]: lin, [`osc${k}Width`]: lin });

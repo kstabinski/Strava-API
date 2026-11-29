@@ -489,6 +489,20 @@
     stretch("#synth .envg", 200, 52);
     stretch("#synth .lfog", 120, 44);
     stretch("#synth .fgraph", 400, 120);   // its labels and handle are scaled back the same way (plugin.css)
+    // The envelopes' knobs read A, D, S, R and Vel or Amt, so three envelopes fit beside the filter;
+    // each dial keeps its full name for screen readers.
+    const SHORT = { Attack: "A", Decay: "D", Sustain: "S", Release: "R", Amount: "Amt" };
+    document.querySelectorAll("#synth .syn-card.env").forEach((c) => {
+      const title = c.querySelector("h3")?.textContent.trim() || "";
+      c.querySelectorAll(".knob").forEach((k) => {
+        const lab = k.querySelector(".k-label"), dial = k.querySelector(".k-dial"), full = lab && (lab.dataset.full || lab.textContent.trim());
+        if (!lab || !dial || !full) return;
+        lab.dataset.full = full;
+        if (SHORT[full]) lab.textContent = SHORT[full];
+        dial.removeAttribute("aria-labelledby");
+        dial.setAttribute("aria-label", `${title}: ${full === "Vel" ? "velocity" : full.toLowerCase()}`);
+      });
+    });
     // The LFO shape and target menus, in labeled groups: shapes as Basic shapes, Run waves (in
     // the cards' order) and Metrics; targets as Synth and Macros, after Off.
     document.querySelectorAll("#synth .syn-card.lfo .card-head select, #synth .syn-card.env .card-head select").forEach((sel) => {

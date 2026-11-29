@@ -11,7 +11,7 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
    (host.js), so the website's narrow-screen layouts never apply. */
 .app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
 .syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; }
-.syn-mods { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+.syn-mods { grid-template-columns: minmax(0, 1.55fr) repeat(3, minmax(0, 1fr)); }
 .syn-card.filter { grid-column: auto; }
 .syn-lfos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)); }

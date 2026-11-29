@@ -53,6 +53,7 @@
     filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
     env1: { a: 0.01, d: 0.4, s: 0.75, r: 0.5 },
     env2: { a: 0.01, d: 0.6, s: 0.2, r: 0.5, dest: "cutoff", amt: 0.35 },
+    env3: { a: 0.001, d: 0.3, s: 0, r: 0.3, dest: "none", amt: 0 },
     lfo: [lfo("tri", 0.15, "pos"), lfo("sine", 5, "pitch"), lfo("sine", 0.4, "cutoff"), lfo("sh", 2, "pan")],
   };
   const merge = (base, over) => {
@@ -140,6 +141,7 @@
     const fix = (obj, key, list) => { if (!list.includes(obj[key])) obj[key] = list[0] === "none" ? "none" : list.includes(INIT[key]) ? INIT[key] : list[0]; };
     o.lfo.forEach((L, i) => { if (!ENUMS.dest.includes(L.dest)) L.dest = "none"; if (!ENUMS.shape.includes(L.shape)) L.shape = "sine"; if (!DIVS.includes(L.div)) L.div = "1/4"; });
     if (!ENUMS.dest.includes(o.env2.dest)) o.env2.dest = "none";
+    if (!ENUMS.dest.includes(o.env3.dest)) o.env3.dest = "none";
     if (!ENUMS.type.includes(o.filter.type)) o.filter.type = "lp24";
     if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
     fix(o, "voices", ENUMS.voices);
@@ -154,7 +156,7 @@
 
   // ---- engine ----------------------------------------------------------------
   const engine = { ctx: null, node: null, ready: null, pending: null };
-  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0]], liveLfo = [];
+  let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0], [0, 0]], liveLfo = [];
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
 
   // What the engine reports about 30 times a second: where it's reading, the newest voice's
@@ -163,7 +165,7 @@
     if (data.type !== "state") return;
     const moved = data.voices || voicesOn;   // full redraw only while something is sounding
     shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
-    liveEnv = [data.env1, data.env2]; liveLfo = data.lfos || [];
+    liveEnv = [data.env1, data.env2, data.env3 || [0, 0]]; liveLfo = data.lfos || [];
     if (moved) scheduleDraw(); else scheduleMod();
   }
   function startEngine() {
@@ -463,7 +465,8 @@
     };
     const lfoBox = document.createElement("div"); lfoBox.className = "syn-lfos";
     lfoBox.append(...P.lfo.map((_, i) => lfoCard(i)));
-    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false, 0), envCard("Mod envelope", P.env2, INIT.env2, true, 1), lfoBox);
+    modBox.append(fc, envCard("Amp envelope", P.env1, INIT.env1, false, 0), envCard("Mod envelope 1", P.env2, INIT.env2, true, 1),
+      envCard("Mod envelope 2", P.env3, INIT.env3, true, 2), lfoBox);
 
     // Sub and noise
     const [sc, sk] = card("subnoise", "Sub & noise");
@@ -944,6 +947,10 @@
     const e2dest = pick(["cutoff", "cutoff", "cutoff", "pos", "none"]);
     R.env2 = { a: rlog(0.001, kind === "pad" ? 1.5 : 0.05), d: rlog(0.15, 1.5), s: rnd(0, 0.5), r: rlog(0.2, 1.5), dest: e2dest,
       amt: e2dest === "none" ? 0 : e2dest === "pos" ? rnd(-0.3, 0.3) : rnd(0.15, 0.6) };
+    // Now and then the second mod envelope: a quick pitch or position blip, or a resonance sweep.
+    const e3dest = chance(0.3) ? pick(["pitch", "pos", "res"]) : "none";
+    R.env3 = { a: rlog(0.001, 0.02), d: rlog(0.05, 0.6), s: 0, r: rlog(0.1, 0.6), dest: e3dest,
+      amt: e3dest === "none" ? 0 : e3dest === "pitch" ? rnd(-0.1, 0.1) : rnd(-0.25, 0.25) };
     R.lfo = R.lfo.map(() => {
       if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0, sync: false, div: "1/4", retrig: false };
       const dest = pick(["pos", "pos", "cutoff", "pitch", "pan", "vol"]);

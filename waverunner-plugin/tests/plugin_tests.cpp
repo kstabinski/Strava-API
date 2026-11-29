@@ -121,11 +121,11 @@ int main() {
             CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
         }
         // Every patch field except BPM: the project's tempo sets that.
-        CHECK(ParamTable::get().defs().size() == 128, "expected 128 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 133, "expected 133 host parameters (the patch's, 4 macros and the effects' order), got %d", p->getParameters().size());
-        CHECK(p->getParameters()[132]->getName(30) == "Effects order" && p->getParameters()[132]->getCurrentValueAsText() == "Distortion > Chorus > Delay > Reverb",
-              "the effects' order comes last, as the website runs them: %s", p->getParameters()[132]->getCurrentValueAsText().toRawUTF8());
-        CHECK(p->getParameters()[128]->getName(20) == "Macro 1" && p->getParameters()[131]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
+        CHECK(ParamTable::get().defs().size() == 134, "expected 134 patch parameters, got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 139, "expected 139 host parameters (the patch's, 4 macros and the effects' order), got %d", p->getParameters().size());
+        CHECK(p->getParameters()[138]->getName(30) == "Effects order" && p->getParameters()[138]->getCurrentValueAsText() == "Distortion > Chorus > Delay > Reverb",
+              "the effects' order comes last, as the website runs them: %s", p->getParameters()[138]->getCurrentValueAsText().toRawUTF8());
+        CHECK(p->getParameters()[134]->getName(20) == "Macro 1" && p->getParameters()[137]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
         CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
 
@@ -398,6 +398,13 @@ int main() {
         buf.clear(); p->processBlock(buf, on);
         for (int b = 0; b < 100; ++b) { buf.clear(); p->processBlock(buf, none); }
         CHECK(p->macroNow(1) > 0.95f && p->playedParams().filter.res > paramsFrom(p->state()).filter.res + 0.4, "a held note's envelope turns Macro 2 up (%.3f), and Resonance with it", p->macroNow(1));
+        setParam(*p, "env3Dest", 9.0f);     // mod envelope 2 on Macro 3
+        setParam(*p, "env3Amt", 0.5f);
+        setParam(*p, "env3S", 1.0f);
+        juce::MidiBuffer again; again.addEvent(juce::MidiMessage::noteOn(1, 64, 0.8f), 0);
+        buf.clear(); p->processBlock(buf, again);
+        for (int b = 0; b < 100; ++b) { buf.clear(); p->processBlock(buf, none); }
+        CHECK(std::abs(p->macroNow(2) - 0.5f) < 0.02f, "mod envelope 2 turns Macro 3 by its amount (%.3f)", p->macroNow(2));
     }
 
     std::printf("The effects' order\n");
@@ -618,8 +625,8 @@ int main() {
         sent.clear();
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
-              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 67,
-              "ready: the 67 knobs a macro can drive (as tests/ui/macro_targets.js lists them)");
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 72,
+              "ready: the 72 knobs a macro can drive (as tests/ui/macro_targets.js lists them)");
         const int m3 = p->state().getParameter("macro3")->getParameterIndex();
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));

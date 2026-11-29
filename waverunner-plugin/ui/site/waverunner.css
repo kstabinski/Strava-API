@@ -105,7 +105,7 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 .k-tick{stroke:var(--ink);stroke-width:2.2;stroke-linecap:round}
 .k-label{font-size:10px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:600;text-align:center;line-height:1.15;white-space:nowrap}
 .k-out{font-family:var(--mono);font-size:10.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.syn-mods{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1.2fr);gap:8px}
+.syn-mods{display:grid;grid-template-columns:minmax(0,1.6fr) repeat(3,minmax(0,1fr));gap:8px}
 .syn-lfos{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .fbody{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
 .fbody .knobs{display:grid;grid-template-columns:repeat(3,58px);gap:4px 0}
@@ -168,9 +168,9 @@ button.mini{padding:3px 6px;font-size:11px;font-family:var(--mono);color:var(--m
 .explain-intro{margin:0;color:var(--ink-soft);max-width:68ch}
 .ing-stack{display:grid;gap:4px}
 .ing-stack .cap{margin:0}
-@media (max-width:1100px){.syn-fx{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-card.filter{grid-column:1/-1}.syn-lfos{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-oscs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:1100px){.syn-fx{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-mods{grid-template-columns:repeat(3,minmax(0,1fr))}.syn-card.filter{grid-column:1/-1}.syn-lfos{grid-template-columns:repeat(2,minmax(0,1fr))}.syn-oscs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.syn-oscs{grid-template-columns:minmax(0,1fr)}}
-@media (max-width:820px){.syn-mods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:820px){.syn-mods{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:520px){.syn-fx{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:520px){.syn-save-form,.syn-actions{flex-wrap:wrap}.osc .knobs{grid-template-columns:repeat(4,minmax(0,1fr));justify-content:stretch}.syn-mods,.syn-lfos{grid-template-columns:minmax(0,1fr)}.fbody{grid-template-columns:minmax(0,1fr)}}
 .notes{color:var(--ink-soft);font-size:.92rem;display:grid;gap:8px;max-width:54ch}
