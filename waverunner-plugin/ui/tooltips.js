@@ -1,0 +1,237 @@
+/* Tooltips: a short explanation of every knob, and of the menus and switches whose meaning isn't
+   obvious, at the point of use. Hover a knob's dial or name for a moment, or move to it with the
+   keyboard; the same text is each control's accessible description, so screen readers read it too.
+
+   They stay out of the way: none while a knob is being dragged, a macro assigned or the ⓘ panel
+   is open, and Escape or a click hides one. Knobs are recognized by their card and their name (as
+   macros.js does), and found again whenever the synth rebuilds its controls. */
+(() => {
+  "use strict";
+  const MIX = "How much of the effect you hear against the dry sound.";
+  const SYNC_RATE = "How fast it cycles, as a note length at the project's tempo. Turn Sync off for a rate in Hz.";
+  const TIPS = {
+    // The header
+    "g.Position": "Where along the run the road oscillators read, from the start (0%) to the finish (100%). Turn it while a note plays to travel the route.",
+    "g.Grain": "How long a stretch of the run becomes one wave cycle, from 1% of the run up to all of it.",
+    "g.Glide": "How long each note takes to slide from the last one's pitch. Off plays every note at its own pitch straight away.",
+    "g.Voices": "How many notes play at once. Mono plays one at a time; Legato also slides between overlapping notes without restarting the envelopes.",
+    "g.Master": "The output level, after the effects.",
+    "g.Analog": "Small random differences between voices in pitch and filter, drifting slowly, like an analog synth. At 0% every voice is exactly in tune.",
+    // Each oscillator
+    "o.Level": "How loud this oscillator is in the mix.",
+    "o.Pan": "Where this oscillator sits, from left to right.",
+    "o.Oct": "Shifts this oscillator by octaves.",
+    "o.Semi": "Shifts it by semitones, for intervals such as a fifth (+7).",
+    "o.Fine": "Fine tuning in cents. 100 cents make a semitone.",
+    "o.Uni": "Unison: how many copies of this oscillator play together, tuned slightly apart.",
+    "o.Detune": "How far apart the unison copies are tuned. It needs Uni above 1.",
+    "o.Width": "How widely the unison copies spread across the stereo field. It needs Uni above 1.",
+    // Sub and noise
+    "s.Sub": "A sine one or two octaves below the note, for weight.",
+    "s.Sub oct": "How far below the note the sub plays: one octave (−1) or two (−2).",
+    "s.Noise": "White noise mixed in, for breath and air.",
+    "s.Color": "The noise's tone, from dark (0%) to bright (100%).",
+    // The filter
+    "f.Cutoff": "Where the filter starts to act. You can also drag the graph.",
+    "f.Res": "Resonance: a peak at the cutoff. Turned up high, the filter rings.",
+    "f.Drive": "Pushes the sound into the filter harder, for grit and saturation.",
+    "f.Key track": "How far the cutoff follows the note you play. At 100% it rises an octave with each octave.",
+    "f.Vel": "How much further harder-played notes open the filter.",
+    // The envelopes
+    "a.Attack": "How long a note takes to reach full volume.",
+    "a.Decay": "How long it then takes to fall to the sustain level.",
+    "a.Sustain": "The level a note holds while the key is down.",
+    "a.Release": "How long a note takes to fade after you let go.",
+    "a.Vel": "How much softer quietly played notes are. At 0% every note plays at full volume.",
+    "m.Attack": "How long the envelope takes to rise when a note starts.",
+    "m.Decay": "How long it then takes to fall to the sustain level.",
+    "m.Sustain": "The level it holds while the key is down.",
+    "m.Release": "How long it takes to return after you let go.",
+    "m.Amount": "How far the envelope moves its target, and which way. On Pitch it's in semitones, on Cutoff in octaves.",
+    "m.target": "What this envelope moves. Choose a macro to reach any knob through it.",
+    // The LFOs
+    "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the project's tempo.",
+    "l.RateSync": SYNC_RATE,
+    "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
+    "l.shape": "The LFO's wave. Run waves are the oscillators' own shapes; Metrics follow your heart rate, cadence or pace over the whole run.",
+    "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
+    "l.Sync": "Locks the rate to the project's tempo, as a note length.",
+    "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
+    // The effects
+    "x.Distortion.Drive": "How hard the sound is pushed, from warm to nearly square.",
+    "x.Distortion.Tone": "How bright the distorted sound is.",
+    "x.Distortion.Mix": MIX,
+    "x.Chorus.Rate": "How fast the chorus voices sway.",
+    "x.Chorus.Depth": "How far they sway, from a subtle shimmer to a warble.",
+    "x.Chorus.Mix": MIX,
+    "x.Delay.Time": "The time between echoes. Turn Sync on to set it as a note length.",
+    "x.Delay.TimeSync": "The time between echoes, as a note length at the project's tempo.",
+    "x.Delay.Feedback": "How many echoes you hear: low gives one or two, high keeps them repeating.",
+    "x.Delay.Mix": MIX,
+    "x.Delay.Sync": "Sets the delay time as a note length at the project's tempo.",
+    "x.Delay.Ping-pong": "Bounces the echoes between left and right.",
+    "x.Reverb.Size": "How big the space is: larger rooms have longer tails.",
+    "x.Reverb.Damp": "How quickly the high frequencies die away in the tail.",
+    "x.Reverb.Mix": MIX,
+    "x.pow": "Switches this effect on or off. Drag the card by its name to change where it sits in the chain.",
+    // Macros
+    macro: "Turns every knob this macro is assigned to, by the amount set for each. Click its name to assign it.",
+  };
+  // The filter menu explains the type it's set to.
+  const FILTERS = {
+    ladder: "Ladder 24: a warm four-pole low-pass that rings richly at high resonance, like a classic analog synth.",
+    lp24: "Low-pass 24: removes everything above the cutoff, steeply.",
+    lp12: "Low-pass 12: a gentler low-pass.",
+    hp12: "High-pass 12: removes everything below the cutoff.",
+    bp12: "Band-pass 12: keeps a band around the cutoff.",
+    notch: "Notch 12: cuts a narrow band at the cutoff.",
+    comb: "Comb: a short echo tuned to the cutoff, fed back by Resonance, for metallic, plucked or hollow tones. With Key track at 100% it follows the note.",
+    formant: "Formant: a vowel. The cutoff picks it, A E I O U from low to high, and Resonance sharpens it.",
+    off: "Off: the sound passes unfiltered.",
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const nameOf = (lab) => (lab.dataset.full || lab.textContent).trim();
+  // The tooltip key of a knob, from its card and its name.
+  function knobKey(k) {
+    if (k.closest(".macros")) return "macro";
+    const lab = k.querySelector(".k-label");
+    if (!lab) return null;
+    const label = nameOf(lab), dial = k.querySelector(".k-dial");
+    if (k.closest("#syn-global-knobs, #master-slot") || label === "Analog") return "g." + label;
+    if (k.closest(".osc")) return "o." + label;
+    const card = k.closest(".syn-card");
+    if (!card) return null;
+    const title = card.querySelector("h3")?.textContent.trim() || "";
+    if (card.classList.contains("subnoise")) return "s." + label;
+    if (card.classList.contains("filter")) return "f." + label;
+    if (card.classList.contains("env")) return (title === "Amp envelope" ? "a." : "m.") + label;
+    // A synced rate or delay time steps through note values (its knob tops out elsewhere).
+    const top = dial && dial.getAttribute("aria-valuemax");
+    if (card.classList.contains("lfo")) return "l." + label + (label === "Rate" && top !== "20" ? "Sync" : "");
+    if (card.classList.contains("fx")) return "x." + title + "." + label + (label === "Time" && top !== "2.4" ? "Sync" : "");
+    return null;
+  }
+  function controlKey(el) {
+    const card = el.closest(".syn-card");
+    if (el.matches("select")) {
+      if (el.closest("#syn-global-knobs")) return "g.Voices";
+      if (card && card.classList.contains("filter")) return "f.type";
+      if (card && card.classList.contains("lfo")) return [...el.options].some((o) => o.value === "sine") ? "l.shape" : "l.target";
+      if (card && card.classList.contains("env")) return "m.target";
+      return null;
+    }
+    const text = el.textContent.trim();
+    if (el.matches(".osc .pow")) return "o.name";
+    if (el.matches(".fx-pow")) return "x.pow";
+    if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig")) return "l." + text;
+    if (card && card.classList.contains("fx") && (text === "Sync" || text === "Ping-pong")) return "x." + (card.querySelector("h3")?.textContent.trim() || "") + "." + text;
+    return null;
+  }
+  function textOf(key, el) {
+    if (key === "f.type") return FILTERS[el.value] || "";
+    // An oscillator's name says what it's made of (the card's own description), and switches it.
+    if (key === "o.name") { const what = el.closest(".osc")?.querySelector(".osc-sub")?.textContent.trim(); return what ? what.replace(/([^.!?])$/, "$1.") + " Click the name to switch it on or off." : ""; }
+    return TIPS[key] || "";
+  }
+  const titleOf = (key, el) => {
+    if (key === "f.type") return "Filter type";
+    if (key === "g.Voices") return "Voices";
+    if (key === "l.shape") return "LFO shape";
+    if (key.endsWith(".target")) return "Target";
+    if (key === "x.pow") return el.closest(".syn-card")?.querySelector("h3")?.textContent.trim() || "Effect";
+    const lab = el.closest(".knob")?.querySelector(".k-label");
+    return lab ? nameOf(lab) : el.textContent.trim();
+  };
+
+  // Label every control, and give it the text as its accessible description.
+  function scan() {
+    document.querySelectorAll("#synth .knob, #master-slot .knob").forEach((k) => {
+      const key = knobKey(k), text = key && TIPS[key];
+      for (const el of [k.querySelector(".k-dial"), k.querySelector(".k-label")]) {
+        if (!el) continue;
+        if (text) { el.dataset.tip = key; el.removeAttribute("title"); } else delete el.dataset.tip;
+      }
+      const dial = k.querySelector(".k-dial");
+      if (dial) { if (text) dial.setAttribute("aria-description", text); else dial.removeAttribute("aria-description"); }
+    });
+    document.querySelectorAll("#synth select, #synth .syn-card button.tog, #synth .osc button.pow").forEach((el) => {
+      const key = controlKey(el), text = key && textOf(key, el);
+      if (text) { el.dataset.tip = key; el.setAttribute("aria-description", text); el.removeAttribute("title"); }
+      else { delete el.dataset.tip; el.removeAttribute("aria-description"); }
+    });
+  }
+
+  // ---- the tooltip ------------------------------------------------------------------------------
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.id = "tip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
+  tip.innerHTML = '<b class="tip-name"></b><span class="tip-text"></span>';
+  let timer = 0, shownAt = 0, current = null;
+  const quiet = () => {
+    const main = document.querySelector("main");
+    return !main || main.classList.contains("assigning") || main.classList.contains("explaining") || dragging;
+  };
+  function show(el) {
+    const key = el.dataset.tip, text = key && textOf(key, el);
+    if (!text || quiet()) return;
+    const main = document.querySelector("main");
+    if (tip.parentElement !== main) main.appendChild(tip);
+    tip.querySelector(".tip-name").textContent = titleOf(key, el);
+    tip.querySelector(".tip-text").textContent = text;
+    // The window is scaled to fit (host.js): place it in the synth's own pixels.
+    const anchor = el.closest(".knob")?.querySelector(".k-dial") || el;
+    const m = main.getBoundingClientRect(), scale = m.width / main.offsetWidth || 1, r = anchor.getBoundingClientRect();
+    tip.hidden = false;
+    tip.style.left = "0px"; tip.style.top = "0px";
+    const w = tip.offsetWidth, h = tip.offsetHeight, gap = 8;
+    const cx = (r.left + r.width / 2 - m.left) / scale, top = (r.top - m.top) / scale, bottom = (r.bottom - m.top) / scale;
+    const below = top - h - gap < 4;
+    tip.classList.toggle("below", below);
+    const left = Math.max(6, Math.min(main.offsetWidth - w - 6, cx - w / 2));
+    tip.style.left = left + "px";
+    tip.style.top = (below ? bottom + gap : top - h - gap) + "px";
+    tip.style.setProperty("--arrow", cx - left + "px");
+    current = el; shownAt = performance.now();
+  }
+  function hide() {
+    clearTimeout(timer);
+    if (!tip.hidden) { tip.hidden = true; shownAt = performance.now(); }
+    current = null;
+  }
+  // Hover: after a short pause, or straight away when moving on from another tooltip.
+  document.addEventListener("pointerover", (e) => {
+    const el = e.target.closest?.("[data-tip]");
+    if (!el || el === current) return;
+    clearTimeout(timer);
+    const warm = !tip.hidden || performance.now() - shownAt < 400;
+    if (warm) show(el); else timer = setTimeout(() => show(el), 500);
+  });
+  document.addEventListener("pointerout", (e) => {
+    const el = e.target.closest?.("[data-tip]");
+    if (el && !(e.relatedTarget && el.contains(e.relatedTarget))) hide();
+  });
+  // Keyboard: straight away on focus (not when a click focuses it).
+  document.addEventListener("focusin", (e) => {
+    const el = e.target.closest?.("[data-tip]");
+    if (el && el.matches(":focus-visible")) show(el);
+  });
+  document.addEventListener("focusout", () => hide());
+  let dragging = false;
+  document.addEventListener("pointerdown", () => { dragging = true; hide(); }, true);
+  document.addEventListener("pointerup", () => { dragging = false; }, true);
+  document.addEventListener("pointercancel", () => { dragging = false; }, true);
+  document.addEventListener("wheel", hide, { capture: true, passive: true });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !tip.hidden) hide(); }, true);
+  window.addEventListener("blur", hide);
+
+  // The synth rebuilds its controls (a preset, a filter type): label them again.
+  let queued = false;
+  const rescan = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; scan(); }); } };
+  // (Only when elements come or go: a value's text changing all the time isn't a rebuild.)
+  new MutationObserver((list) => {
+    if (list.some((r) => [...r.addedNodes].some((n) => n.nodeType === 1 && (n.matches(".knob, select, button") || n.querySelector?.(".knob, select, button"))))) rescan();
+  }).observe(document.getElementById("synth"), { childList: true, subtree: true });
+  document.addEventListener("change", (e) => { if (e.target.matches?.("[data-tip]")) rescan(); });
+  scan();
+  window.WaverunnerTips = { scan, TIPS, FILTERS };
+})();

@@ -760,6 +760,7 @@
       await load("site/waverunner-synth-ui.js");
       await load("explainer.js");
       await load("macros.js");
+      await load("tooltips.js");
       window.WaverunnerMacros.setSend(toPlugin);
       undo.watch();
       host.say = say;

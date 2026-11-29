@@ -546,6 +546,58 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.$(cut + " .k-edit")), "not while assigning a macro (the values show its amounts then)");
   await page.keyboard.press("Escape");
 
+  console.log("Tooltips on every knob, and on the menus and switches that need one");
+  const tipped = await page.evaluate(() => {
+    const knobs = [...document.querySelectorAll("#synth .knob, #master-slot .knob")];
+    return { knobs: knobs.length, missing: knobs.filter((k) => !k.querySelector(".k-dial").dataset.tip || !k.querySelector(".k-dial").getAttribute("aria-description")).map((k) => k.querySelector(".k-label")?.textContent) };
+  });
+  check(tipped.knobs > 90 && tipped.missing.length === 0, `all ${tipped.knobs} knobs have a tooltip and an accessible description` + (tipped.missing.length ? ": missing " + tipped.missing.join(", ") : ""));
+  const tipNow = () => page.evaluate(() => { const t = document.getElementById("tip"); return t && !t.hidden ? { name: t.querySelector(".tip-name").textContent, text: t.querySelector(".tip-text").textContent, box: (() => { const r = t.getBoundingClientRect(), m = document.querySelector("main").getBoundingClientRect(); return [r.left - m.left, m.right - r.right, r.top - m.top]; })() } : null; });
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.mouse.move(5, 890); await page.waitForTimeout(450);
+  const tipCut = page.locator(cut + " .k-dial");
+  await tipCut.hover();
+  check(!(await tipNow()), "not straight away on hover");
+  await page.waitForTimeout(650);
+  let t = await tipNow();
+  check(t && t.name === "Cutoff" && /filter starts to act/.test(t.text) && t.box.every((v) => v >= 0), "after a moment: Cutoff's name and what it does, inside the window");
+  await page.locator(".fbody .knob:has(.k-label:text-is('Res')) .k-label").hover();
+  t = await tipNow();
+  check(t && t.name === "Res", "moving on to the next knob's name shows its tooltip at once");
+  await page.mouse.down(); await page.mouse.up();
+  check(!(await tipNow()), "a click hides it");
+  const env2A = page.locator(".syn-card.env .knob .k-dial[aria-label='Mod envelope 2: attack']");
+  await env2A.hover(); await page.waitForTimeout(650);
+  t = await tipNow();
+  check(t && t.name === "Attack" && /envelope takes to rise/.test(t.text), "the short envelope labels give the full name (" + (t && t.name) + ")");
+  await page.mouse.move(5, 890);
+  // Keyboard: focus shows it straight away, Escape hides it.
+  await page.focus(cut + " .k-dial"); await page.keyboard.press("Tab");
+  t = await tipNow();
+  check(t && t.name === "Res", "tabbing to a knob shows its tooltip");
+  await page.keyboard.press("Escape");
+  check(!(await tipNow()), "Escape hides it");
+  // Menus and switches.
+  await page.selectOption(".syn-card.filter .card-head select", "comb");
+  await page.waitForTimeout(100);
+  check(/Comb: a short echo/.test(await page.getAttribute(".syn-card.filter .card-head select", "aria-description") || ""), "the filter menu describes the type it's set to");
+  await page.selectOption(".syn-card.filter .card-head select", "lp24");
+  const lfoTips = await page.$$eval(".syn-card.lfo:first-of-type [data-tip]", (els) => els.map((e) => e.dataset.tip).filter((v, i, a) => a.indexOf(v) === i).sort().join(","));
+  check(/l\.Amount/.test(lfoTips) && /l\.shape/.test(lfoTips) && /l\.target/.test(lfoTips) && /l\.Sync/.test(lfoTips) && /l\.Trig/.test(lfoTips), "an LFO's knobs, menus and Sync/Trig all have one: " + lfoTips);
+  await page.locator("#syn-oscs .osc:first-child .pow").hover(); await page.waitForTimeout(650);
+  t = await tipNow();
+  check(t && t.name === "Bend" && /\. Click the name to switch it on or off\.$/.test(t.text), "an oscillator's name says what it's made of: " + (t && t.text));
+  await page.mouse.move(5, 890);
+  // Not while assigning a macro, and still there after the synth rebuilds its controls.
+  await page.click(".macros .knob:nth-child(1) .m-assign");
+  await tipCut.hover(); await page.waitForTimeout(650);
+  check(!(await tipNow()), "none while assigning a macro");
+  await page.keyboard.press("Escape");
+  await page.mouse.move(5, 890);
+  await page.selectOption("#syn-preset", { index: 3 });
+  await page.waitForTimeout(150);
+  check(await page.$$eval("#synth .knob .k-dial", (d) => d.every((x) => x.dataset.tip)), "after a preset rebuilds the controls, every knob has its tooltip again");
+
   for (const [w, h] of [[900, 640], [1600, 1000]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);

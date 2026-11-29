@@ -409,3 +409,24 @@ main.assigning .k-dial[data-param] { box-shadow: 0 0 0 2px color-mix(in oklab, v
 main.assigning .k-dial[data-param]:hover, main.assigning .k-dial[data-param]:focus-visible { box-shadow: 0 0 0 2px var(--macro); }
 main.assigning .knob:not(.macro) .k-dial:not([data-param]) { opacity: .3; cursor: not-allowed; }
 main.assigning .knob.macro:not(.active) .k-dial { opacity: .45; }
+
+/* Tooltips (tooltips.js): the control's name and what it does, above its dial (below near the top),
+   with a small pointer at the dial. Raised a step off the cards, never in the way of the mouse. */
+.tip {
+  position: absolute; z-index: 40; width: max-content; max-width: 232px; padding: 7px 10px 8px;
+  background: #241b14; border: 1px solid #4a3a2c; border-radius: 3px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+  color: var(--ink-soft); font: 400 12px/1.38 "Figtree", system-ui, sans-serif; letter-spacing: 0; text-transform: none;
+  pointer-events: none; animation: tip-in 120ms cubic-bezier(.2, .7, .2, 1);
+}
+.tip[hidden] { display: none; }
+.tip-name { display: block; margin-bottom: 2px; color: var(--ink); font-weight: 600; font-size: 12px; }
+.tip::after {
+  content: ""; position: absolute; left: calc(var(--arrow, 50%) - 5px); bottom: -5px; width: 8px; height: 8px;
+  background: #241b14; border: solid #4a3a2c; border-width: 0 1px 1px 0; transform: rotate(45deg);
+}
+.tip.below::after { bottom: auto; top: -5px; border-width: 1px 0 0 1px; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.tip.below { animation-name: tip-in-below; }
+@keyframes tip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tip, .tip.below { animation: none; } }
