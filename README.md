@@ -84,3 +84,20 @@ python3 apple_health_routes.py ~/Downloads/apple_health_export --pick 2025-06-14
 ```
 
 `--type hiking` (or running, cycling, walking) narrows the list; a day with two workouts takes the start time too (`--pick 2025-06-14T07:05`); `--trim 0` keeps the ends and `--keep-dates` the real times.
+
+To write named events, list them in a text file: an event's name, then its route files from `workout-routes/`. An event with several files (a trip over several days) becomes one track, with a segment per day in the order they were recorded and each day following the one before, so the nights don't play as hours of standing still. `[trim N]` after a name sets that event's trim, for example `[trim 0]` for a race that starts and ends in public.
+
+```
+Pisa-Florence
+route_2025-10-05_8.56am.gpx
+route_2025-10-06_9.19am.gpx
+
+Eugene [trim 0]
+route_2026-04-26_1.21pm.gpx
+```
+
+```bash
+python3 apple_health_routes.py ~/Downloads/apple_health_export --events events.txt --out ~/Desktop/waverunner-routes
+```
+
+That writes `pisa-florence.gpx`, `eugene.gpx` and so on, and says for each how far it is, over how many days, what kind of workout it was, and whether it has heart rate and cadence.
