@@ -429,7 +429,15 @@ int main() {
         bridge.handle(msg({{"type", "gpxText"}, {"name", "bad"}, {"text", "nope"}}));
         CHECK(!of("status").empty() && bool(of("status").back()["error"]), "a bad GPX shows an error");
 
-        // Saved presets go to a file shared by every copy of the plugin.
+        // A link typed or pasted into the Share box.
+        bridge.handle(msg({{"type", "applyLink"}, {"text", "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOSwiZmlsdGVyIjp7InR5cGUiOiJsYWRkZXIifX0&run=eugene"}}));
+        CHECK(std::abs(paramsFrom(p->state()).pos - 0.9) < 1e-6 && paramsFrom(p->state()).filter.type == FilterType::Ladder && p->raceKey() == "race:eugene",
+              "a link from the Share box loads its patch and race");
+        sent.clear();
+        bridge.handle(msg({{"type", "applyLink"}, {"text", "not a link"}}));
+        CHECK(!of("status").empty() && bool(of("status").back()["error"]), "a bad link says so");
+
+                // Saved presets go to a file shared by every copy of the plugin.
         bridge.handle(msg({{"type", "store"}, {"key", "waverunner-user-presets"}, {"value", "{\"A\":{}}"}}));
         CHECK(Json::parse(UiBridge::storageJson().toStdString())["waverunner-user-presets"].asString() == "{\"A\":{}}", "presets saved to the file");
         bridge.handle(msg({{"type", "params"}, {"json", "not json"}}));

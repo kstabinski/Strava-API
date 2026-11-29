@@ -144,8 +144,8 @@ void UiBridge::handle(const juce::var& m) {
         const auto err = proc_.loadGpxText(m["text"].toString(), m["name"].toString());
         if (err.isNotEmpty()) say(err, true);
         else say("Loaded " + m["name"].toString() + ". It's saved with your project.");
-    } else if (type == "pasteLink") {
-        const auto err = proc_.applyLink(juce::SystemClipboard::getTextFromClipboard());
+    } else if (type == "pasteLink" || type == "applyLink") {   // the clipboard, or text from the Share box
+        const auto err = proc_.applyLink(type == "applyLink" ? m["text"].toString() : juce::SystemClipboard::getTextFromClipboard());
         say(err.isEmpty() ? juce::String("Loaded the patch from the link.") : err, err.isNotEmpty());
         tick();   // send the new patch (and race) now
     } else if (type == "copy") {

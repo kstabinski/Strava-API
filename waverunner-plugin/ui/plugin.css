@@ -23,7 +23,7 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
    profile with the grain window, the global knobs, and the output's spectrum and meter. */
 .panel.synth { padding: 10px 10px 8px; gap: 8px; }
 .syn-head {
-  grid-template-columns: 208px minmax(0, 1fr) auto 214px; gap: 6px 18px; align-items: stretch;
+  grid-template-columns: 208px minmax(0, 1fr) auto 262px; gap: 6px 18px; align-items: stretch;
   grid-template-areas: "map title title title" "map prof knobs out";
   grid-template-rows: auto 104px;
 }
@@ -51,6 +51,27 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .race-tools { min-width: 0; flex: 0 1 auto; }
 .race-tools select, .syn-actions select { flex: 0 1 auto; min-width: 6.5rem; }
 .syn-actions { min-width: 0; flex: 0 1 auto; }
+/* Share: one button, opening a box with this patch's link and a field for loading one. */
+#syn-share { display: none; }
+.share { position: relative; flex: none; }
+.share-pop {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 340px;
+  display: grid; gap: 6px; padding: 12px; background: var(--bg-raise); border: 1px solid var(--line); border-radius: 3px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
+}
+.share-pop[hidden] { display: none; }
+.sp-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.sp-label:not(:first-child) { margin-top: 6px; }
+.sp-row { display: flex; gap: 6px; }
+.sp-row input {
+  flex: 1 1 auto; min-width: 0; padding: 5px 8px; font: 12px/1.3 var(--mono); color: var(--ink);
+  background: var(--sunk); border: 1px solid var(--line); border-radius: 2px;
+}
+.sp-row input::placeholder { color: var(--ink-faint); }
+.sp-row input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sp-row input::selection { background: rgba(224, 138, 60, .45); color: var(--ink); }
+.sp-row button { flex: none; padding: 4px 12px; font-size: 13px; }
+.sp-note { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-faint); }
 .plugin-status { flex: 1 1 0; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-status.err { color: var(--accent); }
 
@@ -78,6 +99,9 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .sf { position: absolute; top: 0; bottom: 14px; left: calc(var(--x) * 100%); width: 0; border-left: 1px dashed rgba(147, 124, 102, .25); pointer-events: none; }
 .sf b { position: absolute; top: 100%; left: 0; transform: translateX(-50%); padding-top: 1px; font: 400 11px/13px var(--mono); color: var(--ink-faint); }
 .meter { flex: none; position: relative; display: flex; gap: 3px; width: 40px; padding-right: 20px; }
+/* Master, beside the meter it sets. */
+.master-slot { flex: none; display: grid; place-items: center; width: 48px; }
+.master-slot .knob { width: 48px; }
 .meter i { flex: 1; position: relative; background: #080604; border: 1px solid var(--line); border-radius: 1px; overflow: hidden; }
 .meter i::before {
   content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lvl, 0) * 100%);

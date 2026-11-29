@@ -7,7 +7,7 @@
 
    Messages, all on the event "waverunner":
      page -> plugin   params {json}, noteOn {note, vel}, noteOff {note}, allOff, bend {value},
-                      wheel {value}, race {id}, chooseGpx, gpxText {name, text}, pasteLink,
+                      wheel {value}, race {id}, chooseGpx, gpxText {name, text}, applyLink {text},
                       copy {text}, store {key, value}, ready
      plugin -> page   state {..., notes: [held keys], peak: [L, R], spec: [72 bands, 0..255]},
                       patch {json}, race {key, label, km, track?},
@@ -26,11 +26,13 @@
   let stored = {};                       // user presets, kept by the plugin in a file
   try { stored = JSON.parse(first("storage") || "{}") || {}; } catch (e) { stored = {}; }
   let patchJson = first("patch") || null;   // the plugin's current patch
+  let lastPatch = null;                      // the patch as the knobs last set it (for share links)
+  try { lastPatch = JSON.parse(patchJson); } catch (e) { lastPatch = null; }
 
   const host = (window.WaverunnerHost = {
     siteUrl: "https://kevinstabinski.com/waverunner.html",
     send(m) {
-      if (m.type === "params") toPlugin({ type: "params", json: JSON.stringify(m.p) });
+      if (m.type === "params") { const { cap, ...p } = m.p; lastPatch = p; toPlugin({ type: "params", json: JSON.stringify(m.p) }); }
       else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
     },
     storage: {
@@ -252,6 +254,9 @@
     const card = document.querySelector("#syn-oscs > .subnoise");
     const analog = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Analog");
     if (card && analog) card.querySelector(".knobs").appendChild(analog);
+    // Master sits with the output: beside the level meter.
+    const master = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Master");
+    if (master) $("master-slot").replaceChildren(master);
   }
 
   // ---- fit the window -------------------------------------------------------------------------
@@ -274,7 +279,7 @@
   function fromPlugin(m) {
     if (!m || typeof m !== "object") return;
     if (m.type === "state") { if (host.onState) host.onState(m); showKeys(m.notes || []); if (m.spec) showOutput(m.spec, m.peak || [0, 0]); }
-    else if (m.type === "patch") { patchJson = m.json; if (host.setPatch) host.setPatch(JSON.parse(m.json)); }
+    else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
   }
@@ -287,7 +292,43 @@
     if (v.startsWith("race:")) toPlugin({ type: "race", id: v.slice(5) });
   });
   $("gpx").addEventListener("click", () => toPlugin({ type: "chooseGpx" }));
-  $("paste").addEventListener("click", () => toPlugin({ type: "pasteLink" }));
+
+  // Share: one button opens a box with this patch's link (to copy) and a field for loading a
+  // link someone sent. Links are the website's own: the patch, and the race if it's a built-in one.
+  const b64u = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  function shareLink() {
+    const race = current.startsWith("race:") ? "&run=" + encodeURIComponent(current.slice(5)) : "";
+    return host.siteUrl + "#patch=" + b64u(JSON.stringify(lastPatch || {})) + race;
+  }
+  const pop = $("share-pop");
+  function openShare(open) {
+    pop.hidden = !open;
+    $("share").setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    $("share-link").value = shareLink();
+    $("share-paste").value = "";
+    $("share-copy").textContent = "Copy";
+    $("share-note").textContent = current === "gpx" ? "The link opens this patch on kevinstabinski.com (your GPX stays here)." : "The link opens this patch, on this race, on kevinstabinski.com.";
+    $("share-link").focus(); $("share-link").select();
+  }
+  $("share").addEventListener("click", () => openShare(pop.hidden));
+  $("share-copy").addEventListener("click", () => {
+    toPlugin({ type: "copy", text: $("share-link").value });
+    $("share-copy").textContent = "Copied";
+    say("Link copied.");
+  });
+  const loadLink = () => {
+    const text = $("share-paste").value.trim();
+    if (!text) { $("share-paste").focus(); return; }
+    toPlugin({ type: "applyLink", text });
+    openShare(false);
+  };
+  $("share-load").addEventListener("click", loadLink);
+  $("share-paste").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadLink(); } });
+  // Typing in the box mustn't play notes (the synth plays the computer keyboard).
+  pop.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { openShare(false); $("share").focus(); } });
+  pop.addEventListener("keyup", (e) => e.stopPropagation());
+  document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !$("share-wrap").contains(e.target)) openShare(false); });
 
   // Drop a GPX file anywhere on the window.
   let dragDepth = 0;
@@ -333,6 +374,8 @@
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
       $("race-tools").after($("race-status"));
+      // Share takes the place of the website's Copy link.
+      $("syn-share").before($("share-wrap"));
       $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();
       drawSpectrum(new Array(96).fill(0));

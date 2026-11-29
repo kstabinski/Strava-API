@@ -72,6 +72,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.$eval("#syn-oscs > .subnoise", (c) => [...c.querySelectorAll(".k-label")].map((l) => l.textContent).join(",")) === "Sub,Sub oct,Noise,Colour,Analog",
         "Sub & noise sits beside the oscillators, with Analog in it");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
+  check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb", "the bottom row: Distortion, Chorus, Delay, Reverb");
   check(await page.isVisible("#spectrum") && await page.isVisible(".meter"), "spectrum and meter in the header");
   // The header: the route map as tall as the header, unboxed, on the left; the title to its right
@@ -177,18 +178,35 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await clearSent();
   await page.selectOption("#race", "race:philly");
   await page.click("#gpx");
-  await page.click("#paste");
   await page.click("#syn-save"); await page.fill("#syn-save-name", "Test patch"); await page.press("#syn-save-name", "Enter");
-  await page.click("#syn-share");
+  // Share: one button opens the box with this patch's link (on this race) and a field to load one.
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));   // the plugin confirms the race
+  await page.click("#share");
+  check(await page.isVisible("#share-pop") && await page.getAttribute("#share", "aria-expanded") === "true", "Share opens its box");
+  const link = await page.inputValue("#share-link");
+  check(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&run=philly"), "the box shows this patch's link: " + link.slice(0, 60) + "\u2026");
+  const linked = JSON.parse(Buffer.from(link.split("#patch=")[1].split("&")[0].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
+  check(linked.filter && !("cap" in linked) && linked.osc.length === 6, "the link holds the whole patch, as the website writes it");
+  await page.click("#share-copy");
+  await page.fill("#share-paste", "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0");
+  await page.press("#share-paste", "a");   // typing in the box doesn't play a note
+  await page.press("#share-paste", "Enter");
+  check(!(await page.isVisible("#share-pop")), "loading a link closes the box");
+  await page.click("#share");
+  await page.keyboard.press("Escape");
+  check(!(await page.isVisible("#share-pop")), "Escape closes the box");
+  check(!(await page.isVisible("#syn-share")), "the website's Copy link button is replaced by Share");
   m = await sent();
   check(m.some((x) => x.type === "race" && x.id === "philly"), "choosing a race asks the plugin");
   check(m.some((x) => x.type === "chooseGpx"), "Load GPX asks the plugin");
-  check(m.some((x) => x.type === "pasteLink"), "Paste link asks the plugin");
+  check(m.some((x) => x.type === "applyLink" && x.text.endsWith("#patch=eyJwb3MiOjAuOX0a")), "Load sends the pasted link to the plugin");
+  check(!m.some((x) => x.type === "noteOn" && x.note === 60 && m.indexOf(x) > m.findIndex((y) => y.type === "copy")), "typing in the Share box plays no notes");
   const store = m.find((x) => x.type === "store");
   check(store && store.key === "waverunner-user-presets" && "Test patch" in JSON.parse(store.value), "saving a preset stores it in the plugin");
   const copy = m.find((x) => x.type === "copy");
   check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
-  check(/Link copied/.test(await page.textContent("#race-status")), "the synth's messages show in the status line");
+  check(m.filter((x) => x.type === "copy").length === 1 && m.find((x) => x.type === "copy").text === link, "Copy copies the link");
+  check(/Link copied/.test(await page.textContent("#race-status")), "the status line confirms the copy");
   for (const [w, h] of [[900, 640], [1600, 1000]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);

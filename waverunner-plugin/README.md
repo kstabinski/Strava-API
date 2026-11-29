@@ -101,7 +101,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
 - The header has the title (in the site's Nasalization logo face), the race picker with **Load GPX...** and **Paste link**, and the presets.
 - The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
-- Beside the profile, the knobs that move it (Position, Grain) with Glide, Master and Voices, then a **spectrum analyser** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked) and a two-channel **peak meter** (0 to -60 dB, with peak hold).
+- Beside the profile, the knobs that move it (Position, Grain) with Glide and Voices, then a **spectrum analyser** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked), a two-channel **peak meter** (0 to -60 dB, with peak hold), and **Master** beside it.
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators. The bottom row holds the four effects: **Distortion**, Chorus, Delay, Reverb.
 - The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included).
 - The computer keyboard and the on-screen piano play the synth too (Z/X change octave, C/V velocity).
@@ -122,8 +122,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **Presets.** The website's presets are in the window's **Preset** menu. They aren't host "programs", because some hosts select program 1 when a project reopens, which would overwrite your sound.
 
 **Share links work both ways.**
-- **Copy link** makes a kevinstabinski.com link with the current patch, and the race if it's a built-in one.
-- **Paste link** (in the bar above the synth) loads a link copied from the website, or a patch's JSON.
+- **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the race, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
 
 **Automation.** All 128 settings can be automated. They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the two envelopes, four LFOs, Chorus, Delay and Reverb.
 
@@ -197,7 +196,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - A knob turned in the window changes only that parameter, inside a gesture, and isn't echoed back.
   - Automation reaches the window once.
   - Keys in the window play notes.
-  - Races, GPX files and saved presets work.
+  - Races, GPX files and saved presets work, and a link typed or pasted into the Share box loads its patch and race (a bad one says so).
   - Held notes (and sustain-pedal notes) reach the window, and the page sending back the plugin's own patch changes nothing.
   - The spectrum analysis (4096-point FFT, 96 bands from 20 Hz to 20 kHz) puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
   - Junk messages are ignored.
@@ -211,7 +210,8 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - The title is in the logo face, the race names have no distances, the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys, the computer keyboard and knobs send the right messages.
 - The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.
-- The race picker, Load GPX, Paste link, Save and Copy link all reach the plugin.
+- The race picker, Load GPX, Save and Share all reach the plugin: Share's box shows the whole patch as the website writes it, on this race, Copy copies it, Load sends a pasted link, typing in the box plays no notes, and Escape closes it.
+- Master sits beside the level meter.
 - There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.

@@ -16,7 +16,6 @@
   <div class="race-tools" id="race-tools" role="group" aria-label="Choose a run">
     <select id="race" aria-label="Race"></select>
     <button type="button" id="gpx">Load GPX&hellip;</button>
-    <button type="button" id="paste" title="Load a patch from a Waverunner link you've copied">Paste link</button>
   </div>
   <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
   <!-- The header, around the website's title row and knobs: the route map (as tall as the header),
@@ -33,6 +32,18 @@
     </div>
     <div class="meter" role="img" aria-label="Output level"><i id="meter-l"></i><i id="meter-r"></i>
       <span class="mt" style="--d:0">0</span><span class="mt" style="--d:.2">12</span><span class="mt" style="--d:.4">24</span><span class="mt" style="--d:.8">48</span></div>
+    <div class="master-slot" id="master-slot"></div>
+  </div>
+  <!-- Share: one button for both directions (host.js puts it where the website's Copy link is). -->
+  <div class="share" id="share-wrap">
+    <button type="button" id="share" aria-haspopup="dialog" aria-expanded="false" aria-controls="share-pop">Share</button>
+    <div class="share-pop" id="share-pop" role="dialog" aria-label="Share or load a patch" hidden>
+      <label class="sp-label" for="share-link">Link to this patch</label>
+      <div class="sp-row"><input id="share-link" readonly spellcheck="false"><button type="button" id="share-copy">Copy</button></div>
+      <label class="sp-label" for="share-paste">Load a shared link</label>
+      <div class="sp-row"><input id="share-paste" placeholder="Paste a Waverunner link" spellcheck="false" autocomplete="off"><button type="button" id="share-load">Load</button></div>
+      <p class="sp-note" id="share-note">The link opens this patch on kevinstabinski.com, and here.</p>
+    </div>
   </div>
   <div hidden id="hidden-parts"></div>
   <div id="synth-slot"></div>
