@@ -19,21 +19,22 @@
     <button type="button" id="paste" title="Load a patch from a Waverunner link you've copied">Paste link</button>
   </div>
   <span class="plugin-status" id="race-status" aria-live="polite">Loading&hellip;</span>
-  <div class="route-band" id="route-band">
-    <div class="rb-map" id="rb-map"></div>
-    <div class="rb-profile">
-      <canvas id="profile" role="img" aria-label="Elevation profile of the run, with the stretch the oscillators are built from highlighted"></canvas>
-      <div class="rb-caption" id="rb-caption"><span class="rb-elev" id="elev-range"></span></div>
-    </div>
+  <!-- The header, around the website's title row and knobs: the route map (as tall as the header),
+       the elevation profile under the title, and the output's spectrum and meter. -->
+  <div class="rb-map" id="rb-map"></div>
+  <div class="rb-profile" id="rb-profile">
+    <div class="rb-caption"><span class="rb-cap rb-stretch" id="stretch-km"></span><span class="rb-cap" id="elev-range"></span></div>
+    <canvas id="profile" role="img" aria-label="Elevation profile of the run, with the stretch the oscillators are built from highlighted"></canvas>
   </div>
   <div class="output" id="output" hidden>
-    <div class="spectro-wrap">
-      <canvas id="spectro" width="440" height="220" role="img" aria-label="Spectrogram of the output: time left to right, pitch bottom to top"></canvas>
-      <span class="sg" style="--f:.188"><b>100</b></span><span class="sg" style="--f:.548"><b>1k</b></span><span class="sg" style="--f:.908"><b>10k</b></span>
+    <div class="spectrum-wrap">
+      <canvas id="spectrum" role="img" aria-label="Spectrum of the output, 20 Hz to 20 kHz"></canvas>
+      <span class="sf" style="--x:.233"><b>100</b></span><span class="sf" style="--x:.566"><b>1k</b></span><span class="sf" style="--x:.9"><b>10k</b></span>
     </div>
     <div class="meter" role="img" aria-label="Output level"><i id="meter-l"></i><i id="meter-r"></i>
       <span class="mt" style="--d:0">0</span><span class="mt" style="--d:.2">12</span><span class="mt" style="--d:.4">24</span><span class="mt" style="--d:.8">48</span></div>
   </div>
+  <div hidden id="hidden-parts"></div>
   <div id="synth-slot"></div>
 </main>
 <div class="drop-hint" id="drop-hint" hidden>Drop a GPX file to play your run</div>

@@ -156,6 +156,8 @@
     const w = cv.clientWidth, h = cv.clientHeight, top = 8, axis = 15, base = h - axis;
     const view = window.waverunnerSynthView || { pos: 0.35, grain: 0.05 };
     const gw = Math.min(1, view.grain), s = view.pos * (1 - gw), e = s + gw;
+    const km = p.total / 1000;
+    $("stretch-km").textContent = `${(s * km).toFixed(2)}\u2013${(e * km).toFixed(2)} km`;
     const x = (f) => f * w, y = (v) => (p.flat ? base - (base - top) * 0.18 : base - ((v - p.lo) / (p.hi - p.lo)) * (base - top));
     g.clearRect(0, 0, w, h);
     const curve = () => { g.beginPath(); for (let i = 0; i < p.d.length; i++) { const X = x(p.d[i]), Y = y(p.a[i]); i ? g.lineTo(X, Y) : g.moveTo(X, Y); } };
@@ -176,7 +178,7 @@
     let i = 0; while (i < p.d.length - 1 && p.d[i] < view.pos) i++;
     g.fillStyle = "#f3e6d6"; g.beginPath(); g.arc(x(view.pos), y(p.a[i]), 3.2, 0, Math.PI * 2); g.fill();
     // Distance along the bottom.
-    const km = p.total / 1000, step = niceStep(km);
+    const step = niceStep(km);
     g.fillStyle = "#937c66"; g.strokeStyle = "rgba(147,124,102,0.45)"; g.font = "11px ui-monospace, 'SF Mono', Menlo, Consolas, monospace"; g.textBaseline = "alphabetic";
     g.beginPath(); g.moveTo(0, base + 0.5); g.lineTo(w, base + 0.5); g.stroke();
     for (let t = step; t < km - step * 0.3; t += step) {
@@ -188,33 +190,47 @@
   }
   window.addEventListener("waverunner:synth", () => drawProfile());
 
-  // ---- the output: spectrogram and level meter --------------------------------------------------
-  // The spectrogram scrolls right to left, low notes at the bottom; brighter is louder. The meter
-  // shows each channel's peak (top: 0 dB, bottom: -60 dB), with a peak marker that falls back.
-  const LUT = (() => {   // 0..255 -> colour: the site's near-black, through ember and amber, to cream
-    const stops = [[0, [10, 7, 5]], [0.3, [40, 18, 10]], [0.55, [150, 60, 22]], [0.75, [224, 138, 60]], [0.92, [243, 230, 214]], [1, [255, 255, 255]]];
-    const out = [];
-    for (let i = 0; i < 256; i++) {
-      const t = i / 255;
-      let k = 0;
-      while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
-      const [t0, c0] = stops[k], [t1, c1] = stops[k + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
-      out.push(`rgb(${c0.map((c, j) => Math.round(c + f * (c1[j] - c))).join(",")})`);
-    }
-    return out;
-  })();
+  // ---- the output: spectrum and level meter ---------------------------------------------------
+  // The spectrum is a live curve, 20 Hz to 20 kHz left to right, -84 to 0 dB bottom to top: it rises
+  // at once and falls back smoothly, like an analyser on a mixing desk. The meter shows each
+  // channel's peak (top: 0 dB, bottom: -60 dB), with a peak marker that falls back.
+  const spectrum = { cur: null };
   const meter = { hold: [-60, -60], shown: [-60, -60] };
-  function showOutput(spec, peak) {
-    const cv = $("spectro");
+  function drawSpectrum(bands) {
+    const cv = $("spectrum");
     if (!cv) return;
-    const w = cv.width, h = cv.height, g = cv.getContext("2d"), col = 2;
-    g.drawImage(cv, -col, 0);
-    const bands = spec.length;
-    for (let b = 0; b < bands; b++) {
-      const y0 = h - Math.round(((b + 1) / bands) * h), y1 = h - Math.round((b / bands) * h);
-      g.fillStyle = LUT[Math.max(0, Math.min(255, spec[b] | 0))];
-      g.fillRect(w - col, y0, col, y1 - y0);
-    }
+    const n = bands.length;
+    if (!spectrum.cur || spectrum.cur.length !== n) spectrum.cur = new Float32Array(n);
+    const cur = spectrum.cur;
+    for (let b = 0; b < n; b++) { const v = Math.max(0, Math.min(1, bands[b] / 255)); cur[b] = v > cur[b] ? v : cur[b] * 0.82 + v * 0.18; }
+    const box = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    const W = Math.max(1, Math.round(box.width * dpr)), H = Math.max(1, Math.round(box.height * dpr));
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const g = cv.getContext("2d"), k = W / cv.clientWidth, w = cv.clientWidth, h = cv.clientHeight, top = 4, bottom = h - 1;
+    g.setTransform(k, 0, 0, k, 0, 0);
+    g.clearRect(0, 0, w, h);
+    // Level lines at -24 and -48 dB.
+    g.strokeStyle = "rgba(147,124,102,0.18)"; g.lineWidth = 1;
+    for (const db of [-24, -48]) { const Y = Math.round(top + (-db / 84) * (bottom - top)) + 0.5; g.beginPath(); g.moveTo(0, Y); g.lineTo(w, Y); g.stroke(); }
+    const pts = [];
+    for (let b = 0; b < n; b++) pts.push([((b + 0.5) / n) * w, bottom - cur[b] * (bottom - top)]);
+    // A smooth curve through every band's value (Catmull-Rom), so a single tone reads at its level.
+    const path = () => {
+      g.beginPath(); g.moveTo(0, pts[0][1]); g.lineTo(pts[0][0], pts[0][1]);
+      for (let i = 0; i < n - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(n - 1, i + 2)];
+        const c1y = Math.max(top, Math.min(bottom, p1[1] + (p2[1] - p0[1]) / 6)), c2y = Math.max(top, Math.min(bottom, p2[1] - (p3[1] - p1[1]) / 6));
+        g.bezierCurveTo(p1[0] + (p2[0] - p0[0]) / 6, c1y, p2[0] - (p3[0] - p1[0]) / 6, c2y, p2[0], p2[1]);
+      }
+      g.lineTo(w, pts[n - 1][1]);
+    };
+    const fill = g.createLinearGradient(0, top, 0, bottom);
+    fill.addColorStop(0, "rgba(224,138,60,0.42)"); fill.addColorStop(1, "rgba(224,138,60,0.02)");
+    path(); g.lineTo(w, h); g.lineTo(0, h); g.closePath(); g.fillStyle = fill; g.fill();
+    path(); g.strokeStyle = "#e08a3c"; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
+  }
+  function showOutput(bands, peak) {
+    drawSpectrum(bands);
     for (let c = 0; c < 2; c++) {
       const db = Math.max(-60, 20 * Math.log10(Math.max(peak[c], 1e-6)));
       meter.shown[c] = Math.max(db, meter.shown[c] - 1.5);          // falls about 45 dB a second
@@ -307,15 +323,19 @@
       // readout (instead of the website's "What do these do?"), and the output's spectrogram and
       // meter on the right.
       document.querySelector(".syn-title-row h2").after($("race-tools"));
-      // The route band takes the map and the position readout; the global knobs sit beside it with
-      // the status line under them; the website's "What do these do?" isn't shown.
+      // The header: the route map as tall as the header on the left; the title row and, under it,
+      // the elevation profile, the global knobs and the output's spectrum. The status line sits in
+      // the title row. The website's own readout and "What do these do?" aren't shown (the
+      // profile's caption gives the stretch in km).
       const head = document.querySelector(".syn-head");
       $("rb-map").appendChild($("syn-map"));
-      $("rb-caption").prepend($("syn-readout"));
-      head.appendChild($("route-band"));
-      head.appendChild($("race-status"));
+      head.prepend($("rb-map"));
+      head.appendChild($("rb-profile"));
       head.appendChild($("output"));
+      $("race-tools").after($("race-status"));
+      $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();
+      drawSpectrum(new Array(96).fill(0));
       $("output").hidden = false;
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");

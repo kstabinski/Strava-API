@@ -73,9 +73,18 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
         "Sub & noise sits beside the oscillators, with Analog in it");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb", "the bottom row: Distortion, Chorus, Delay, Reverb");
-  check(await page.isVisible("#spectro") && await page.isVisible(".meter"), "spectrogram and meter in the header");
-  // The route band: the map, the readout and the elevation profile, with the grain window lit.
-  check(await page.$eval("#route-band", (b) => !!b.querySelector("#syn-map") && !!b.querySelector("#syn-readout") && !!b.querySelector("#profile")), "the route band holds the map, readout and profile");
+  check(await page.isVisible("#spectrum") && await page.isVisible(".meter"), "spectrum and meter in the header");
+  // The header: the route map as tall as the header, unboxed, on the left; the title to its right
+  // and the elevation profile under the title.
+  const geo = await page.evaluate(() => {
+    const r = (q) => document.querySelector(q).getBoundingClientRect();
+    const map = r("#rb-map"), head = r(".syn-head"), title = r(".syn-title-row h2"), prof = r("#rb-profile");
+    return { mapH: map.height / head.height, titleRight: title.left >= map.right, profUnder: prof.top >= title.bottom && prof.left >= map.right,
+      border: getComputedStyle(document.querySelector("#rb-map")).borderTopWidth, readoutShown: !!document.querySelector("#syn-readout").offsetParent };
+  });
+  check(geo.mapH > 0.9 && geo.border === "0px", "the map spans the header's height with no box (" + geo.mapH.toFixed(2) + ")");
+  check(geo.titleRight && geo.profUnder, "the title is right of the map and the profile under the title");
+  check(!geo.readoutShown, "the website's long readout isn't shown");
   check(/^\d+\u2013\d+ m$/.test(await page.textContent("#elev-range")), "the band shows the run's elevation range: " + await page.textContent("#elev-range"));
   // Where the amber (the grain window) is on the profile, as a fraction of its width.
   const litAt = () => page.$eval("#profile", (c) => {
@@ -89,6 +98,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check((await page.$$eval("#syn-preset option", (o) => o.map((x) => x.textContent))).includes("Mine"), "user presets come from the plugin");
   await page.waitForFunction(() => /^\(\d+\.\d\d to \d+\.\d\d km\) of 42\.1 km \[grain [\d.]+ (km|m)\]$/.test(document.querySelector("#syn-readout").textContent));
   check(true, "readout");
+  check(/^\d+\.\d\d\u2013\d+\.\d\d km$/.test(await page.textContent("#stretch-km")), "the stretch caption reads a\u2013b km: " + await page.textContent("#stretch-km"));
   const lit1 = await litAt();
   check(lit1 > 0.36 && lit1 < 0.46, "the grain window sits at Position 42% on the profile (" + lit1.toFixed(3) + ")");
 
@@ -132,14 +142,20 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const moved = await page.waitForFunction(() => /^\(32\.0\d to 34\.1\d km\)/.test(document.querySelector("#syn-readout").textContent), null, { timeout: 5000 })
     .then(() => true, () => false);
   check(moved, "engine state moves the readout: " + await page.textContent("#syn-readout"));
+  check(/^3[12]\.\d\d\u201334\.\d\d km$/.test(await page.textContent("#stretch-km")), "the stretch caption follows the engine: " + await page.textContent("#stretch-km"));
   const lit2 = await litAt();
   check(lit2 > 0.76 && lit2 < 0.84, "and the grain window follows the engine's position to 80% (" + lit2.toFixed(3) + ")");
-  // The spectrogram and meter draw what the plugin sends.
+  // The spectrum and meter draw what the plugin sends: one loud band (band 40 of 96, about 357 Hz)
+  // puts the curve's peak 42% of the way across.
   for (let f = 0; f < 30; f++)
     await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
-      notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 72 }, (_, b) => (b === 30 ? 250 : 0)) }));
-  const bright = await page.$eval("#spectro", (c) => { const d = c.getContext("2d").getImageData(c.width - 4, 0, 2, c.height).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i]); return m; });
-  check(bright > 200, "a loud band shows bright on the spectrogram (" + bright + ")");
+      notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 96 }, (_, b) => (b === 40 ? 250 : 20)) }));
+  const peakAt = await page.$eval("#spectrum", (c) => {
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (d[i + 3] > 200 && d[i] > 200) return [x / c.width, y / c.height]; }
+    return [-1, -1];
+  });
+  check(peakAt[0] > 0.39 && peakAt[0] < 0.46 && peakAt[1] < 0.2, "a loud band peaks the spectrum curve in its place (" + peakAt.map((v) => v.toFixed(3)).join(", ") + ")");
   const lv = await page.$$eval(".meter i", (b) => b.map((x) => parseFloat(x.style.getPropertyValue("--lvl"))));
   check(lv[0] > 0.85 && lv[0] < 0.95 && lv[1] > lv[0] - 0.15 && lv[1] < lv[0], "the meter shows -6 dB left, -12 dB right (" + lv.join(", ") + ")");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
@@ -176,8 +192,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   for (const [w, h] of [[900, 640], [1600, 1000]]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(200);
-    const ok = await page.evaluate(() => document.querySelector("main").getBoundingClientRect().bottom <= innerHeight + 1 && document.documentElement.scrollWidth <= innerWidth + 1);
-    check(ok, `fits a ${w}x${h} window too`);
+    const fitV = await page.evaluate(() => [document.querySelector("main").getBoundingClientRect().bottom, innerHeight, document.documentElement.scrollWidth, innerWidth]);
+    check(fitV[0] <= fitV[1] + 1 && fitV[2] <= fitV[3] + 1, `fits a ${w}x${h} window too (bottom ${fitV[0].toFixed(1)} of ${fitV[1]}, width ${fitV[2]} of ${fitV[3]})`);
     // Scaled, the mouse still lands where it should: a key plays its own note, harder lower down...
     await clearSent();
     const k = await page.locator('.key[data-note="72"]').boundingBox();

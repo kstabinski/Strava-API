@@ -100,8 +100,8 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **The window is the website's synth.** It's the same interface as kevinstabinski.com/waverunner.html, served from inside the plugin, so it works offline:
 - The route map, the six oscillators with their live waves, the filter graph, the envelopes and LFOs with their moving dots, the effects, Randomize, and the 88-key piano.
 - The header has the title (in the site's Nasalization logo face), the race picker with **Load GPX...** and **Paste link**, and the presets.
-- Under the title, the **route band**: the route map and the run's elevation profile. The stretch the road oscillators are built from (Position and Grain, after any modulation) is lit amber and moves as they move. The readout above it gives the stretch in km, e.g. `(18.35 to 22.89 km) of 42.1 km [grain 4.54 km]`, and the run's elevation range.
-- Beside it, the knobs that move it (Position, Grain) with Glide, Master and Voices, then the output's **spectrogram** (time scrolling right to left, 100 Hz / 1 kHz / 10 kHz marked, brighter is louder) and a two-channel **peak meter** (0 to -60 dB, with peak hold).
+- The **route map** runs the full height of the header on the left, unboxed, with the stretch at the current position in amber. To its right: the title row (title, race, status, presets), and under the title the run's **elevation profile**, with the stretch the road oscillators are built from (Position and Grain, after any modulation) lit amber. Above the profile: the stretch in km (e.g. `14.00–16.10 km`) and the run's height range (`122–164 m`).
+- Beside the profile, the knobs that move it (Position, Grain) with Glide, Master and Voices, then a **spectrum analyser** of the output (a live curve, 20 Hz to 20 kHz, 100 Hz / 1 kHz / 10 kHz marked) and a two-channel **peak meter** (0 to -60 dB, with peak hold).
 - **Sub & noise**, with **Analog** (the oscillators' drift), is a column beside the six oscillators. The bottom row holds the four effects: **Distortion**, Chorus, Delay, Reverb.
 - The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included).
 - The computer keyboard and the on-screen piano play the synth too (Z/X change octave, C/V velocity).
@@ -199,7 +199,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
   - Keys in the window play notes.
   - Races, GPX files and saved presets work.
   - Held notes (and sustain-pedal notes) reach the window, and the page sending back the plugin's own patch changes nothing.
-  - The spectrogram's analysis puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
+  - The spectrum analysis (4096-point FFT, 96 bands from 20 Hz to 20 kHz) puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
   - Junk messages are ignored.
 - The window's files are in the plugin and served as UTF-8, and nothing else is served.
 
@@ -207,7 +207,7 @@ tools/         wr_render (preset + race -> WAV), sync_from_site.js
 - It builds the website's synth with the plugin's patch and race, with no BPM knob, Connect MIDI or text around the piano.
 - The synth fits 1180×900, 900×640 and 1600×1000 windows without scrolling, and the mouse still lands on the right key and filter position when scaled.
 - Notes from the host light the piano.
-- The route band holds the map, readout and elevation profile; its grain window sits at the patch's Position and follows the engine's modulated position; a GPX without elevation says so.
+- The map spans the header's height with no box, the title sits right of it and the profile under the title; the profile's grain window and km caption sit at the patch's Position and follow the engine's modulated position; a GPX without elevation says so; a single loud band peaks the spectrum curve in its place.
 - The title is in the logo face, the race names have no distances, the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys, the computer keyboard and knobs send the right messages.
 - The page shows automation (without rebuilding the controls), engine state, races, GPX and status messages.

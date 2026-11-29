@@ -14,7 +14,7 @@ juce::var object(std::initializer_list<std::pair<const char*, juce::var>> fields
 }
 juce::var pair(double a, double b) { return juce::Array<juce::var>{a, b}; }
 
-constexpr int kFft = 2048, kBands = 72;
+constexpr int kFft = 4096, kBands = 96;
 constexpr double kPi = 3.14159265358979323846;
 
 // In-place radix-2 FFT of real input (im starts at 0).
@@ -167,8 +167,8 @@ void UiBridge::handle(const juce::var& m) {
     }
 }
 
-// The output's spectrum as 72 bands from 30 Hz to 18 kHz (log-spaced), each 0..255 for -84..0 dB
-// (0 dB: a full-scale sine).
+// The output's spectrum as 96 bands from 20 Hz to 20 kHz (log-spaced, band b starts at
+// 20 x 1000^(b/96) Hz), each 0..255 for -84..0 dB (0 dB: a full-scale sine).
 juce::var UiBridge::spectrum() {
     scope_.resize(kFft);
     proc_.readScope(scope_.data(), kFft);
@@ -178,7 +178,7 @@ juce::var UiBridge::spectrum() {
     const double sr = proc_.getSampleRate() > 0 ? proc_.getSampleRate() : 48000, binHz = sr / kFft, ref = kFft / 4.0;
     juce::Array<juce::var> bands;
     for (int b = 0; b < kBands; ++b) {
-        const double f0 = 30 * std::pow(600.0, double(b) / kBands), f1 = 30 * std::pow(600.0, double(b + 1) / kBands);
+        const double f0 = 20 * std::pow(1000.0, double(b) / kBands), f1 = 20 * std::pow(1000.0, double(b + 1) / kBands);
         int k0 = int(f0 / binHz), k1 = std::max(k0, int(f1 / binHz));
         k1 = std::min(k1, kFft / 2 - 1);
         double mag = 0;
