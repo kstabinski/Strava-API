@@ -64,12 +64,21 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("BPM"), "no BPM knob (the project's tempo sets it)");
   check(!(await page.isVisible(".syn-play > .row")) && !(await page.isVisible(".syn-info")), "just the piano, no help text");
-  check(await page.$eval(".syn-sub-row", (r) => !!r.querySelector("#race")), "race picker is in the synth's header");
+  check(await page.$eval(".syn-title-row", (r) => !!r.querySelector("#race")), "race picker is in the synth's header");
+  check((await page.$$eval("#race option", (o) => o.map((x) => x.textContent))).every((t) => !/km/.test(t)), "race names without distances");
+  const title = await page.$eval(".syn-title-row h2", (h) => { const c = getComputedStyle(h); return [c.fontFamily, c.fontStyle, c.textTransform]; });
+  check(/Nasalization/.test(title[0]) && title[1] === "italic" && title[2] === "uppercase", "title in the site's logo face, italic capitals: " + title.join(" / "));
+  check(await page.evaluate(() => document.fonts.check('italic 20px "Nasalization"')), "the logo face is loaded");
+  check(await page.$eval("#syn-oscs > .subnoise", (c) => [...c.querySelectorAll(".k-label")].map((l) => l.textContent).join(",")) === "Sub,Sub oct,Noise,Colour,Analog",
+        "Sub & noise sits beside the oscillators, with Analog in it");
+  check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
+  check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb", "the bottom row: Distortion, Chorus, Delay, Reverb");
+  check(await page.isVisible("#spectro") && await page.isVisible(".meter"), "spectrogram and meter in the header");
   const fits = await page.evaluate(() => document.querySelector("main").getBoundingClientRect().bottom <= innerHeight + 1);
   check(fits, "the whole synth fits the window without scrolling");
   check((await sent()).some((m) => m.type === "params"), "sends its patch to the plugin on start");
   check((await page.$$eval("#syn-preset option", (o) => o.map((x) => x.textContent))).includes("Mine"), "user presets come from the plugin");
-  await page.waitForFunction(() => /Position 42%/.test(document.querySelector("#syn-readout").textContent));
+  await page.waitForFunction(() => /^\(\d+\.\d\d to \d+\.\d\d km\) of 42\.1 km \[grain [\d.]+ (km|m)\]$/.test(document.querySelector("#syn-readout").textContent));
   check(true, "readout");
 
   console.log("Playing and turning knobs sends messages to the plugin");
@@ -108,8 +117,18 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.$eval("#syn-mods select", (s) => s.value) === "ladder", "a filter type change from the host shows");
   check(!(await sent()).some((x) => x.type === "params"), "host patches aren't echoed back");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [[0.25, 0], null, [0.5, 0.1], [0.1, -0.5]], env1: [2, 0.7], env2: [3, 0.2] }));
-  await page.waitForFunction(() => /Position 80%/.test(document.querySelector("#syn-readout").textContent));
-  check(true, "engine state moves the readout");
+  // Position 80% of 42.1 km with a 5% grain: the stretch from 0.8 x 0.95 x 42.1 = 32.0 km.
+  const moved = await page.waitForFunction(() => /^\(32\.0\d to 34\.1\d km\)/.test(document.querySelector("#syn-readout").textContent), null, { timeout: 5000 })
+    .then(() => true, () => false);
+  check(moved, "engine state moves the readout: " + await page.textContent("#syn-readout"));
+  // The spectrogram and meter draw what the plugin sends.
+  for (let f = 0; f < 30; f++)
+    await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
+      notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 72 }, (_, b) => (b === 30 ? 250 : 0)) }));
+  const bright = await page.$eval("#spectro", (c) => { const d = c.getContext("2d").getImageData(c.width - 4, 0, 2, c.height).data; let m = 0; for (let i = 0; i < d.length; i += 4) m = Math.max(m, d[i]); return m; });
+  check(bright > 200, "a loud band shows bright on the spectrogram (" + bright + ")");
+  const lv = await page.$$eval(".meter i", (b) => b.map((x) => parseFloat(x.style.getPropertyValue("--lvl"))));
+  check(lv[0] > 0.85 && lv[0] < 0.95 && lv[1] > lv[0] - 0.15 && lv[1] < lv[0], "the meter shows -6 dB left, -12 dB right (" + lv.join(", ") + ")");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[48,67]", "notes from the host light the piano");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [67] }));

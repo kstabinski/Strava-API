@@ -10,8 +10,7 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 /* The synth is always laid out at the website's full desktop width and scaled to fit the window
    (host.js), so the website's narrow-screen layouts never apply. */
 .app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
-.syn-head { grid-template-columns: minmax(110px, 150px) minmax(0, 1fr); }
-.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 112px; }
 .syn-mods { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.2fr); }
 .syn-card.filter { grid-column: auto; }
 .syn-lfos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -19,23 +18,49 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-save-form, .syn-actions { flex-wrap: nowrap; margin-left: auto; }
 .osc .knobs { grid-template-columns: repeat(8, auto); justify-content: space-between; }
 
-/* Header: smaller map and big knobs; the race controls sit where "What do these do?" was. */
+/* Header: the map on the left; the title, race and preset controls across the top; the global
+   knobs and position readout below them; the output's spectrogram and meter on the right. */
 .panel.synth { padding: 10px 10px 8px; gap: 7px; }
-.syn-head { gap: 4px 14px; }
-#syn-map { max-height: 92px; }
+.syn-head {
+  grid-template-columns: 136px minmax(0, 1fr) 312px; gap: 4px 14px; align-items: stretch;
+  grid-template-areas: "map title title" "map knobs out" "map sub out";
+}
+.syn-head-main { display: contents; }
+#syn-map { grid-area: map; max-height: 104px; align-self: center; }
+.syn-title-row { grid-area: title; gap: 6px 12px; flex-wrap: nowrap; }
+#syn-global-knobs { grid-area: knobs; align-self: end; }
+.syn-sub-row { grid-area: sub; align-items: center; flex-wrap: nowrap; gap: 6px 12px; min-width: 0; }
 .keys-wrap { overflow: hidden; }
-.syn-head-main { gap: 4px; }
-.syn-title-row { gap: 6px 12px; }
-.syn-title-row h2 { font-size: 1.3rem; }
+.syn-title-row h2 {
+  font-family: "Nasalization", "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
+  text-transform: uppercase; letter-spacing: .1em; font-size: 1.3rem; line-height: 1; color: var(--ink);
+  text-shadow: 0 0 14px rgba(224, 138, 60, .35);
+}
 .knob.big { width: 56px; }
 .knob.big .k-dial { width: 40px; height: 40px; }
-.syn-sub-row { align-items: center; flex-wrap: nowrap; gap: 6px 12px; }
-#syn-readout { flex: 1 1 auto; min-width: 0; font-size: .8rem; }
+#syn-readout { flex: none; font-size: .8rem; white-space: nowrap; }
 .race-tools { display: flex; align-items: center; gap: 6px; flex: none; }
-.race-tools select { max-width: 17rem; padding: 4px 8px; font-size: 13px; }
-.race-tools button { padding: 4px 10px; font-size: 13px; }
-.plugin-status { font-size: 12.5px; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34ch; }
+.race-tools select { max-width: 13rem; padding: 4px 8px; font-size: 13px; }
+.race-tools button { padding: 4px 9px; font-size: 13px; }
+.syn-actions select { max-width: 9.5rem; }
+.syn-actions > .label { display: none; }   /* the menu itself says "Choose…" */
+.syn-title-row button { white-space: nowrap; }
+.plugin-status { flex: 1 1 auto; font-size: 12.5px; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-status.err { color: var(--accent); }
+
+/* The output: a scrolling spectrogram and a two-channel peak meter. */
+.output { grid-area: out; display: flex; gap: 5px; min-height: 0; }
+.output[hidden] { display: none; }
+#spectro { flex: 1 1 auto; min-width: 0; width: 100%; height: 100%; display: block; background: #0a0705; border: 1px solid var(--line); border-radius: 2px; }
+.meter { flex: none; display: flex; gap: 3px; width: 17px; }
+.meter i { flex: 1; position: relative; background: #080604; border: 1px solid var(--line); border-radius: 1px; overflow: hidden; }
+.meter i::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lvl, 0) * 100%);
+  background: linear-gradient(to top, #2ea39c 0%, #48b476 55%, var(--accent) 85%, #e0705f 100%);
+  background-size: 100% calc(100% / max(var(--lvl, 0), .001)); background-position: bottom;
+}
+.meter i::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; bottom: calc(var(--hold, 0) * 100% - 2px); background: var(--ink); opacity: .8; }
+.meter i.clip::after { background: #e0705f; opacity: 1; }
 
 /* Oscillators, filter, envelopes, LFOs, effects: tighter, with shorter displays. */
 .syn-oscs, .syn-mods, .syn-lfos, .syn-fx { gap: 6px; }
@@ -43,8 +68,17 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .scope { height: 26px; }
 .syn-card { padding: 5px 7px 6px; gap: 4px; }
 .card-head { min-height: 24px; }
-.fgraph { max-height: 86px; }
-.envg { height: 28px; }
+.fgraph { max-height: 62px; }
+.envg { height: 22px; }
+/* Filter: the five knobs in one row beside the graph, so the card is about half as tall. */
+.fbody .knobs { grid-template-columns: repeat(5, 48px); }
+.fbody .knob { width: 48px; }
+
+/* Sub & noise (with Analog): a column beside the oscillators, spanning both rows. */
+.syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; align-content: start; }
+.syn-oscs > .subnoise .knobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; gap: 10px 0; }
+.syn-oscs > .subnoise .knob { width: 46px; }
+.syn-oscs > .subnoise h3 { font-size: 12px; }
 .lfog { max-height: 34px; }
 /* LFOs: Sync and Trig stacked beside the shape and knobs, instead of a row of their own. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }

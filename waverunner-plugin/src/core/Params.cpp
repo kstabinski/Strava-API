@@ -82,6 +82,8 @@ Params Params::fromJson(const Json& j, const Params& base) {
     num(j["noise"], "level", p.noise.level); num(j["noise"], "color", p.noise.color);
 
     const Json& fx = j["fx"];
+    const Json& ds = fx["dist"];
+    flag(ds, "on", p.fx.dist.on); num(ds, "drive", p.fx.dist.drive); num(ds, "tone", p.fx.dist.tone); num(ds, "mix", p.fx.dist.mix);
     const Json& ch = fx["chorus"];
     flag(ch, "on", p.fx.chorus.on); num(ch, "rate", p.fx.chorus.rate); num(ch, "depth", p.fx.chorus.depth); num(ch, "mix", p.fx.chorus.mix);
     const Json& dl = fx["delay"];
@@ -143,7 +145,9 @@ Json Params::toJson() const {
     dl.set("fb", fx.delay.fb); dl.set("mix", fx.delay.mix); dl.set("pingpong", fx.delay.pingpong);
     Json rv = Json::object();
     rv.set("on", fx.reverb.on); rv.set("size", fx.reverb.size); rv.set("damp", fx.reverb.damp); rv.set("mix", fx.reverb.mix);
-    Json fxo = Json::object(); fxo.set("chorus", ch); fxo.set("delay", dl); fxo.set("reverb", rv); o.set("fx", fxo);
+    Json ds = Json::object();
+    ds.set("on", fx.dist.on); ds.set("drive", fx.dist.drive); ds.set("tone", fx.dist.tone); ds.set("mix", fx.dist.mix);
+    Json fxo = Json::object(); fxo.set("dist", ds); fxo.set("chorus", ch); fxo.set("delay", dl); fxo.set("reverb", rv); o.set("fx", fxo);
 
     Json oscs = Json::array();
     for (const auto& c : osc) {

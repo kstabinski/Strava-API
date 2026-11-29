@@ -121,8 +121,8 @@ int main() {
             CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
         }
         // Every patch field except BPM: the project's tempo sets that.
-        CHECK(ParamTable::get().defs().size() == 124, "expected 124 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 124, "expected 124 host parameters, got %d", p->getParameters().size());
+        CHECK(ParamTable::get().defs().size() == 128, "expected 128 patch parameters, got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 128, "expected 128 host parameters, got %d", p->getParameters().size());
         CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
 
@@ -385,6 +385,35 @@ int main() {
         sent.clear();
         bridge.tick();
         CHECK(held().empty(), "and go out when released"); 
+
+        // The meter and spectrogram: a pure 440 Hz sine (the sub oscillator alone) peaks in its band.
+        {
+            Params sine = Params::init();
+            for (auto& o : sine.osc) o.on = false;
+            sine.sub.level = 1; sine.sub.oct = -1; sine.filter.type = FilterType::Off; sine.env1.a = 0.001;
+            writeParams(p->state(), sine);
+            juce::MidiBuffer a5;
+            a5.addEvent(juce::MidiMessage::noteOn(1, 81, 1.0f), 0);   // A5, so the sub plays A4 = 440 Hz
+            p->processBlock(buf, a5);
+            for (int i = 0; i < 40; ++i) p->processBlock(buf, none);
+            sent.clear();
+            bridge.tick();
+            const auto st = of("state").back();
+            int best = 0;
+            for (int b = 0; b < st["spec"].size(); ++b) if (int(st["spec"][b]) > int(st["spec"][best])) best = b;
+            const double centre = 30 * std::pow(600.0, (best + 0.5) / 72);
+            CHECK(st["spec"].size() == 72 && centre > 400 && centre < 480 && int(st["spec"][best]) > 200, "a 440 Hz sine peaks at %.0f Hz (band %d, level %d)", centre, best, int(st["spec"][best]));
+            CHECK(double(st["peak"][0]) > 0.3 && double(st["peak"][1]) > 0.3, "the meter sees the level (%.2f, %.2f)", double(st["peak"][0]), double(st["peak"][1]));
+            juce::MidiBuffer off; off.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+            p->processBlock(buf, off);
+            for (int i = 0; i < 400; ++i) p->processBlock(buf, none);
+            sent.clear();
+            bridge.tick(); bridge.tick();
+            int loud = 0;
+            for (auto& v : *of("state").back()["spec"].getArray()) loud = std::max(loud, int(v));
+            CHECK(loud < 20 && double(of("state").back()["peak"][0]) < 1e-3, "silence shows nothing (loudest band %d)", loud);
+            writeParams(p->state(), Params::init());
+        }
 
         // Races and GPX.
         sent.clear();

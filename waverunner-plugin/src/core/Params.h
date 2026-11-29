@@ -50,6 +50,7 @@ struct Params {
     struct { double level = 0, oct = -1; } sub;
     struct { double level = 0, color = 0.5; } noise;
     struct {
+        struct { bool on = false; double drive = 0.5, tone = 0.6, mix = 1; } dist;
         struct { bool on = false; double rate = 0.5, depth = 0.5, mix = 0.5; } chorus;
         struct { bool on = false, sync = true; int div = 7; double time = 0.35, fb = 0.35, mix = 0.25; bool pingpong = true; } delay;
         struct { bool on = false; double size = 0.6, damp = 0.4, mix = 0.25; } reverb;

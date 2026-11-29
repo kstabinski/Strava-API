@@ -20,6 +20,12 @@
    "color": 0.5
   },
   "fx": {
+   "dist": {
+    "on": false,
+    "drive": 0.5,
+    "tone": 0.6,
+    "mix": 1
+   },
    "chorus": {
     "on": false,
     "rate": 0.5,
@@ -194,6 +200,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -368,6 +380,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": true,
       "rate": 0.5,
@@ -542,6 +560,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -716,6 +740,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -890,6 +920,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -1064,6 +1100,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": true,
       "rate": 0.5,
@@ -1238,6 +1280,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -1412,6 +1460,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -1586,6 +1640,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": true,
       "rate": 0.5,
@@ -1760,6 +1820,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": false,
       "rate": 0.5,
@@ -1934,6 +2000,12 @@
      "color": 0.25
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": true,
       "rate": 0.35,
@@ -2108,6 +2180,12 @@
      "color": 0.5
     },
     "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
      "chorus": {
       "on": true,
       "rate": 0.8,

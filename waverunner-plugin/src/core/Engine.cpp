@@ -441,11 +441,23 @@ void Engine::processBlock(float* L, float* R, int N) {
     s.env2Level = newestV ? newestV->e2.level : 0;
 }
 
-// Chorus (Juno-style: two taps swept in opposite directions), delay (stereo or ping-pong, free or
-// tempo-synced, darkening repeats), reverb (Freeverb-style combs and allpasses).
+// Distortion (soft clipping with a little asymmetry, then a tone low-pass), chorus (Juno-style:
+// two taps swept in opposite directions), delay (stereo or ping-pong, free or tempo-synced,
+// darkening repeats), reverb (Freeverb-style combs and allpasses).
 void Engine::effects(float* L, float* R, int N, double bpm) {
     const auto& fx = p_.fx;
     const double sr = sr_;
+    if (fx.dist.on && fx.dist.mix > 0) {
+        const auto& d = fx.dist;
+        const double g = 1 + d.drive * 24, b = 0.15 * d.drive, tb = std::tanh(b), mk = 1 / (1 + d.drive * 2.5);
+        const double fc = std::min(sr * 0.45, 700 * std::pow(18000.0 / 700, d.tone)), a = 1 - std::exp(-2 * kPi * fc / sr), mix = d.mix;
+        for (int i = 0; i < N; ++i) {
+            dsL_ += a * ((std::tanh(L[i] * g + b) - tb) * mk - dsL_);
+            dsR_ += a * ((std::tanh(R[i] * g + b) - tb) * mk - dsR_);
+            L[i] = float(L[i] + mix * (dsL_ - L[i]));
+            R[i] = float(R[i] + mix * (dsR_ - R[i]));
+        }
+    }
     if (fx.chorus.on && fx.chorus.mix > 0) {
         const auto& c = fx.chorus;
         const double inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;

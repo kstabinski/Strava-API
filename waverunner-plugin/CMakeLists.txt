@@ -90,7 +90,7 @@ if(WR_PLUGIN)
   juce_add_binary_data(WaverunnerData SOURCES
     data/waverunner.json data/presets.json
     ui/index.html ui/host.js ui/plugin.css
-    ui/site/base.css ui/site/waverunner.css ui/site/synth-section.html
+    ui/site/base.css ui/site/logo-font.css ui/site/waverunner.css ui/site/synth-section.html
     ui/site/waverunner-core.js ui/site/waverunner-synth-ui.js ui/site/waverunner-tables.js
     ui/fonts/figtree.woff2 ui/fonts/dm-serif-display.woff2 ui/fonts/OFL-Figtree.txt ui/fonts/OFL-DMSerifDisplay.txt)
   set_target_properties(WaverunnerData PROPERTIES POSITION_INDEPENDENT_CODE ON)

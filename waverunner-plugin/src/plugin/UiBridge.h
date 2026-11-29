@@ -45,6 +45,7 @@ private:
     void writeFromPage(const Params& p);
     void endGestures(bool all);
     void sendRace();
+    juce::var spectrum();
 
     WaverunnerProcessor& proc_;
     Emit emit_;
@@ -54,6 +55,7 @@ private:
     juce::String errorShown_;
     std::vector<bool> inGesture_;
     std::vector<juce::uint32> touched_;
+    std::vector<float> scope_;             // spectrogram scratch: samples and window
 };
 
 }  // namespace wr

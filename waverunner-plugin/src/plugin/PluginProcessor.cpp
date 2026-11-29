@@ -225,6 +225,22 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     if (from < n) render(L + from, R ? R + from : nullptr, n - from);
     for (int ch = 2; ch < buffer.getNumChannels(); ++ch) buffer.clear(ch, 0, n);
 
+    // The output for the meter and spectrogram.
+    {
+        const float* l = buffer.getReadPointer(0);
+        const float* r = buffer.getNumChannels() > 1 ? buffer.getReadPointer(1) : l;
+        float pl = peakL_.load(std::memory_order_relaxed), pr = peakR_.load(std::memory_order_relaxed);
+        uint32_t w = scopeWrite_.load(std::memory_order_relaxed);
+        for (int i = 0; i < n; ++i) {
+            pl = std::max(pl, std::abs(l[i]));
+            pr = std::max(pr, std::abs(r[i]));
+            scope_[w++ & (kScopeSize - 1)].store(0.5f * (l[i] + r[i]), std::memory_order_relaxed);
+        }
+        scopeWrite_.store(w, std::memory_order_release);
+        peakL_.store(pl, std::memory_order_relaxed);
+        peakR_.store(pr, std::memory_order_relaxed);
+    }
+
     std::array<uint64_t, 2> keys{};
     for (size_t note = 0; note < 128; ++note)
         if (down_[note] || held_[note]) keys[note / 64] |= uint64_t(1) << (note % 64);
@@ -291,6 +307,16 @@ void WaverunnerProcessor::playInterfaceEvents() {
     };
     for (int i = 0; i < r.blockSize1; ++i) play(uiQueue_[size_t(r.startIndex1 + i)]);
     for (int i = 0; i < r.blockSize2; ++i) play(uiQueue_[size_t(r.startIndex2 + i)]);
+}
+
+void WaverunnerProcessor::readScope(float* out, int n) const {
+    n = std::min(n, kScopeSize);
+    const uint32_t w = scopeWrite_.load(std::memory_order_acquire);
+    for (int i = 0; i < n; ++i) out[i] = scope_[(w - uint32_t(n) + uint32_t(i)) & (kScopeSize - 1)].load(std::memory_order_relaxed);
+}
+
+std::pair<float, float> WaverunnerProcessor::takePeaks() {
+    return {peakL_.exchange(0, std::memory_order_relaxed), peakR_.exchange(0, std::memory_order_relaxed)};
 }
 
 bool WaverunnerProcessor::keyDown(int note) const {

@@ -125,6 +125,8 @@ custom("voice stealing at a cap of 4", "philly", { cap: 4, env1: { r: 1.5 } },
   [60, 62, 64, 65, 67, 69].map((n, i) => ({ block: i * 30, type: "noteOn", note: n, vel: 0.7 }))
     .concat([60, 62, 64, 65, 67, 69].map((n) => ({ block: 260, type: "noteOff", note: n }))));
 custom("ladder at full resonance", "cherry-blossom", { filter: { type: "ladder", cutoff: 800, res: 0.98, drive: 0.8 }, voices: "mono" }, phrase);
+custom("distortion, then the other effects", "philly", {
+  fx: { dist: { on: true, drive: 0.8, tone: 0.45, mix: 0.85 }, chorus: { on: true, mix: 0.4 }, reverb: { on: true, mix: 0.3 } } }, phrase);
 custom("unsynced delay, chorus and reverb", "eugene", {
   fx: { chorus: { on: true, rate: 1.3, depth: 0.9, mix: 0.7 }, delay: { on: true, sync: false, time: 0.21, fb: 0.6, pingpong: false, mix: 0.4 }, reverb: { on: true, size: 0.9, damp: 0.7, mix: 0.5 } } },
   phrase, 700);

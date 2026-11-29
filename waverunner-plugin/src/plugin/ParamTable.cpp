@@ -144,6 +144,12 @@ ParamTable::ParamTable() {
     }
 
     // Effects
+    group = "Distortion";
+    toggle("distOn", "Distortion on", BFIELD(fx.dist.on));
+    num("distDrive", "Distortion drive", 0, 1, Curve::Linear, FIELD(fx.dist.drive), pct);
+    num("distTone", "Distortion tone", 0, 1, Curve::Linear, FIELD(fx.dist.tone),
+        [](float v) { return hz(float(700 * std::pow(18000.0 / 700, double(v)))); });
+    num("distMix", "Distortion mix", 0, 1, Curve::Linear, FIELD(fx.dist.mix), pct);
     group = "Chorus";
     toggle("chorusOn", "Chorus on", BFIELD(fx.chorus.on));
     num("chorusRate", "Chorus rate", 0.05f, 5, Curve::Log, FIELD(fx.chorus.rate), hz);

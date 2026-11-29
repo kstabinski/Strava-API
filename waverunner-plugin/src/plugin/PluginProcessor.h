@@ -85,6 +85,11 @@ public:
     EngineState engineState() const;                            // last block's position, voices, etc.
     bool keyDown(int note) const;                               // held, by a key or the sustain pedal (any thread)
 
+    // The output, for the window's level meter and spectrogram (any thread).
+    static constexpr int kScopeSize = 4096;
+    void readScope(float* out, int n) const;                    // the last n samples (L+R)/2, n <= kScopeSize
+    std::pair<float, float> takePeaks();                        // highest |L| and |R| since the last call
+
     // For tests: make the engine's analog drift and noise repeatable, and see whether the
     // engine has the tables for the current race and Grain.
     void reseedForTests(uint32_t seed) { if (engine_) engine_->random().seed(seed); }
@@ -134,6 +139,9 @@ private:
     bool sustain_ = false;
     std::array<bool, 128> down_{}, held_{};    // keys down; notes kept on by the sustain pedal
     std::array<std::atomic<uint64_t>, 2> keysShown_{};   // down_ | held_ as bits, for the interface
+    std::array<std::atomic<float>, kScopeSize> scope_{};
+    std::atomic<uint32_t> scopeWrite_{0};
+    std::atomic<float> peakL_{0}, peakR_{0};
     mutable juce::SpinLock stateLock_;
     EngineState shown_;
 

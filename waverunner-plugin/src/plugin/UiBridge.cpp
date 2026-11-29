@@ -13,6 +13,30 @@ juce::var object(std::initializer_list<std::pair<const char*, juce::var>> fields
     return juce::var(o);
 }
 juce::var pair(double a, double b) { return juce::Array<juce::var>{a, b}; }
+
+constexpr int kFft = 2048, kBands = 72;
+constexpr double kPi = 3.14159265358979323846;
+
+// In-place radix-2 FFT of real input (im starts at 0).
+void fft(std::vector<double>& re, std::vector<double>& im) {
+    const int n = int(re.size());
+    for (int i = 1, j = 0; i < n; ++i) {
+        int bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) { std::swap(re[size_t(i)], re[size_t(j)]); std::swap(im[size_t(i)], im[size_t(j)]); }
+    }
+    for (int len = 2; len <= n; len <<= 1) {
+        const double ang = -2 * kPi / len;
+        for (int i = 0; i < n; i += len)
+            for (int k = 0; k < len / 2; ++k) {
+                const double c = std::cos(ang * k), s = std::sin(ang * k);
+                const size_t a = size_t(i + k), b = a + size_t(len / 2);
+                const double xr = re[b] * c - im[b] * s, xi = re[b] * s + im[b] * c;
+                re[b] = re[a] - xr; im[b] = im[a] - xi; re[a] += xr; im[a] += xi;
+            }
+    }
+}
 std::string currentPatch(const juce::AudioProcessorValueTreeState& s) { return paramsFrom(s).toJson().dump(); }
 }  // namespace
 
@@ -143,6 +167,28 @@ void UiBridge::handle(const juce::var& m) {
     }
 }
 
+// The output's spectrum as 72 bands from 30 Hz to 18 kHz (log-spaced), each 0..255 for -84..0 dB
+// (0 dB: a full-scale sine).
+juce::var UiBridge::spectrum() {
+    scope_.resize(kFft);
+    proc_.readScope(scope_.data(), kFft);
+    std::vector<double> re(kFft), im(kFft, 0.0);
+    for (int i = 0; i < kFft; ++i) re[size_t(i)] = scope_[size_t(i)] * (0.5 - 0.5 * std::cos(2 * kPi * i / (kFft - 1)));
+    fft(re, im);
+    const double sr = proc_.getSampleRate() > 0 ? proc_.getSampleRate() : 48000, binHz = sr / kFft, ref = kFft / 4.0;
+    juce::Array<juce::var> bands;
+    for (int b = 0; b < kBands; ++b) {
+        const double f0 = 30 * std::pow(600.0, double(b) / kBands), f1 = 30 * std::pow(600.0, double(b + 1) / kBands);
+        int k0 = int(f0 / binHz), k1 = std::max(k0, int(f1 / binHz));
+        k1 = std::min(k1, kFft / 2 - 1);
+        double mag = 0;
+        for (int k = k0; k <= k1; ++k) mag = std::max(mag, std::hypot(re[size_t(k)], im[size_t(k)]));
+        const double db = 20 * std::log10(std::max(mag / ref, 1e-9));
+        bands.add(juce::jlimit(0, 255, int(std::lround((db + 84) / 84 * 255))));
+    }
+    return bands;
+}
+
 void UiBridge::tick() {
     // What the engine is doing, for the map, displays and readout.
     const auto s = proc_.engineState();
@@ -150,8 +196,10 @@ void UiBridge::tick() {
     for (size_t i = 0; i < 4; ++i) lfos.add(s.lfoShown[i] ? pair(s.lfoPhase[i], s.lfoValue[i]) : juce::var());
     juce::Array<juce::var> notes;   // keys held from Ableton (or the window), to light up on the piano
     for (int n = 0; n < 128; ++n) if (proc_.keyDown(n)) notes.add(n);
+    const auto [pl, pr] = proc_.takePeaks();
     emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"lfos", lfos},
-                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes}}));
+                  {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"notes", notes},
+                  {"peak", pair(pl, pr)}, {"spec", spectrum()}}));
 
     // Parameters the host changed.
     const auto cur = currentPatch(proc_.state());

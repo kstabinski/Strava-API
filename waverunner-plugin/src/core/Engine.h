@@ -144,6 +144,7 @@ private:
     Random rng_;
     EngineState state_;
 
+    double dsL_ = 0, dsR_ = 0;   // distortion tone filter
     Ring chL_;
     double chPh_ = 0;
     Ring dlL_, dlR_;

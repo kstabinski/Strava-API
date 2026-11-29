@@ -41,7 +41,7 @@
   const INIT = {
     pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, voices: "8", vel: { amp: 0.75, cut: 0 },
     sub: { level: 0, oct: -1 }, noise: { level: 0, color: 0.5 },
-    fx: { chorus: { on: false, rate: 0.5, depth: 0.5, mix: 0.5 }, delay: { on: false, sync: true, div: "1/8D", time: 0.35, fb: 0.35, mix: 0.25, pingpong: true },
+    fx: { dist: { on: false, drive: 0.5, tone: 0.6, mix: 1 }, chorus: { on: false, rate: 0.5, depth: 0.5, mix: 0.5 }, delay: { on: false, sync: true, div: "1/8D", time: 0.35, fb: 0.35, mix: 0.25, pingpong: true },
       reverb: { on: false, size: 0.6, damp: 0.4, mix: 0.25 } },
     osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
     filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
@@ -478,8 +478,15 @@
       c0[1].append(...knobs);
       return c0[0];
     };
-    const C = P.fx.chorus, D = P.fx.delay, Rv = P.fx.reverb;
+    const Ds = P.fx.dist, C = P.fx.chorus, D = P.fx.delay, Rv = P.fx.reverb;
+    // Distortion: soft clipping with a little asymmetry (so it growls rather than buzzes), then a
+    // tone control (a low-pass from 700 Hz to 18 kHz).
+    const distTone = (x) => 700 * Math.pow(18000 / 700, x);
     fxBox.append(sc,
+      fxCard("Distortion", Ds, [], [
+        knob({ label: "Drive", min: 0, max: 1, def: 0.5, get: () => Ds.drive, set: (v) => { Ds.drive = v; }, fmt: pct }),
+        knob({ label: "Tone", min: 0, max: 1, def: 0.6, get: () => Ds.tone, set: (v) => { Ds.tone = v; }, fmt: (x) => hz(distTone(x)) }),
+        knob({ label: "Mix", min: 0, max: 1, def: 1, get: () => Ds.mix, set: (v) => { Ds.mix = v; }, fmt: pct })]),
       fxCard("Chorus", C, [], [
         knob({ label: "Rate", min: 0.05, max: 5, log: true, def: 0.5, get: () => C.rate, set: (v) => { C.rate = v; }, fmt: lfoHz }),
         knob({ label: "Depth", min: 0, max: 1, def: 0.5, get: () => C.depth, set: (v) => { C.depth = v; }, fmt: pct }),
@@ -551,7 +558,9 @@
     }
     if (run && run.km) {
       const w = Math.min(1, P.grain), s = pos * (1 - w);
-      $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the stretch from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
+      const kmOf = (x) => (x * run.km).toFixed(2), grainText = w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m";
+      if (HOST) $("syn-readout").textContent = `(${kmOf(s)} to ${kmOf(s + w)} km) of ${run.km.toFixed(1)} km [grain ${grainText}]`;
+      else $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the stretch from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
     }
   }
 
@@ -897,6 +906,7 @@
     R.sub = { level: chance(0.3) ? rnd(0.2, 0.6) : 0, oct: pick([-1, -1, -2]) };
     R.noise = { level: chance(0.2) ? rnd(0.03, 0.15) : 0, color: rnd(0.2, 0.8) };
     R.fx = {
+      dist: { on: chance(0.2), drive: rnd(0.15, 0.7), tone: rnd(0.3, 0.8), mix: rnd(0.5, 1) },
       chorus: { on: chance(0.4), rate: rlog(0.2, 1.2), depth: rnd(0.3, 0.8), mix: rnd(0.25, 0.6) },
       delay: { on: chance(0.3), sync: true, div: pick(["1/8D", "1/8", "1/4", "1/4D", "1/16"]), time: 0.35, fb: rnd(0.2, 0.5), mix: rnd(0.12, 0.3), pingpong: chance(0.6) },
       reverb: { on: chance(0.5), size: rnd(0.4, 0.9), damp: rnd(0.2, 0.6), mix: rnd(0.12, 0.35) } };

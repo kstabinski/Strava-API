@@ -59,7 +59,7 @@ body.dragging .source{outline:2px dashed var(--accent);outline-offset:4px}
 .syn-save-form{display:flex;align-items:center;gap:8px;margin-left:auto}
 .syn-save-form[hidden]{display:none}
 .syn-save-form input{padding:5px 8px;font-size:13.5px;width:170px;background:var(--sunk);border:1px solid var(--line);border-radius:2px;color:var(--ink)}
-.syn-fx{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.syn-fx{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .syn-card.fx .knob{width:54px}
 .tg-row{display:flex;gap:6px}
 .syn-card.fx{--c:var(--accent-2)}

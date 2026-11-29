@@ -90,6 +90,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.curves = null;
     // Effects
     const sr = sampleRate, s = sr / 44100;
+    this.dsL = 0; this.dsR = 0;
     this.chL = new Ring(Math.ceil(sr * 0.05)); this.chPh = 0;
     this.dlL = new Ring(Math.ceil(sr * 2.6)); this.dlR = new Ring(Math.ceil(sr * 2.6)); this.dTime = 0.3; this.dzL = 0; this.dzR = 0;
     const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], aps = [556, 441, 341, 225];
@@ -379,12 +380,22 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     return true;
   }
 
-  // Chorus (Juno-style: two taps swept in opposite directions), delay (stereo or ping-pong,
-  // free or tempo-synced, darkening repeats), reverb (Freeverb-style combs and allpasses).
+  // Distortion (soft clipping with a little asymmetry, then a tone low-pass), chorus (Juno-style:
+  // two taps swept in opposite directions), delay (stereo or ping-pong, free or tempo-synced,
+  // darkening repeats), reverb (Freeverb-style combs and allpasses).
   effects(L, R, N, p, bpm, blockSec) {
     const fx = p.fx;
     if (!fx) return;
     const sr = sampleRate;
+    if (fx.dist && fx.dist.on && fx.dist.mix > 0) {
+      const d = fx.dist, g = 1 + d.drive * 24, b = 0.15 * d.drive, tb = Math.tanh(b), mk = 1 / (1 + d.drive * 2.5);
+      const fc = Math.min(sr * 0.45, 700 * Math.pow(18000 / 700, d.tone)), a = 1 - Math.exp(-2 * Math.PI * fc / sr), mix = d.mix;
+      for (let i = 0; i < N; i++) {
+        this.dsL += a * ((Math.tanh(L[i] * g + b) - tb) * mk - this.dsL);
+        this.dsR += a * ((Math.tanh(R[i] * g + b) - tb) * mk - this.dsR);
+        L[i] += mix * (this.dsL - L[i]); R[i] += mix * (this.dsR - R[i]);
+      }
+    }
     if (fx.chorus && fx.chorus.on && fx.chorus.mix > 0) {
       const c = fx.chorus, inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;
       for (let i = 0; i < N; i++) {

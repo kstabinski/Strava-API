@@ -9,7 +9,8 @@
      page -> plugin   params {json}, noteOn {note, vel}, noteOff {note}, allOff, bend {value},
                       wheel {value}, race {id}, chooseGpx, gpxText {name, text}, pasteLink,
                       copy {text}, store {key, value}, ready
-     plugin -> page   state {..., notes: [held keys]}, patch {json}, race {key, label, km, track?},
+     plugin -> page   state {..., notes: [held keys], peak: [L, R], spec: [72 bands, 0..255]},
+                      patch {json}, race {key, label, km, track?},
                       status {text, error?}
 */
 (() => {
@@ -76,13 +77,13 @@
     for (const r of runs) {
       const o = document.createElement("option");
       o.value = "race:" + r.id;
-      o.textContent = `${r.day} (${r.km.toFixed(1)} km)`;
+      o.textContent = r.day;
       sel.appendChild(o);
     }
     if (gpx) {
       const o = document.createElement("option");
       o.value = "gpx";
-      o.textContent = `Your GPX: ${gpx.day} (${gpx.km.toFixed(1)} km)`;
+      o.textContent = `Your GPX: ${gpx.day}`;
       sel.appendChild(o);
     }
     sel.value = current;
@@ -119,6 +120,56 @@
     lit = now;
   }
 
+  // ---- the output: spectrogram and level meter --------------------------------------------------
+  // The spectrogram scrolls right to left, low notes at the bottom; brighter is louder. The meter
+  // shows each channel's peak (top: 0 dB, bottom: -60 dB), with a peak marker that falls back.
+  const LUT = (() => {   // 0..255 -> colour: the site's near-black, through ember and amber, to cream
+    const stops = [[0, [10, 7, 5]], [0.3, [40, 18, 10]], [0.55, [150, 60, 22]], [0.75, [224, 138, 60]], [0.92, [243, 230, 214]], [1, [255, 255, 255]]];
+    const out = [];
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      let k = 0;
+      while (k < stops.length - 2 && t > stops[k + 1][0]) k++;
+      const [t0, c0] = stops[k], [t1, c1] = stops[k + 1], f = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
+      out.push(`rgb(${c0.map((c, j) => Math.round(c + f * (c1[j] - c))).join(",")})`);
+    }
+    return out;
+  })();
+  const meter = { hold: [-60, -60], shown: [-60, -60] };
+  function showOutput(spec, peak) {
+    const cv = $("spectro");
+    if (!cv) return;
+    const w = cv.width, h = cv.height, g = cv.getContext("2d"), col = 2;
+    g.drawImage(cv, -col, 0);
+    const bands = spec.length;
+    for (let b = 0; b < bands; b++) {
+      const y0 = h - Math.round(((b + 1) / bands) * h), y1 = h - Math.round((b / bands) * h);
+      g.fillStyle = LUT[Math.max(0, Math.min(255, spec[b] | 0))];
+      g.fillRect(w - col, y0, col, y1 - y0);
+    }
+    for (let c = 0; c < 2; c++) {
+      const db = Math.max(-60, 20 * Math.log10(Math.max(peak[c], 1e-6)));
+      meter.shown[c] = Math.max(db, meter.shown[c] - 1.5);          // falls about 45 dB a second
+      meter.hold[c] = db >= meter.hold[c] ? db : meter.hold[c] - 0.4;
+      const bar = $(c ? "meter-r" : "meter-l");
+      bar.style.setProperty("--lvl", ((meter.shown[c] + 60) / 60).toFixed(3));
+      bar.style.setProperty("--hold", ((Math.max(-60, meter.hold[c]) + 60) / 60).toFixed(3));
+      bar.classList.toggle("clip", meter.hold[c] > -0.5);
+    }
+  }
+
+  // ---- the plugin's layout of the website's synth ---------------------------------------------
+  // Sub & noise sits beside the oscillators as a column, with Analog (oscillator drift) in it,
+  // which leaves the bottom row for the four effects. The synth rebuilds its controls whenever a
+  // patch changes their layout, so this runs again after every rebuild.
+  function relayout() {
+    const sub = document.querySelector("#syn-fx > .subnoise");
+    if (sub) $("syn-oscs").appendChild(sub);
+    const card = document.querySelector("#syn-oscs > .subnoise");
+    const analog = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Analog");
+    if (card && analog) card.querySelector(".knobs").appendChild(analog);
+  }
+
   // ---- fit the window -------------------------------------------------------------------------
   // The synth is laid out at the website's desktop width (1180 px, plugin.css) and scaled to fill
   // the window: down when the window is smaller, up when it's bigger, so nothing ever scrolls.
@@ -138,7 +189,7 @@
   let pendingRace = first("race") || null;
   function fromPlugin(m) {
     if (!m || typeof m !== "object") return;
-    if (m.type === "state") { if (host.onState) host.onState(m); showKeys(m.notes || []); }
+    if (m.type === "state") { if (host.onState) host.onState(m); showKeys(m.notes || []); if (m.spec) showOutput(m.spec, m.peak || [0, 0]); }
     else if (m.type === "patch") { patchJson = m.json; if (host.setPatch) host.setPatch(JSON.parse(m.json)); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
@@ -184,11 +235,14 @@
     try {
       const section = await (await fetch("site/synth-section.html")).text();
       $("synth-slot").outerHTML = section;
-      // The race controls go in the synth's header, beside the position readout (instead of the
-      // website's "What do these do?"), and the status beside its title.
+      // The header: the race controls beside the title, the status line beside the position
+      // readout (instead of the website's "What do these do?"), and the output's spectrogram and
+      // meter on the right.
+      document.querySelector(".syn-title-row h2").after($("race-tools"));
       const info = document.querySelector(".syn-info");
-      if (info) info.replaceWith($("race-tools")); else document.querySelector(".syn-sub-row").appendChild($("race-tools"));
-      document.querySelector(".syn-title-row h2").after($("race-status"));
+      if (info) info.replaceWith($("race-status")); else document.querySelector(".syn-sub-row").appendChild($("race-status"));
+      document.querySelector(".syn-head").appendChild($("output"));
+      $("output").hidden = false;
       await load("site/waverunner-core.js");
       await load("site/waverunner-synth-ui.js");
       const data = await (await fetch("waverunner.json")).json();
@@ -201,6 +255,8 @@
       const synStatus = $("syn-status");
       new MutationObserver(() => { if (synStatus.textContent) say(synStatus.textContent); }).observe(synStatus, { childList: true, characterData: true, subtree: true });
       new ResizeObserver(queueFit).observe(document.querySelector("main"));
+      relayout();
+      new MutationObserver(relayout).observe($("syn-fx"), { childList: true });
       queueFit();
     } catch (err) {
       say("The interface didn't load: " + err.message, true);
