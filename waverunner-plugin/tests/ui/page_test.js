@@ -93,6 +93,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
   check(await page.isVisible("#spectrum") && await page.isVisible(".meter"), "spectrum and meter in the header");
+  const natural = await page.$eval("main", (m) => m.offsetHeight);
+  check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1180x900 window shows it unscaled (" + natural + " px)");
   // The header: the route map as tall as the header, unboxed, on the left; the title to its right
   // and the elevation profile under the title.
   const geo = await page.evaluate(() => {
@@ -181,6 +183,13 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(peakAt[0] > 0.39 && peakAt[0] < 0.46 && peakAt[1] < 0.2, "a loud band peaks the spectrum curve in its place (" + peakAt.map((v) => v.toFixed(3)).join(", ") + ")");
   const lv = await page.$$eval(".meter i", (b) => b.map((x) => parseFloat(x.style.getPropertyValue("--lvl"))));
   check(lv[0] > 0.85 && lv[0] < 0.95 && lv[1] > lv[0] - 0.15 && lv[1] < lv[0], "the meter shows -6 dB left, -12 dB right (" + lv.join(", ") + ")");
+  // Their text equivalents, for screen readers.
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
+    notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 96 }, (_, b) => (b === 40 ? 250 : 20)) }));
+  const specLabel = await page.getAttribute("#spectrum", "aria-label"), meterLabel = await page.getAttribute(".output .meter", "aria-label");
+  check(/loudest around 3\d0 Hz/.test(specLabel), "the spectrum says where it's loudest: " + specLabel);
+  check(meterLabel === "Output level, peak: left \u22126 dB, right \u221212 dB", "the meter says its peaks: " + meterLabel);
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[48,67]", "notes from the host light the piano");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67], vels: [0.25, 1] }));

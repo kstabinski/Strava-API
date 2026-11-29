@@ -275,6 +275,25 @@
       bar.style.setProperty("--hold", ((Math.max(-60, meter.hold[c]) + 60) / 60).toFixed(3));
       bar.classList.toggle("clip", meter.hold[c] > -0.5);
     }
+    describeOutput();
+  }
+  // Text equivalents, for screen readers: about once a second, the spectrum's loudest frequency and
+  // the meter's peaks become their labels (read when someone reaches them, never announced).
+  let described = 0;
+  const hzText = (f) => (f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + " kHz" : Math.round(f / 10) * 10 + " Hz");
+  const dbText = (db) => (db <= -59.5 ? "silent" : db > -0.5 ? "clipping" : "\u2212" + Math.round(-db) + " dB");
+  function describeOutput() {
+    const now = performance.now();
+    if (now - described < 1000 || !spectrum.cur) return;
+    described = now;
+    const cur = spectrum.cur, n = cur.length;
+    let best = 0;
+    for (let b = 1; b < n; b++) if (cur[b] > cur[best]) best = b;
+    const spec = cur[best] < 0.05 ? "silent" : `loudest around ${hzText(20 * Math.pow(1000, (best + 0.5) / n))} (${dbText(cur[best] * 84 - 84)})`;
+    $("spectrum").setAttribute("aria-label", "Spectrum of the output, 20 Hz to 20 kHz: " + spec);
+    const [l, r] = meter.hold.map((v) => Math.max(-60, v));
+    const lvl = l <= -59.5 && r <= -59.5 ? "silent" : `left ${dbText(l)}, right ${dbText(r)}`;
+    document.querySelector(".output .meter").setAttribute("aria-label", "Output level, peak: " + lvl);
   }
 
   // Puts a menu's options into labeled groups, in the order given (options in no group, like Off,
