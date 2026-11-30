@@ -107,8 +107,35 @@ def from_gpx(path):
     return {"latlng": a[:, :2], "alt": alt, "time": None if t is None else t - t[0], "hr": fill(mostly(a[:, 4])), "cad": fill(mostly(a[:, 5])), "pwr": fill(mostly(a[:, 6]))}
 
 
+def fill_altitude_dropouts(alt, latlng, floor=1.0, gap=20.0):
+    """Watches sometimes record 0 m for a stretch (often just after a pause) while the route is
+    hundreds of metres up. A run of readings at or below `floor` with real readings at least `gap`
+    above it on both sides is replaced by the line between those two, by distance along the route.
+    A route that really is at sea level is left alone."""
+    alt = np.array(alt, float)
+    x, y = _to_metres(np.asarray(latlng, float))
+    dist = np.concatenate([[0.0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+    low = alt <= floor
+    i, n = 0, len(alt)
+    while i < n:
+        if not low[i]:
+            i += 1
+            continue
+        j = i
+        while j < n and low[j]:
+            j += 1
+        before, after = i - 1, j   # the real readings either side
+        if before >= 0 and after < n and alt[before] > floor + gap and alt[after] > floor + gap:
+            span = max(dist[after] - dist[before], 1e-9)
+            alt[i:j] = alt[before] + (alt[after] - alt[before]) * (dist[i:j] - dist[before]) / span
+        i = j
+    return alt
+
+
 def track_of(source, creds_path):
-    return from_strava(source.split(":", 1)[1], creds_path) if source.startswith("strava:") else from_gpx(source)
+    track = from_strava(source.split(":", 1)[1], creds_path) if source.startswith("strava:") else from_gpx(source)
+    track["alt"] = fill_altitude_dropouts(track["alt"], track["latlng"])
+    return track
 
 
 def thin(track, points):
