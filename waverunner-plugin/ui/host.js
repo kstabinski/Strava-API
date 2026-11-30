@@ -60,6 +60,7 @@
     grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
     macroDests: true,   // the LFOs and the mod envelope can turn the macros
     typedValues: true,  // double-click a knob's value to type one
+    oscOrder: [0, 1, 2, 5, 3, 4],   // the cards as shown here: Latitude before Longitude (lists follow it)
     computerKeyboard: false,   // notes come only from the host (Ableton's own computer keyboard included)
     send(m) {
       if (m.type === "params") {

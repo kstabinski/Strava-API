@@ -391,9 +391,11 @@
     sel.className = "warp-sel"; sel.setAttribute("aria-label", `${O.name} warp`);
     const opt = (parent, value, text) => { const e = document.createElement("option"); e.value = value; e.textContent = text; parent.appendChild(e); };
     for (const [w, t] of WARPS) if (!WARP_FROM(w)) opt(sel, w, t);
+    // The sources in the order the cards are shown (the plugin puts Latitude before Longitude), then the sub.
+    const shown = (HOST && HOST.oscOrder) || OSC.map((_, i) => i);
     for (const [w, t] of WARPS) if (WARP_FROM(w)) {
       const g = document.createElement("optgroup"); g.label = t;
-      [...OSC.map((x) => x.name), "Sub"].forEach((name, i) => opt(g, `${w}:${i}`, `${t} from ${name}`));
+      [...shown, 6].forEach((i) => opt(g, `${w}:${i}`, `${t} from ${i === 6 ? "Sub" : OSC[i].name}`));
       sel.appendChild(g);
     }
     sel.value = WARP_FROM(o.warp) ? `${o.warp}:${o.warpSrc}` : o.warp;
@@ -736,13 +738,9 @@
       g.strokeStyle = css.getPropertyValue("--grid-line").trim() || "#241a13"; g.lineWidth = 1;
       g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
       if (!previews) continue;
-      const pv = previews[k], n = 128, o = P.osc[k];
-      let wave;
-      if (pv.frames > 1) {
-        const fp = pos * (pv.frames - 1), f0 = Math.min(Math.floor(fp), pv.frames - 2), t = fp - f0;
-        const gain = k < 3 ? pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]) : 1;
-        wave = Array.from({ length: n }, (_, i) => (pv.wave[f0 * n + i] * (1 - t) + pv.wave[(f0 + 1) * n + i] * t) * gain);
-      } else wave = Array.from(pv.wave);
+      const o = P.osc[k];
+      const wave = warpedWave(k, o, pos);
+      const n = wave.length;
       g.strokeStyle = css.getPropertyValue("color").trim(); g.lineWidth = 1.6; g.lineJoin = "round";
       g.beginPath();
       wave.forEach((v, i) => { const x = (i / (n - 1)) * w, y = h / 2 - Math.max(-1, Math.min(1, v)) * (h / 2 - 3); i ? g.lineTo(x, y) : g.moveTo(x, y); });
@@ -758,6 +756,50 @@
       if (HOST) $("syn-readout").textContent = `(${kmOf(s)} to ${kmOf(s + w)} km) of ${run.km.toFixed(1)} km [grain ${grainText}]`;
       else $("syn-readout").textContent = `Position ${Math.round(pos * 100)}%: the section from ${(s * run.km).toFixed(2)} to ${((s + w) * run.km).toFixed(2)} km of ${run.km.toFixed(1)} km (grain ${(w * run.km * 1000 >= 1000 ? (w * run.km).toFixed(2) + " km" : Math.round(w * run.km * 1000) + " m")}).`;
     }
+  }
+
+  // An oscillator's wave as it plays, one cycle (in the table's own phase, as the cards show it),
+  // with its Warp: the same reshaping as the engine (waverunner-synth-worklet.js). For FM, ring
+  // and AM the modulator is the source oscillator's wave (or the sub's sine) at its pitch
+  // relative to this one, starting together, as at the start of a note.
+  function previewAt(k, pos) {
+    const pv = previews[k], n = 128;
+    let wave;
+    if (pv.frames > 1) {
+      const fp = pos * (pv.frames - 1), f0 = Math.min(Math.floor(fp), pv.frames - 2), t = fp - f0;
+      const gain = k < 3 ? pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]) : 1;
+      wave = Array.from({ length: n }, (_, i) => (pv.wave[f0 * n + i] * (1 - t) + pv.wave[(f0 + 1) * n + i] * t) * gain);
+    } else wave = Array.from(pv.wave);
+    return wave;
+  }
+  const readCycle = (wave, x) => { const n = wave.length, y = (((x % 1) + 1) % 1) * n, a = Math.floor(y) % n, f = y - Math.floor(y); return wave[a] + f * (wave[(a + 1) % n] - wave[a]); };
+  function warpedWave(k, o, pos) {
+    const plain = previewAt(k, pos), wm = o.warpAmt > 0 ? o.warp || "off" : "off";
+    if (wm === "off") return plain;
+    const wa = o.warpAmt, N = 512, off = k >= 3 ? pos : 0;
+    const syncR = 1 + 7 * wa, bendE = 1 + 3 * wa, qN = Math.round(Math.pow(2, 8 - 6 * wa));
+    let mod = null;
+    if (WARP_FROM(wm)) {
+      const semis = (x) => x.oct * 12 + x.semi + x.fine / 100;
+      if (o.warpSrc === 6) { const r = Math.pow(2, (P.sub.oct * 12 - semis(o)) / 12); mod = (ph) => Math.sin(2 * Math.PI * ph * r); }
+      else {
+        const s = P.osc[o.warpSrc], src = previewAt(o.warpSrc, pos), r = Math.pow(2, (semis(s) - semis(o)) / 12), soff = o.warpSrc >= 3 ? pos : 0;
+        mod = (ph) => Math.max(-1, Math.min(1, readCycle(src, ph * r + soff)));
+      }
+    }
+    return Array.from({ length: N }, (_, i) => {
+      const u = i / N, ph = u - off;   // u: where in the table (as drawn); ph: where in the note's cycle
+      let x = u;
+      if (wm === "sync") x = (x * syncR) % 1;
+      else if (wm === "bend") x = x < 0.5 ? 0.5 * Math.pow(2 * x, bendE) : 1 - 0.5 * Math.pow(2 - 2 * x, bendE);
+      else if (wm === "quantize") x = Math.floor(x * qN) / qN;
+      else if (wm === "fm") x = x + wa * 1.5 * mod(ph);
+      let s = readCycle(plain, x);
+      if (wm === "mirror" && u >= 0.5) s += wa * (-readCycle(plain, 1 - u) - s);
+      if (wm === "ring") s += wa * (s * mod(ph) - s);
+      else if (wm === "am") s += wa * (s * (0.5 + 0.5 * mod(ph)) - s);
+      return s;
+    });
   }
 
   // ---- envelope and LFO displays ----------------------------------------------------------
