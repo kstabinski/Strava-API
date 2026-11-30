@@ -153,7 +153,8 @@ int main() {
             const Track& race = p->builtInRaces().front();
             e.setTables(tb.build(race, race.id, float(params.grain)));
             const auto b = bodyCurves(race, 512);
-            e.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}}));
+            e.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()},
+                                                                   {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}}));
             std::vector<float> direct, L(128), R(128);
             for (int blk = 0; blk < 320; ++blk) {
                 auto vel = [](float v) { return juce::MidiMessage::noteOn(1, 60, v).getFloatVelocity(); };   // MIDI's 7-bit velocity
@@ -706,6 +707,12 @@ int main() {
             p->macros().setNames({});
             p->setStateInformation(saved.getData(), int(saved.getSize()));
             CHECK(p->macros().names()[0] == "Bloom", "the macros' names are saved with the project");
+            p->setUiScale(1.25);
+            juce::MemoryBlock withSize;
+            p->getStateInformation(withSize);
+            p->setUiScale(0);
+            p->setStateInformation(withSize.getData(), int(withSize.getSize()));
+            CHECK(std::abs(p->uiScale() - 1.25) < 1e-9, "the window's size is saved with the project: %g", p->uiScale());
         }
         CHECK(std::abs(p->macros().amount(0, "cutoff") - 0.3f) < 1e-6f && std::abs(p->macros().amount(2, "osc1Detune") + 0.25f) < 1e-6f
               && juce::exactlyEqual(p->macros().amount(3, "glide"), 0.0f) && of("macroMap").size() == 1,

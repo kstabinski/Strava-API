@@ -171,6 +171,7 @@ int main(int argc, char** argv) {
         p->prepareToPlay(48000, 512);
         std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
         CHECK(ed != nullptr, "the plugin has no window");
+        if (ed) std::printf("  the window opens at %d x %d\n", ed->getWidth(), ed->getHeight());
         if (ed) {
             juce::DocumentWindow w("Waverunner", juce::Colours::black, 0);
             w.setUsingNativeTitleBar(false);   // works without a window manager (CI, virtual displays)

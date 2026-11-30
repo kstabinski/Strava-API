@@ -822,6 +822,25 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
     check(cuts.length > 1 && cuts[cuts.length - 1] > cuts[0] * 4, `${w}x${h}: dragging the filter graph right raises the cutoff (${cuts[0]} to ${cuts[cuts.length - 1]})`);
   }
   await page.setViewportSize({ width: 1180, height: 900 });
+  // The window size menu: 75%, 100%, 125%, showing the size the window is; a size in between shows
+  // as its own percentage; choosing a step asks the plugin to resize the window.
+  await page.waitForTimeout(150);
+  const sizeOpts = await page.$$eval("#ui-size option:not([hidden])", (o) => o.map((x) => x.textContent));
+  check(sizeOpts.join(",") === "75%,100%,125%" && await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent) === "100%"
+        && await page.$eval("#ui-size", (s) => !!s.closest(".syn-title-row")), "the title row ends with a size menu, at 100%: " + sizeOpts.join(","));
+  await clearSent();
+  await page.selectOption("#ui-size", "0.75");
+  const asked = (await sent()).find((x) => x.type === "uiSize");
+  check(asked && asked.scale === 0.75, "choosing 75% asks the plugin for that size");
+  await page.setViewportSize({ width: 1040, height: 795 }); await page.waitForTimeout(200);
+  check(await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent) === "88%", "a size in between shows its percentage: " + await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent));
+  await page.setViewportSize({ width: 1180, height: 900 }); await page.waitForTimeout(200);
+  // The filter graph's frequency labels are at least 10 px tall at 100%.
+  const fgLab = await page.$$eval(".fgraph .fg-lab", (t) => { const m = document.querySelector("main"), z = m.getBoundingClientRect().width / m.offsetWidth;
+    return t.map((x) => parseFloat(getComputedStyle(x).fontSize) * Math.min(x.ownerSVGElement.clientWidth / 400, x.ownerSVGElement.clientHeight / 120)); });
+  check(fgLab.length === 3 && fgLab.every((h) => h >= 10), "the filter graph's labels are at least 10 px: " + fgLab.map((h) => h.toFixed(1)).join(", "));
+  const lastLab = await page.$eval(".fgraph .fg-lab:last-of-type", (t) => { const r = t.getBoundingClientRect(), g = t.ownerSVGElement.getBoundingClientRect(); return r.right <= g.right + 0.5; });
+  check(lastLab, "and 10k stays inside the graph");
 
   if (process.argv[2]) {
     await page.evaluate(() => window.scrollTo(0, 0));

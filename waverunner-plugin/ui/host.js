@@ -541,6 +541,12 @@
     stretch("#synth .envg", 200, 52);
     stretch("#synth .lfog", 120, 44);
     stretch("#synth .fgraph", 400, 120);   // its labels and handle are scaled back the same way (plugin.css)
+    // The filter graph's frequency labels come out 10.5 px tall, whatever its box (in the graph's
+    // own units: the stretch above scales them back by the smaller of its two factors).
+    document.querySelectorAll("#synth .fgraph").forEach((g) => {
+      const w = g.clientWidth, h = g.clientHeight;
+      if (w && h) g.style.setProperty("--fg-font", (10.5 / Math.min(w / 400, h / 120)).toFixed(2) + "px");
+    });
     // The envelopes' knobs read A, D, S, R and Vel or Amt, so three envelopes fit beside the filter;
     // each dial keeps its full name for screen readers.
     const SHORT = { Attack: "A", Decay: "D", Sustain: "S", Release: "R", Amount: "Amt" };
@@ -589,8 +595,27 @@
     const main = document.querySelector("main"), w = main.offsetWidth, h = main.offsetHeight;
     const z = Math.max(0.4, Math.min(2, (window.innerWidth - 2) / w, (window.innerHeight - 2) / h));
     main.style.transform = `translate(${Math.max(0, (window.innerWidth - w * z) / 2).toFixed(1)}px, 0) scale(${z.toFixed(4)})`;
+    uiSize.show(Math.round(z * 100) / 100);
   }
   const queueFit = () => { if (!fitQueued) { fitQueued = true; requestAnimationFrame(fit); } };
+
+  // The window's size, in steps: 75%, 100% and 125% of the synth's own (the plugin resizes the
+  // window; dragging its corner gives any size in between, shown as its percentage).
+  const uiSize = (() => {
+    const STEPS = [0.75, 1, 1.25];
+    const select = document.createElement("select");
+    select.id = "ui-size"; select.setAttribute("aria-label", "Window size"); select.title = "Window size";
+    const custom = document.createElement("option");
+    custom.hidden = true; custom.disabled = true;
+    select.append(...STEPS.map((s) => { const o = document.createElement("option"); o.value = String(s); o.textContent = Math.round(s * 100) + "%"; return o; }), custom);
+    function show(scale) {
+      const step = STEPS.find((s) => Math.abs(s - scale) < 0.01);
+      if (step !== undefined) select.value = String(step);
+      else { custom.value = String(scale); custom.textContent = Math.round(scale * 100) + "%"; select.value = custom.value; }
+    }
+    select.addEventListener("change", () => { const s = +select.value; if (s > 0) toPlugin({ type: "uiSize", scale: s }); });
+    return { select, show };
+  })();
   window.addEventListener("resize", queueFit);
 
   // ---- messages from the plugin ---------------------------------------------------------------
@@ -881,7 +906,7 @@
       patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
       $("syn-preset").before(patch);
       patch.append($("syn-preset"), $("syn-del"), $("syn-save"), $("share-wrap"));
-      document.querySelector(".syn-title-row").append($("explain-open"));
+      document.querySelector(".syn-title-row").append($("explain-open"), uiSize.select);
       $("explain-body").innerHTML = await (await fetch("site/explainer.html")).text();
       $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();

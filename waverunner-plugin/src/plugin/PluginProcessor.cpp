@@ -472,6 +472,7 @@ void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     s.set("params", exact);
     s.set("macros", macros_.toJson());   // what each macro drives (their values are in "params")
     s.set("macroNames", macros_.namesJson());
+    if (uiScale_ > 0) s.set("uiScale", uiScale_);
     Json race = Json::object();
     {
         const juce::ScopedLock l(raceLock_);
@@ -511,6 +512,7 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
     macros_.fromJson(s["macros"]);
     macros_.namesFromJson(s["macroNames"]);
+    if (s["uiScale"].isNumber()) setUiScale(s["uiScale"].asNumber());
     const Json& race = s["race"];
     const juce::String key = race["key"].asString();
     if (key == "gpx" && race["track"].isObject()) {

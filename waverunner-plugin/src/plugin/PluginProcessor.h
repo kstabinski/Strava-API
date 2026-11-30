@@ -56,6 +56,10 @@ public:
 
     // ---- message thread ---------------------------------------------------------------------
     Macros& macros() { return macros_; }
+    // The window's size, as a scale of the synth's own (1 = 1180 x 900; 0 = not chosen yet). Saved
+    // with the project. Message thread.
+    double uiScale() const { return uiScale_; }
+    void setUiScale(double s) { uiScale_ = s > 0 ? juce::jlimit(0.5, 2.0, s) : 0.0; }
     std::array<int, 4> fxOrder() const { return fxorder::at(juce::roundToInt(fxOrderRaw_->load())); }
     float macroNow(int m) const { return macroNow_[size_t(m)].load(std::memory_order_relaxed); }   // with LFOs / mod envelope
     // What the engine played in the last block (the knobs plus the macros), for tests.
@@ -116,6 +120,7 @@ private:
     juce::AudioProcessorValueTreeState state_;
     ParamReader reader_;
     Macros macros_{state_};
+    double uiScale_ = 0;
     Params knobs_ = Params::init();   // the knobs as the host holds them, before the macros
     std::atomic<float>* fxOrderRaw_ = state_.getRawParameterValue(fxorder::kId);
     bool lfoDrivesMacros_ = false;

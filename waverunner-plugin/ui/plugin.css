@@ -46,6 +46,9 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
   background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c2ab94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 6px;
 }
 .syn-title-row select:hover { background-color: var(--sunk); }
+/* The window size: small, last in the row. */
+.syn-title-row #ui-size { flex: none; margin-left: 2px; padding: 3px 20px 3px 7px; font-size: 12px; font-family: var(--mono); color: var(--ink-soft); background-position: right 7px center; border-color: transparent; }
+.syn-title-row #ui-size:hover { color: var(--ink); border-color: var(--line); }
 .syn-title-row select:focus-visible, .syn-title-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .race-tools { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; padding-left: 12px; border-left: 1px solid var(--line); }
 .race-tools select {
@@ -220,6 +223,8 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .fgraph path, .fgraph line { vector-effect: non-scaling-stroke; }
 .fgraph text, .fgraph .fg-handle { transform-box: fill-box; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
 .fgraph text { transform-origin: left bottom; font-size: 11px; }
+.fgraph .fg-lab { font-size: var(--fg-font, 9px); }   /* 10.5 px on screen (host.js) */
+.fgraph .fg-lab:last-of-type { text-anchor: end; transform-origin: right bottom; }   /* 10k ends at its line, inside the graph */
 .fgraph .fg-handle { transform-origin: center; }
 .fbody .knobs { grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, auto); row-gap: 0; align-content: space-between; }
 .fbody .k-dial { width: 27px; height: 27px; }

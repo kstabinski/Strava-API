@@ -36,6 +36,7 @@ public:
     juce::String patchJson() const;
     juce::var raceMessage() const;
     static juce::String storageJson();
+    static void storeValue(const juce::String& key, const juce::String& value);   // one key of the shared storage file
 
     // Where saved presets live (shared by every copy of the plugin on this computer).
     static juce::File storageFile();

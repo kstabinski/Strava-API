@@ -54,6 +54,14 @@ juce::File UiBridge::storageFile() {
     return base.getChildFile("Kev's Kitchen").getChildFile("Waverunner").getChildFile("storage.json");
 }
 
+void UiBridge::storeValue(const juce::String& key, const juce::String& value) {
+    Json all = Json::parse(storageJson().toStdString());
+    all.set(key.toStdString(), value.toStdString());
+    const auto f = storageFile();
+    f.getParentDirectory().createDirectory();
+    f.replaceWithText(juce::String(all.dump()));
+}
+
 juce::String UiBridge::storageJson() {
     const auto text = storageFile().loadFileAsString();
     try {
@@ -191,11 +199,9 @@ void UiBridge::handle(const juce::var& m) {
     } else if (type == "copy") {
         juce::SystemClipboard::copyTextToClipboard(m["text"].toString());
     } else if (type == "store") {
-        Json all = Json::parse(storageJson().toStdString());
-        all.set(m["key"].toString().toStdString(), m["value"].toString().toStdString());
         const auto f = storageFile();
-        f.getParentDirectory().createDirectory();
-        if (!f.replaceWithText(juce::String(all.dump()))) say("Couldn't save to " + f.getFullPathName(), true);
+        storeValue(m["key"].toString(), m["value"].toString());
+        if (!f.existsAsFile()) say("Couldn't save to " + f.getFullPathName(), true);
     } else if (type == "ready") {
         // The page has (re)loaded: give it everything.
         known_ = currentPatch(proc_.state());
