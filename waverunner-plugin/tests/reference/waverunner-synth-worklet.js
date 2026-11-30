@@ -89,7 +89,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.fade = new Float64Array(6);
     this.voices = Array.from({ length: MAX_VOICES }, () => new Voice());
     this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1; this.stack = [];
-    this.pos = 0.35; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
+    this.pos = 0.35; this.shapePos = -1; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
     this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
     this.curves = null;
     // Effects
@@ -104,12 +104,14 @@ class WaverunnerSynth extends AudioWorkletProcessor {
   }
 
   // An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position
-  // (brought to full level), Longitude/Elevation/Latitude as their whole-run cycle.
+  // (brought to full level), Longitude/Elevation/Latitude as their whole-run cycle. The position is
+  // where the sound is (the last block's, with any LFO, envelope or mod wheel on Position), so a
+  // section wave changes shape as Position moves.
   waveValue(k, ph) {
     const tab = this.tables[k];
     if (!tab) return 0;
     const l = 3, sz = SIZE >> l, t = tab.levels[l];
-    const fp = Math.min(1, Math.max(0, this.pos)) * (tab.frames - 1);
+    const fp = Math.min(1, Math.max(0, this.shapePos >= 0 ? this.shapePos : this.pos)) * (tab.frames - 1);
     const f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0, f1 = tab.frames > 1 ? f0 + 1 : f0;
     const x = ph * sz, a = Math.floor(x) % sz, fr = x - Math.floor(x), c = (a + 1) % sz;
     const s0 = t[f0 * sz + a] + fr * (t[f0 * sz + c] - t[f0 * sz + a]);
@@ -418,6 +420,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
 
     const m = p.master;
     for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * m); if (R !== L) R[i] = Math.tanh(R[i] * m); }
+    this.shapePos = shownPos;   // the activity-wave LFOs read the next block here
 
     // Tell the page what's happening, for the map, displays and the explainer.
     this.lastPost += blockSec;

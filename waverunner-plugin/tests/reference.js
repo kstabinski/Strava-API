@@ -112,6 +112,9 @@ custom("run shapes as LFOs", "eugene", {
   lfo: [{ shape: "w0", rate: 3, dest: "pos", amt: 0.4 }, { shape: "w4", rate: 1.5, dest: "cutoff", amt: 0.3, retrig: true },
     { shape: "m:hr", rate: 2, dest: "pitch", amt: 0.02 }, { shape: "m:pace", rate: 0.7, dest: "pan", amt: 0.6, sync: true, div: "1/8T" }],
   osc: [{}, {}, { on: true }, { on: true, level: 0.3 }, {}, { on: true, level: 0.3, uni: 4 }], bpm: 97 }, phrase);
+custom("a section wave as an LFO while Position moves", "lake-serene", {
+  lfo: [{ shape: "tri", rate: 1.1, dest: "pos", amt: 0.35 }, { shape: "w0", rate: 2.5, dest: "cutoff", amt: 0.4 }, { shape: "w1", rate: 4, dest: "pitch", amt: 0.01, retrig: true }, {}],
+  pos: 0.4, grain: 0.04 }, phrase);
 custom("power and grade as LFOs", "eugene", {
   lfo: [{ shape: "m:pwr", rate: 1.2, dest: "cutoff", amt: 0.35 }, { shape: "m:grade", rate: 0.8, dest: "pos", amt: 0.3, retrig: true }, {}, {}],
   osc: [{ on: true }, { on: true, level: 0.4 }, {}, {}, {}, {}] }, phrase);

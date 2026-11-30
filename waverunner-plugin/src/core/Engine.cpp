@@ -109,14 +109,16 @@ double Engine::lfoRate(const LfoParams& L, double bpm) const {
 }
 
 // An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position (brought
-// to full level), Longitude/Elevation/Latitude as their whole-run cycle.
+// to full level), Longitude/Elevation/Latitude as their whole-run cycle. The position is where the
+// sound is (the last block's, with any LFO, envelope or mod wheel on Position), so a section wave
+// changes shape as Position moves.
 double Engine::waveValue(int k, double ph) const {
     const OscTable* tab = tables_[k].get();
     if (!tab) return 0;
     const int l = 3, sz = kSize >> l;
     const float* t = tab->levels[l].data();
     const int frames = tab->frames;
-    const double fp = std::min(1.0, std::max(0.0, pos_)) * (frames - 1);
+    const double fp = std::min(1.0, std::max(0.0, shapePos_ >= 0 ? shapePos_ : pos_)) * (frames - 1);
     const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
     const double ff = frames > 1 ? fp - f0 : 0;
     const int f1 = frames > 1 ? f0 + 1 : f0;
@@ -475,6 +477,8 @@ void Engine::processBlock(float* L, float* R, int N) {
 
     const double m = p.master;
     for (int i = 0; i < N; ++i) { L[i] = float(std::tanh(L[i] * m)); R[i] = float(std::tanh(R[i] * m)); }
+
+    shapePos_ = shownPos;   // the activity-wave LFOs read the next block here
 
     // What the interface shows.
     EngineState& s = state_;

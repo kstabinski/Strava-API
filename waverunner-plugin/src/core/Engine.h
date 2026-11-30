@@ -142,6 +142,7 @@ private:
     int lastNote_ = -1;
     std::vector<int> stack_;
     double pos_ = 0.35, bend_ = 0, wheel_ = 0;
+    double shapePos_ = -1;   // where the sound was last block (Position with its modulation), for the wave LFOs
     int64_t clock_ = 0;
     std::array<double, kBlock> bufL_{}, bufR_{};
     CurvesPtr curves_;
