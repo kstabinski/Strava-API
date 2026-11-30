@@ -937,9 +937,16 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   // The filter is laid out like the envelopes: the graph over a row of knobs, Cutoff large first.
   const fl = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), g = r(".fgraph"), ks = [...document.querySelectorAll(".fbody .knob")].map((k) => k.getBoundingClientRect());
     const cut = document.querySelector(".fbody .knob.primary .k-dial").getBoundingClientRect(), res = document.querySelectorAll(".fbody .knob .k-dial")[1].getBoundingClientRect();
-    return { over: ks.every((k) => k.top >= g.bottom - 1), row: ks.length === 5 && Math.max(...ks.map((k) => k.bottom)) - Math.min(...ks.map((k) => k.bottom)) < 30, big: cut.width > res.width * 1.3,
-      envSame: Math.abs(r(".fgraph").height - r(".syn-card.env .envg").height) < 1 }; });
-  check(fl.over && fl.row && fl.big && fl.envSame, "the filter: its graph over one row of five knobs, Cutoff the largest, the graph as tall as the envelopes': " + JSON.stringify(fl));
+    // The filter and the envelopes line up: graphs level and as tall, dials and values on one line.
+    const cards = [...document.querySelectorAll("#syn-mods > .syn-card.filter, #syn-mods > .syn-card.env")];
+    const spread = (f) => { const v = cards.flatMap(f); return Math.max(...v) - Math.min(...v); };
+    return { over: ks.every((k) => k.top >= g.bottom - 1), five: ks.length === 5, big: cut.width > res.width,
+      graphs: spread((c) => { const b = c.querySelector(".fgraph, .envg").getBoundingClientRect(); return [b.top, b.height * 1000]; }) < 1 || spread((c) => [c.querySelector(".fgraph, .envg").getBoundingClientRect().top]) < 1 && spread((c) => [c.querySelector(".fgraph, .envg").getBoundingClientRect().height]) < 1,
+      dials: spread((c) => [...c.querySelectorAll(".k-dial")].map((d) => d.getBoundingClientRect().bottom)) < 1,
+      values: spread((c) => [...c.querySelectorAll(".knobs .k-out")].map((d) => d.getBoundingClientRect().bottom)) < 1,
+      width: Math.abs(r("#syn-mods > .syn-card.filter").left - r("#syn-oscs > .osc").left) < 1 && Math.abs(r("#syn-mods > .syn-card.filter").right - r("#syn-oscs > .osc").right) < 1,
+      noGap: [...document.querySelectorAll(".fbody .k-out")].every((o) => document.querySelector(".syn-card.filter").getBoundingClientRect().bottom - o.getBoundingClientRect().bottom < 12) }; });
+  check(Object.values(fl).every(Boolean), "the filter: graph over one row of five knobs (Cutoff a little larger), as wide as an oscillator, and level with the envelopes (graphs, dials, values), with no empty band: " + JSON.stringify(fl));
 
   if (process.argv[2]) {
     await page.evaluate(() => window.scrollTo(0, 0));
