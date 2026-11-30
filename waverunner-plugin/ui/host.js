@@ -601,11 +601,12 @@
       if (host.onState) host.onState(m);
       showKeys(m.notes || [], m.vels);
       if (m.peak) showOutput(null, m.peak);
+      if (m.macros) presetMacros.valuesAre(m.macros);
       if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros, m.macrosNow);
       if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, m);
     }
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
-    else if (m.type === "macroMap") { if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
+    else if (m.type === "macroMap") { presetMacros.mapIs(m.map); if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
     else if (m.type === "fxOrder") setFxOrder(m.order, false);
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); undo.arrived(); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
@@ -659,6 +660,47 @@
   pop.addEventListener("keyup", (e) => e.stopPropagation());
   document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !$("share-wrap").contains(e.target)) openShare(false); });
 
+  // ---- Macros in presets ------------------------------------------------------------------------
+  // A preset can say what the macros drive and where they sit ({map: [[{id, amt}], ...], values:
+  // [m1..m4]}): the built-in ones in the website's list (the website ignores it), yours when you
+  // save in the plugin. Loading a built-in preset sets the macros (none, if it has none); loading
+  // one of yours sets them if it was saved with them (older ones leave the macros as they are).
+  const USER_PRESETS = "waverunner-user-presets";
+  const presetMacros = (() => {
+    const NONE = { map: [[], [], [], []], values: [0, 0, 0, 0] };
+    const now = { map: "[[],[],[],[]]", values: [0, 0, 0, 0] };
+    const mine = () => { try { const u = JSON.parse(host.storage.getItem(USER_PRESETS) || "{}"); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
+    function set(mac) {
+      const map = typeof mac.map === "string" ? mac.map : JSON.stringify(mac.map || NONE.map);
+      const values = [0, 1, 2, 3].map((i) => Math.min(1, Math.max(0, +((mac.values || [])[i]) || 0)));
+      toPlugin({ type: "macroSet", map, values });
+      now.map = map; now.values = values.slice();
+      if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(map); window.WaverunnerMacros.values(values, values); }
+    }
+    const current = () => { let map; try { map = JSON.parse(now.map); } catch (e) { map = NONE.map; } return { map, values: now.values.slice() }; };
+    return {
+      set, current, NONE,
+      mapIs(map) { now.map = map; },
+      valuesAre(v) { if (Array.isArray(v)) now.values = v.slice(0, 4); },
+      watch() {
+        const sel = $("syn-preset");
+        sel.addEventListener("change", () => {
+          const v = sel.value, name = v.slice(2);
+          if (v.startsWith("b:")) set((host.presetMacros && host.presetMacros(name)) || NONE);
+          else if (v.startsWith("u:")) { const e = mine()[name]; if (e && e.macros) set(e.macros); }
+        });
+        // Saving one of yours keeps the macros with it.
+        document.addEventListener("submit", (e) => {
+          if (e.target.id !== "syn-save-form") return;
+          const name = $("syn-save-name").value.trim().slice(0, 40), u = mine();
+          if (!name || !u[name]) return;
+          u[name].macros = current();
+          host.storage.setItem(USER_PRESETS, JSON.stringify(u));
+        });
+      },
+    };
+  })();
+
   // ---- Undo: Randomize, a preset, a pasted link; deleting or saving over your preset ---------------
   // Each replaces the whole patch at once (in Ableton's own undo every knob is a step of its own),
   // so the status line offers Undo for a few seconds after. Undo steps back through a run of them
@@ -671,7 +713,7 @@
     const back = [], fwd = [], SHOW_MS = 8000, MAX = 30, USER = "waverunner-user-presets";
     const sel = () => $("syn-preset");
     let presetNow = "", timer = 0, held = false, link = null;
-    const snap = (what) => ({ patch: JSON.parse(JSON.stringify(lastPatch)), preset: presetNow, what });
+    const snap = (what) => ({ patch: JSON.parse(JSON.stringify(lastPatch)), preset: presetNow, macros: presetMacros.current(), what });
     const mine = () => { try { const u = JSON.parse(host.storage.getItem(USER) || "{}"); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
     // One of your presets as it is now (null: there's none of that name), to put back later.
     const snapPreset = (name, what) => { const u = mine(); return { name, value: Object.prototype.hasOwnProperty.call(u, name) ? JSON.stringify(u[name]) : null, preset: sel().value, what }; };
@@ -706,6 +748,7 @@
       wholePatch = true;
       try { if (host.setPatch) host.setPatch(JSON.parse(patchJson)); } finally { wholePatch = false; }
       toPlugin({ type: "params", json: patchJson });
+      if (s.macros) presetMacros.set(s.macros);
       const p = sel(); p.value = s.preset; if (p.value !== s.preset) p.value = "";
       presetNow = p.value; $("syn-del").hidden = !presetNow.startsWith("u:");
       queuePictures();
@@ -846,6 +889,7 @@
       await load("tooltips.js");
       window.WaverunnerMacros.setSend(toPlugin);
       view3d.start();
+      presetMacros.watch();   // before Undo's own listeners, so a save with new macros counts as a change
       undo.watch();
       host.say = say;
       const data = await (await fetch("waverunner.json")).json();

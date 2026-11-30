@@ -639,6 +639,40 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check("Undo me" in await mineP(), "and Undo brings it back again");
   await page.click("#syn-del");
 
+  console.log("Presets carry the macros");
+  const builtIns = await page.$$eval("#syn-preset option[value^='b:']", (o) => o.map((x) => x.value).filter((v) => v !== "b:Init"));
+  const withMacros = builtIns[0], without = builtIns[1];
+  await page.evaluate((name) => { const H = window.WaverunnerHost; H.__presetMacros = H.presetMacros;
+    H.presetMacros = (n) => (n === name ? { map: [[{ id: "cutoff", amt: 0.3 }], [], [], [{ id: "reverbMix", amt: 0.5 }]], values: [0.25, 0, 0, 0.8] } : null); }, withMacros.slice(2));
+  const macroSets = async () => (await sent()).filter((x) => x.type === "macroSet");
+  await clearSent();
+  await page.selectOption("#syn-preset", withMacros);
+  let ms = await macroSets();
+  check(ms.length === 1 && JSON.parse(ms[0].map)[0][0].id === "cutoff" && ms[0].values[3] === 0.8, "a built-in preset with macros sets them in the plugin (" + withMacros.slice(2) + ")");
+  check(await page.getAttribute("#macro-4", "aria-valuetext") === "80%" && (await byOf("cutoff")).tag.startsWith("M1"), "and the window shows them at once");
+  await clearSent();
+  await page.selectOption("#syn-preset", without);
+  ms = await macroSets();
+  check(ms.length === 1 && ms[0].map === "[[],[],[],[]]" && ms[0].values.every((v) => v === 0), "a built-in preset without macros clears them");
+  await clearSent();
+  await page.click("#undo");
+  ms = await macroSets();
+  check(ms.length === 1 && JSON.parse(ms[0].map)[3][0].id === "reverbMix" && ms[0].values[0] === 0.25, "Undo puts the macros back with the patch");
+  // Yours keep their macros: saved with the ones in the window, set again when loaded.
+  await page.evaluate(() => { window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[], [{ id: "pos", amt: 0.4 }], [], []]) });
+    window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0, 0.6, 0, 0] }); });
+  await saveAs("Macro keeper");
+  const kept2 = (await mineP())["Macro keeper"];
+  check(kept2 && kept2.macros && kept2.macros.map[1][0].id === "pos" && kept2.macros.values[1] === 0.6, "saving one of yours keeps the macros with it");
+  await page.selectOption("#syn-preset", without);
+  await clearSent();
+  await page.selectOption("#syn-preset", "u:Macro keeper");
+  ms = await macroSets();
+  check(ms.length === 1 && JSON.parse(ms[0].map)[1][0].id === "pos" && ms[0].values[1] === 0.6, "and loading it sets them again");
+  await page.click("#syn-del");
+  await page.evaluate(() => { const H = window.WaverunnerHost; H.presetMacros = H.__presetMacros; });
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
+
   console.log("Typed values: double-click a knob's value");
   const typeInto = async (sel, text, key = "Enter") => {
     await page.dblclick(sel + " .k-out");

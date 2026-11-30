@@ -959,8 +959,10 @@
     if (pr) applyPatch(merge(INIT, pr));
   });
   fillPresets();
-  // A host that changes the stored presets itself (the plugin's Undo) redraws the menu with this.
-  if (HOST) HOST.refreshPresets = fillPresets;
+  // A host that changes the stored presets itself (the plugin's Undo) redraws the menu with this,
+  // and a host with macros (the plugin) reads what a built-in preset sets them to (the website has
+  // none, and drops the field when it loads the patch).
+  if (HOST) { HOST.refreshPresets = fillPresets; HOST.presetMacros = (name) => (PRESETS[name] && PRESETS[name].macros) || null; }
 
   const form = $("syn-save-form"), actions = root.querySelector(".syn-actions");
   $("syn-save").addEventListener("click", () => {

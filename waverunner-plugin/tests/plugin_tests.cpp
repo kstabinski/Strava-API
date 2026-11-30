@@ -677,6 +677,22 @@ int main() {
         bridge.handle(msg({{"type", "macroAmt"}, {"i", 2}, {"id", "res"}, {"amt", 0}}));
         p->state().getParameter("macro3")->setValueNotifyingHost(0);
 
+        // A preset sets every macro at once: what each drives (replacing what was there) and where it sits.
+        bridge.handle(msg({{"type", "macroAmt"}, {"i", 3}, {"id", "glide"}, {"amt", 0.5}}));
+        counter.changes.clear(); counter.begins.clear();
+        bridge.handle(msg({{"type", "macroSet"}, {"map", R"([[{"id":"cutoff","amt":0.3},{"id":"reverbMix","amt":0.2}],[],[{"id":"osc1Detune","amt":-0.25}],[]])"},
+                           {"values", juce::Array<juce::var>{0.4, 0.0, 0.75, 0.0}}}));
+        sent.clear();
+        bridge.tick();
+        CHECK(std::abs(p->macros().amount(0, "cutoff") - 0.3f) < 1e-6f && std::abs(p->macros().amount(2, "osc1Detune") + 0.25f) < 1e-6f
+              && juce::exactlyEqual(p->macros().amount(3, "glide"), 0.0f) && of("macroMap").size() == 1,
+              "a preset's macros replace the old assignments, and the map goes back to the window");
+        CHECK(std::abs(p->state().getParameter("macro1")->getValue() - 0.4f) < 1e-6f && std::abs(p->state().getParameter("macro3")->getValue() - 0.75f) < 1e-6f
+              && counter.begins[p->state().getParameter("macro1")->getParameterIndex()] == 1,
+              "and sets the macros' values as host gestures");
+        bridge.handle(msg({{"type", "macroSet"}, {"map", "[[],[],[],[]]"}, {"values", juce::Array<juce::var>{0.0, 0.0, 0.0, 0.0}}}));
+        CHECK(p->macros().toJson().dump() == "[[],[],[],[]]" && juce::exactlyEqual(p->state().getParameter("macro3")->getValue(), 0.0f), "a preset without macros clears them");
+
         // Races and GPX.
         sent.clear();
         bridge.handle(msg({{"type", "race"}, {"id", "philly"}}));

@@ -173,6 +173,15 @@ void UiBridge::handle(const juce::var& m) {
             param->setValueNotifyingHost(param->convertTo0to1(float(idx)));
             param->endChangeGesture();
         }
+    } else if (type == "macroSet") {   // a preset (or Undo) sets what every macro drives, and where each sits
+        try { proc_.macros().fromJson(Json::parse(m["map"].toString().toStdString())); } catch (const std::exception&) {}
+        if (const auto* v = m["values"].getArray())
+            for (int i = 0; i < Macros::kCount && i < v->size(); ++i) {
+                auto* param = proc_.state().getParameter(Macros::paramId(i));
+                param->beginChangeGesture();
+                param->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(double((*v)[i]))));
+                param->endChangeGesture();
+            }
     } else if (type == "macroAmt") {   // assign mode: how far macro i moves a knob (0 removes it)
         proc_.macros().setAmount(int(m["i"]), m["id"].toString(), float(double(m["amt"])));
     } else if (type == "copy") {
