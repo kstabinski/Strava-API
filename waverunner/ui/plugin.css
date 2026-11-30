@@ -1,0 +1,547 @@
+@charset "utf-8";
+/* The plugin window: the website's synth, made compact enough to fit a plugin window, with the
+   activity menu in its header. host.js also scales it down if the window is shorter still. */
+@font-face { font-family: "Figtree"; src: url("fonts/figtree.woff2") format("woff2"); font-weight: 300 900; font-style: normal; }
+@font-face { font-family: "DM Serif Display"; src: url("fonts/dm-serif-display.woff2") format("woff2"); font-weight: 400; font-style: normal; }
+
+html, body { background: var(--bg); }
+body { overflow: hidden; user-select: none; -webkit-user-select: none; }
+input, select, textarea { user-select: text; -webkit-user-select: text; }
+/* The synth is always laid out at the website's full desktop width and scaled to fit the window
+   (host.js), so the website's narrow-screen layouts never apply. */
+.app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
+.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; grid-template-rows: repeat(2, 142px); }   /* set, not left to content: WebKit's canvases would grow it */
+/* The filter is exactly as wide as an oscillator above it (their column: the row less Sub & noise's
+   116 px and three 6 px gaps, in thirds); the envelopes share the rest. */
+.syn-mods { grid-template-columns: calc((100% - 116px - 18px) / 3) repeat(3, minmax(0, 1fr)); }
+.syn-card.filter { grid-column: auto; }
+.syn-lfos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* Header. The route map runs the full height on the left, with no box: the run is the first thing
+   you see. To its right, the title row (title, activity, status, presets), and under it the elevation
+   profile with the grain window, the global knobs, and the output's level meter. */
+.panel.synth { padding: 10px 10px 8px; gap: 6px; }
+.syn-head {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; gap: 6px; align-items: stretch;   /* the oscillators' columns */
+  grid-template-areas: "title title title title" "map prof knobs out";
+  grid-template-rows: auto 93px;
+}
+.syn-head-main { display: contents; }
+.syn-sub-row { display: none; }
+.syn-title-row { grid-area: title; gap: 6px 10px; flex-wrap: nowrap; min-width: 0; }
+#syn-global-knobs { grid-area: knobs; align-self: center; flex-wrap: nowrap; gap: 6px 10px; justify-content: space-evenly; }
+.keys-wrap { overflow: hidden; }
+.syn-title-row h2 {
+  font-family: "Nasalization", "DM Serif Display", Georgia, serif; font-style: italic; font-weight: 400;
+  text-transform: uppercase; letter-spacing: .07em; font-size: 1.25rem; line-height: 1; color: var(--ink);
+}
+.knob.big { width: 56px; }
+.knob.big .k-dial { width: 40px; height: 40px; }
+/* The title row, left to right: the title; the run (one menu, with loading your own GPX as its
+   last choice), set as the header's subject rather than a form field; the status line; the patch
+   (preset menu, Save, Share) as one joined group; Randomize on its own; the explainer's ⓘ. */
+.syn-title-row { align-items: center; }
+.syn-title-row h2, .syn-title-row button { flex: none; white-space: nowrap; }
+.syn-title-row select {
+  -webkit-appearance: none; appearance: none; padding: 4px 26px 4px 9px; font-size: 13px;
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c2ab94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 6px;
+}
+.syn-title-row select:hover { background-color: var(--sunk); }
+/* The window size: small, last in the row. */
+.syn-title-row #ui-size { flex: none; margin-left: 2px; padding: 3px 20px 3px 7px; font-size: 12px; font-family: var(--mono); color: var(--ink-soft); background-position: right 7px center; border-color: transparent; }
+.syn-title-row #ui-size:hover { color: var(--ink); border-color: var(--line); }
+.syn-title-row select:focus-visible, .syn-title-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.activity-tools { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; padding-left: 12px; border-left: 1px solid var(--line); }
+.activity-tools select {
+  min-width: 0; max-width: 100%; padding: 3px 24px 3px 4px; font-size: 15px; font-weight: 600; color: var(--ink);
+  background-color: transparent; border-color: transparent; background-position: right 6px center;
+}
+.activity-tools select:hover { background-color: var(--panel); border-color: var(--line); }
+.syn-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; }
+.syn-actions > .label { display: none; }   /* the menu itself says "Choose…" */
+.syn-title-row .syn-actions button { padding: 4px 11px; font-size: 13px; }
+.patch-group { display: flex; align-items: stretch; min-width: 0; }
+.patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; border-radius: 2px 0 0 2px; }
+.patch-group > button { margin-left: -1px; border-radius: 0; }
+.patch-group > :last-child { border-radius: 0 2px 2px 0; }
+.patch-group > select:focus-visible, .patch-group button:focus-visible { position: relative; z-index: 1; }
+.syn-actions[hidden] { display: none; }
+#syn-del { font-family: inherit; font-size: 13px; color: var(--ink-soft); }
+#syn-del:hover { color: var(--ink); }
+/* Saving: the name field and its two buttons take the patch group's place. */
+.syn-save-form { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; margin-left: auto; }
+.syn-save-form[hidden] { display: none; }
+.syn-save-form > .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.syn-save-form input { width: 13rem; padding: 4px 9px; font-size: 13px; color: var(--ink); background: var(--sunk); border: 1px solid var(--line); border-radius: 2px; }
+.syn-save-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.syn-title-row .syn-save-form button { padding: 4px 11px; font-size: 13px; }
+/* The ⓘ: the explainer. */
+/* The activity lock: presets keep this activity while it's on. */
+.lock-btn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; margin-left: 2px; background: transparent; border-color: transparent; color: var(--ink-faint); }
+.lock-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.lock-btn .shackle { transition: transform .12s; }
+.lock-btn[aria-pressed="false"] .shackle { transform: translate(2.5px, -1px); }
+.lock-btn:hover { color: var(--ink); border-color: var(--line); }
+.lock-btn[aria-pressed="true"] { color: var(--accent); background: transparent; border-color: transparent; }   /* not the website's pressed-button fill */
+.lock-btn[aria-pressed="true"] rect { fill: color-mix(in oklab, var(--accent) 25%, transparent); }
+#syn-save-category { font-size: 12px; }
+.info-btn {
+  display: grid; place-items: center; width: 28px; height: 28px; padding: 0; margin-left: 2px;
+  color: var(--ink-soft); background: transparent; border-color: transparent; border-radius: 50%;
+}
+.info-btn svg { width: 20px; height: 20px; overflow: visible; }
+.info-btn:hover { color: var(--ink); background: var(--panel); }
+.info-btn[aria-expanded="true"] { color: var(--accent); background: var(--panel); border-color: var(--line); }
+
+/* The explainer, over the synth under the header (explainer.js sets its top), so Position and
+   Grain stay in reach. The website's figures and captions in three columns: the title, what it
+   shows and the map; the three road oscillators, stacked; the three route oscillators, stacked. */
+.explain {
+  position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 20; overflow: hidden;
+  display: grid; grid-template-columns: 330px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: "head road axes" "map road axes"; gap: 10px; padding: 12px;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, .5);
+}
+.explain[hidden] { display: none; }
+/* What it covers is hidden while it's open, so Tab doesn't reach controls you can't see. */
+main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, main.explaining .syn-play { visibility: hidden; }
+.explain-body, .explain-body .pair { display: contents; }
+.explain-head { grid-area: head; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; align-items: start; padding: 2px 2px 0; }
+.explain-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.55rem; letter-spacing: -.01em; line-height: 1.1; }
+.explain-head p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
+.explain-head p b { color: var(--ink); font-weight: 600; }
+#explain-close { grid-column: 2; grid-row: 1; padding: 3px 10px; font-size: 13px; }
+.explain-body .panel { padding: 10px 12px; gap: 6px; background: var(--bg-raise); align-content: start; min-height: 0; }
+.explain-body .panel h2 { text-wrap: balance; font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }
+.explain-body .cap { font-size: 12.5px; line-height: 1.4; max-width: 78ch; }
+.explain-body .osc-about { max-width: 300px; font-size: 12.5px; text-wrap: balance; color: var(--ink-soft); }   /* both three even lines */
+.explain-body .fig { position: relative; min-height: 0; }
+.explain-body .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The 3D map in "Where in the activity" (explainer.js), in place of the flat one. */
+.explain-body .fig > #map3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.explain-body .fig > #map3d:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The map. */
+.explain-body .pair > .panel:first-child { grid-area: map; grid-template-rows: auto minmax(0, 1fr) auto; }
+/* The section oscillators and the activity oscillators, side by side in equal columns: each opens
+   with a description (the same length, so the two wrap to the same number of lines), then its
+   figures, each an equal share of the column. */
+.explain-body .pair > .panel:last-child { grid-area: road; grid-template-rows: auto auto minmax(0, 1fr); }
+.explain-body > .panel { grid-area: axes; grid-template-rows: auto auto minmax(0, 1fr); }
+.explain-body .ing-stack, .explain-body .trio { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); gap: 8px; min-height: 0; }
+.explain-body .ing-stack > div, .explain-body .trio > div { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 3px; min-height: 0; }
+.explain-body .axis-note { margin: 0; font-size: 12px; }
+
+/* Your activity's panel (name, save, delete, its file), under the activity menu. */
+.activity-tools { position: relative; }
+.act-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 340px;
+  display: grid; gap: 6px; padding: 12px; background: var(--bg-raise); border: 1px solid var(--line); border-radius: 3px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
+}
+.act-pop[hidden] { display: none; }
+.act-pop .sp-row + .sp-row { margin-top: 2px; }
+#act-del { margin-left: auto; }
+.sp-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
+.sp-label:not(:first-child) { margin-top: 6px; }
+.sp-row { display: flex; gap: 6px; }
+.sp-row input {
+  flex: 1 1 auto; min-width: 0; padding: 5px 8px; font: 12px/1.3 var(--mono); color: var(--ink);
+  background: var(--sunk); border: 1px solid var(--line); border-radius: 2px;
+}
+.sp-row input::placeholder { color: var(--ink-faint); }
+.sp-row input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.sp-row input::selection { background: rgba(224, 138, 60, .45); color: var(--ink); }
+.sp-row button { flex: none; padding: 4px 12px; font-size: 13px; }
+.sp-note { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-faint); }
+.plugin-status { flex: 1 1 0; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-status.err { color: var(--accent); }
+/* The status line, with Undo and Redo right after what it says. */
+.status-line { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 6px; }
+/* Up to two lines (the full text is its tooltip), so messages aren't cut short beside Undo. */
+.status-line .plugin-status {
+  flex: 0 1 auto; white-space: normal; font-size: 12px; line-height: 1.3; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+}
+.syn-title-row .undo-btn {
+  flex: none; padding: 1px 8px; font-size: 12px; line-height: 1.4; color: var(--accent); background: transparent;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 2px;
+}
+.syn-title-row .undo-btn:hover { background: var(--sunk); border-color: var(--accent); }
+.undo-btn[hidden] { display: none; }
+/* Typed values: the value under a knob takes a double-click; the field sits where it was. */
+.k-out.typable { cursor: text; }
+.k-out.typable:hover { color: var(--accent); }
+.k-edit {
+  width: 100%; max-width: 64px; min-width: 0; margin: 0 auto; padding: 0 2px; box-sizing: border-box;
+  font: inherit; font-family: var(--mono); font-size: 11.5px; line-height: 1.25; text-align: center; font-variant-numeric: tabular-nums;
+  color: var(--ink); background: var(--sunk); border: 1px solid var(--accent); border-radius: 2px; outline: none;
+}
+.k-edit[aria-invalid="true"] { border-style: dashed; background: color-mix(in srgb, var(--accent) 14%, var(--sunk)); }
+.k-edit::selection { background: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--ink); }
+
+/* The route map: no box, as tall as the header. */
+.rb-map { grid-area: map; position: relative; min-height: 0; }
+/* The activity in 3D fills whatever height the header has, rather than setting it. */
+.rb-map #syn-map { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
+#route3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; border-radius: 3px; }
+#route3d.panning, #map3d.panning { cursor: grabbing; }
+#route3d.orbiting, #map3d.orbiting { cursor: move; }
+#route3d.pointer-focus:focus-visible, #map3d.pointer-focus:focus-visible { outline: none; }   /* clicked, not tabbed to */
+/* The 3D views' Home button: in the corner, once the camera has been moved. */
+.view-home { position: absolute; right: 32px; bottom: 4px; z-index: 2; display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  background: color-mix(in oklab, var(--bg) 80%, transparent); border: 1px solid var(--line); border-radius: 3px; color: var(--ink-soft); cursor: pointer; }
+.view-home[hidden] { display: none; }
+.view-home:hover { color: var(--ink); border-color: var(--ink-faint); }
+/* The compass, beside it: always there, the needle's amber end pointing north. */
+.view-compass { position: absolute; right: 4px; bottom: 4px; z-index: 2; width: 24px; height: 24px; display: grid; place-items: center; cursor: grab; touch-action: none;
+  background: color-mix(in oklab, var(--bg) 80%, transparent); border: 1px solid var(--line); border-radius: 50%; }
+.view-compass:hover { border-color: var(--ink-faint); }
+.view-compass:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.view-compass svg { width: 20px; height: 20px; }
+.view-compass circle { fill: none; stroke: none; }
+.view-compass .n { fill: var(--accent); }
+.view-compass .s { fill: var(--ink-faint); }
+.view-home svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#route3d:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#syn-map .m-route { stroke: rgba(194, 171, 148, .5); stroke-width: 4.5; }
+#syn-map .m-hi { stroke-width: 8; }
+#syn-map .m-dot { display: none; }   /* the site's dot marks Position itself; this one marks where the stretch starts */
+#syn-map .m-chord { stroke: var(--ink-soft); stroke-width: 1.6; stroke-dasharray: 5 4; }
+#syn-map .m-pdot { r: 5.5px; fill: var(--ink); }
+
+/* The elevation profile, under the title: the stretch in km and the run's height range above it,
+   in the same small type (the stretch in amber, like its window on the profile). */
+.rb-profile { grid-area: prof; display: grid; grid-template-rows: auto minmax(0, 1fr); min-width: 0; min-height: 0; position: relative; }
+.rb-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; height: 15px; }
+.rb-cap { font-family: var(--mono); font-size: 11px; line-height: 1; color: var(--ink-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rb-stretch { color: var(--accent); }
+#profile { position: absolute; left: 0; right: 0; top: 18px; bottom: 0; width: 100%; height: calc(100% - 18px); display: block; }
+
+/* The output: a peak meter (0, -12, -24 and -48 dB marked), with Master beside it. */
+.output { grid-area: out; display: flex; gap: 6px; min-height: 0; justify-content: center; }
+.output[hidden] { display: none; }
+.meter { flex: none; position: relative; display: flex; gap: 3px; width: 46px; padding-right: 25px; }
+/* Master, beside the meter it sets. */
+.master-slot { flex: none; display: grid; place-items: center; width: 48px; }
+.master-slot .knob { width: 48px; }
+.meter i { flex: 1; position: relative; background: #080604; border: 1px solid var(--line); border-radius: 1px; overflow: hidden; }
+.meter i::before {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--lvl, 0) * 100%);
+  background: linear-gradient(to top, #2ea39c 0%, #48b476 55%, var(--accent) 85%, #e0705f 100%);
+  background-size: 100% calc(100% / max(var(--lvl, 0), .001)); background-position: bottom;
+}
+.meter i::after { content: ""; position: absolute; left: 0; right: 0; height: 2px; bottom: calc(var(--hold, 0) * 100% - 2px); background: var(--ink); opacity: .8; }
+.meter i.clip::after { background: #e0705f; opacity: 1; }
+.mt { position: absolute; right: 0; top: calc(var(--d) * 100%); transform: translateY(-50%); font: 400 11px/1 var(--mono); color: var(--ink-faint); }
+.mt:first-of-type { transform: none; }
+
+/* Oscillators, filter, envelopes, LFOs, effects: tighter, with shorter displays. */
+.syn-oscs, .syn-mods, .syn-lfos, .syn-fx { gap: 6px; }
+.syn-card { padding: 5px 7px 6px; gap: 4px; }
+.card-head { min-height: 24px; }   /* the same with or without a menu (menus are 24 px), so every card's body starts level */
+/* Filter: laid out like the envelopes beside it (the response across the top, the knobs in a row
+   under it), with Cutoff large at the left and Res, Drive, Key track and Vel beside it. The graph
+   stretches (host.js), with its handle kept round and its lines their width; its frequencies are
+   labelled along its top (host.js), where the curve only goes at a resonant peak.
+   The filter and the three envelopes share one skeleton, so they line up across the row: the knob
+   row is the same height at the bottom of each card (dials, names and values level), and the graph
+   takes all the height above it. */
+/* (Sizes are set, not left to fill: WebKit lets an SVG in a stretching grid row spill over the knobs.) */
+#syn-mods { --krow: 56px; --graph: 56px; }
+#syn-mods > .syn-card.filter, #syn-mods > .syn-card.env { align-content: start; grid-template-rows: auto auto; }
+#syn-mods > .syn-card.env { grid-template-rows: auto var(--graph) var(--krow); }
+#syn-mods > .syn-card.env .envg, .fbody .fgraph { contain: size; height: var(--graph); }
+.fbody { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--graph) var(--krow); gap: 4px 0; align-items: stretch; min-height: 0; }
+.fgraph { width: 100%; height: var(--graph); max-height: none; contain: size; }
+.fgraph .fg-lab { display: none; }
+.fg-axis { position: absolute; left: 0; right: 0; top: 1px; height: 12px; pointer-events: none; font: 10.5px/12px var(--mono); color: var(--ink-faint); }
+.fg-axis span { position: absolute; top: 0; padding-left: 3px; white-space: nowrap; }
+.fg-axis span:last-child { padding: 0 3px 0 0; transform: translateX(-100%); }   /* 10k ends at its line */
+.fgraph path, .fgraph line { vector-effect: non-scaling-stroke; }
+.fgraph text, .fgraph .fg-handle { transform-box: fill-box; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
+.fgraph text { transform-origin: left bottom; font-size: 11px; }
+.fgraph .fg-lab { font-size: var(--fg-font, 9px); }   /* 10.5 px on screen (host.js) */
+.fgraph .fg-lab:last-of-type { text-anchor: end; transform-origin: right bottom; }   /* 10k ends at its line, inside the graph */
+.fgraph .fg-handle { transform-origin: center; }
+.fbody .knobs, #syn-mods > .syn-card.env .knobs { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: var(--krow); align-items: end; gap: 0 3px; }
+.fbody .k-dial, #syn-mods > .syn-card.env .k-dial { width: 30px; height: 30px; }
+.fbody .knob.primary .k-dial, #syn-mods > .syn-card.env .knob.primary .k-dial { width: 34px; height: 34px; }
+.fbody .k-label, .fbody .k-out, #syn-mods > .syn-card.env .k-label, #syn-mods > .syn-card.env .k-out { line-height: 1.15; }
+.fbody .knob { width: auto; min-width: 0; }
+/* Envelopes: the shape drawn across the whole card at a height it can be read at (host.js lets
+   it stretch; the line keeps its width and the dot stays round). */
+.envg { height: 40px; }   /* (in the plugin's row: as tall as the filter's graph, below) */
+.envg .viz-line, .envg .viz-fill { vector-effect: non-scaling-stroke; }
+.envg .viz-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
+/* Every menu inside the synth: the header's flat style, with its chevron (the same in every web view). */
+#synth .card-head select, #synth .pick select {
+  -webkit-appearance: none; appearance: none; height: 24px; padding: 2px 22px 2px 7px; font-size: 12.5px; line-height: 18px; color: var(--ink);
+  background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c2ab94' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center / 9px 5px;
+  border: 1px solid var(--line); border-radius: 2px;
+}
+#synth .card-head select:hover, #synth .pick select:hover { background-color: var(--sunk); }
+#synth .card-head select:focus-visible, #synth .pick select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* LFOs: Sync and Trig as one switch block beside a shape picture that fills the card's width (it
+   stretches; the line keeps its width and the dot stays round), then Rate and Amount. Each card
+   takes the color of what it modulates (host.js sets data-dest): Position amber like the profile's
+   lit stretch, the filter teal, pitch coral, volume gold, pan blue; Off grey. A shape that is a run
+   wave or a metric keeps its own color, as on the website. */
+.syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
+.syn-card.lfo > .card-head { grid-column: 1 / -1; }
+/* An LFO card is cream whatever it drives (its target menu says what): the route's hues are kept
+   for route data. Off: faint. Position: the controls' amber. A macro: the macros' cyan. */
+.syn-card.lfo { --c: var(--ink-soft); }
+.syn-card.lfo[data-dest="none"] { --c: var(--ink-faint); }
+.syn-card.lfo[data-dest="pos"] { --c: var(--accent); }
+.syn-card.lfo[data-dest="m1"], .syn-card.lfo[data-dest="m2"], .syn-card.lfo[data-dest="m3"], .syn-card.lfo[data-dest="m4"] { --c: var(--macro); }
+#synth .syn-card.lfo .card-head .pick:last-child select { color: var(--c); }
+.syn-card.lfo > .tg-row { display: flex; flex-direction: column; gap: 0; }
+.syn-card.lfo > .tg-row .tog { padding: 3px 9px; font-size: 11.5px; border-radius: 0; }
+.syn-card.lfo > .tg-row .tog:first-child { border-radius: 3px 3px 0 0; }
+.syn-card.lfo > .tg-row .tog + .tog { margin-top: -1px; border-radius: 0 0 3px 3px; }
+.syn-card.lfo > .tg-row .tog:focus-visible { position: relative; z-index: 1; }
+.syn-card.lfo .lbody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.lfog { height: 48px; max-height: none; align-self: center; }
+.lfog .viz-line, .lfog .viz-fill, .lfog path { vector-effect: non-scaling-stroke; }
+.lfog .viz-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
+.syn-card.lfo .knob { width: 52px; }
+
+/* Just the piano: no octave buttons, velocity or key help beneath the synth. The computer
+   keyboard still plays (Z/X move the octave, C/V the velocity). */
+.syn-play { gap: 0; }
+.syn-play > .row, #syn-status { display: none; }
+.keys { height: 50px; }
+.key.white span { font-size: 11px; }
+
+/* Notes held in Ableton light up the piano, shaded by how hard they were played (as keys played in
+   the window are). The computer keyboard's range is just its amber underline, not a tint. */
+.key.white.qw { background: #e9dccb; }
+.key.white.qw:hover { background: #f6eadb; }
+.key.midi.white { background: color-mix(in oklab, var(--accent) calc(35% + var(--v, 1) * 65%), #e9dccb); }
+.key.midi.black { background: color-mix(in oklab, var(--accent) calc(35% + var(--v, 1) * 65%), #1b130d); }
+
+.drop-hint {
+  position: fixed; inset: 10px; z-index: 10; display: grid; place-items: center;
+  border: 2px dashed var(--accent); border-radius: 4px; background: rgba(12, 9, 7, 0.82);
+  color: var(--ink); font-size: 1.2rem; pointer-events: none;
+}
+.drop-hint[hidden] { display: none; }
+
+/* ---- Foundations: one type scale, one surface system, one spacing rhythm --------------------
+   Type: knob labels 11 px, values 11.5 px (mono, they're measurements), card titles 13 px.
+   Surfaces: the window's background; cards raised a step on it (no outer panel around them);
+   the displays inside cards sunk below, like screens.
+   Rhythm: 6 px inside a group, 12 px between groups (header, sources, shaping, movement,
+   effects, piano). */
+.k-label { font-size: 11px; letter-spacing: .02em; }
+.osc .k-label, .syn-card.env .k-label { letter-spacing: 0; }
+.osc .k-label { font-size: 10.5px; }
+.syn-card.env .k-out { letter-spacing: -0.04em; white-space: nowrap; }   /* "500 ms +2.1 oct" side by side fits its card */
+.k-out { font-size: 11.5px; }
+.syn-card h3, .osc .pow { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
+
+.panel.synth { background: transparent; border: 0; padding: 2px 0 4px; gap: 6px; }   /* 6 px between every row and every card, as inside each row */
+.osc, .syn-card { background: var(--bg-raise); }
+.syn-lfos { margin-top: 0; }
+/* Knob rows line up along their labels, whatever the dial size. */
+.knobs, .osc .knobs, .fbody .knobs { align-items: end; }
+
+/* Each card's main control is a size up: oscillator Level, Cutoff, the mod envelope's and
+   LFOs' Amount, the effects' Mix. */
+.knob.primary .k-dial { width: 36px; height: 36px; }
+.knob.primary .k-label { color: var(--ink); }
+
+/* Switched off: the dials and waves step back, the words stay readable. */
+.osc.off { opacity: 1; }
+.osc.off .k-dial, .osc.off .scope { opacity: .38; }
+.osc.off .k-label, .osc.off .k-out, .osc.off .osc-sub { color: var(--ink-faint); }
+/* Warp's name: the oscillator's color while it warps; plain while it doesn't; faint with the oscillator off. */
+.osc .knob.warp[data-live="0"] .warp-face { color: var(--ink-soft); }
+.osc.off .knob.warp .warp-face { color: var(--ink-faint); }
+.syn-card.off .knobs, .syn-card.off .fx-graph { opacity: 1; }
+.syn-card.off .k-dial { opacity: .38; }
+.syn-card.off .k-label, .syn-card.off .k-out { color: var(--ink-faint); }
+
+/* ---- Oscillators -------------------------------------------------------------------------
+   Each card: a left column with the oscillator's name and, under it, its wave on a screen as
+   tall as the card, at a shape you can read; the knobs in two rows beside it, from the top: Level
+   and Pan, then the pitch trio (Oct, Semi, Fine) after a hairline; under them the unison trio
+   (Uni, Detune, Width), then Warp after a hairline. What each oscillator is made of isn't written on the card
+   (it's on the wave's hover text, and goes in the explainer). The whole border carries the
+   oscillator's color, dimmed; a switched-off oscillator has a plain one. */
+.osc {
+  min-height: 0; overflow: hidden;
+  grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
+  gap: 4px 10px; padding: 6px 8px 7px;
+  border: 1px solid color-mix(in oklab, var(--c) 45%, var(--line)); border-radius: 3px;
+}
+.osc.off { border-color: var(--line); }
+.osc > header { grid-area: head; }
+.osc .osc-sub { display: none; }
+.osc > .scope {
+  grid-area: scope; width: 100%; height: 101px; min-height: 0; align-self: start; contain: size;   /* the card's 142 px less its padding, header and gap: set, as WebKit won't size a canvas from its cell */
+  background: #0a0705; border: 1px solid var(--line); border-radius: 2px;
+}
+.osc > .knobs {
+  grid-area: knobs; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); align-content: space-between;
+  gap: 4px 0; align-items: end; justify-items: center;
+}
+.osc > .knobs > .knob { grid-column: span 4; }               /* top row: five across */
+/* Under them, laid out the same way: the unison trio together, then a hairline and Warp in the
+   rest. The names are 10.5 px here (and the wave 140 px wide), so the four fit with room between,
+   in WebKit too, which sets them wider. */
+.osc > .knobs > .knob:nth-child(6) { grid-column: span 3; }
+.osc > .knobs > .knob:nth-child(7) { grid-column: span 5; }
+.osc > .knobs > .knob:nth-child(8) { grid-column: span 5; }
+.osc > .knobs > .knob:nth-child(9) { grid-column: span 7; box-shadow: -4px 0 0 -3px var(--line); }
+.osc .knob.warp { min-width: 0; width: 100%; }
+.osc .warp-pick, .osc .warp-face { font-size: 10.5px; line-height: 1.15; height: 1.15em; }   /* as tall as a knob's name */
+.osc > .knobs > .knob:nth-child(3) { box-shadow: -4px 0 0 -3px var(--line); }   /* the hairline before the pitch trio */
+.osc .k-dial { width: 30px; height: 30px; }
+.osc .knob.primary .k-dial { width: 34px; height: 34px; }
+
+/* Sub & noise, with Analog: a column beside the oscillators, as tall as both rows. Sub and its
+   octave, Noise and its color, then Analog (every oscillator's drift) set apart at the foot,
+   level with the lower oscillators' knobs. */
+.syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-direction: column; padding: 6px 8px 7px; border-radius: 3px; }
+.syn-oscs > .subnoise .knobs { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: end; gap: 10px 0; }
+.syn-oscs > .subnoise .knob { width: 48px; }
+.syn-oscs > .subnoise .knob:last-child { grid-column: 1 / -1; grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
+
+
+/* ---- Macros ---------------------------------------------------------------------------------
+   Four knobs at the end of the effects row, each with Assign under it. A knob a macro drives
+   shows the macro's reach as a thin arc just outside its own, and a dot where the macros have
+   taken it; in assign mode the knobs a macro can drive are ringed and the rest step back. */
+/* No second teal: Wander's is the only one among the route's colors, and the macros have their cyan.
+   (The website uses --accent-2 for the effects and LFOs; here they're cream.) */
+:root { --accent-2: var(--ink-soft); }
+:root { --macro: #7dd3e0; --section-rgb: 224,138,60; }   /* the section, lit (3D view, profile) */
+/* The effects row: the four effects in the order the sound goes through them, then the Macros,
+   6 px apart like every other card. A small chevron chip sits on each gap between effects. */
+.syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)) 268px; column-gap: 6px; }
+.syn-fx > .syn-card.fx { position: relative; }
+.syn-fx > .syn-card.fx:not([data-place="0"])::before {
+  content: ""; position: absolute; z-index: 1; left: -10px; top: calc(50% - 8px); width: 14px; height: 16px; border-radius: 3px;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M5.5 4.5 9 8l-3.5 3.5' fill='none' stroke='%23937c66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 14px 16px;
+}
+.syn-fx > .syn-card.macros { margin-left: 0; order: 9; }
+/* Drag an effect by its header to change their order. */
+.syn-card.fx > .card-head { cursor: grab; touch-action: none; }
+.syn-card.fx > .card-head button { cursor: pointer; }
+.syn-card.fx.dragging { z-index: 5; cursor: grabbing; border-color: var(--ink-faint); box-shadow: 0 8px 20px rgba(0, 0, 0, .5); }
+body.reordering, body.reordering * { cursor: grabbing !important; user-select: none; }
+.syn-card.fx.dragging::before { display: none; }
+.syn-card.fx > .card-head { gap: 7px; }
+.syn-card.fx > .card-head h3 { min-width: 0; margin-right: auto; }
+/* The effect's name is its slot's menu (a transparent menu over the name, website markup). */
+#synth .syn-card.fx .card-head .fx-pick .fx-type { height: 100%; padding: 0; border: 0; background: none; }
+#synth .syn-card.fx .card-head .fx-pick:hover { background-color: var(--sunk); }
+.syn-card.fx .fx-pow {
+  flex: none; order: -1; width: 13px; height: 13px; padding: 0; font-size: 0; border-radius: 50%;
+  background: #120d0a; border: 1.5px solid var(--ink-faint);
+}
+.syn-card.fx .fx-pow[aria-pressed="true"] { background: var(--c); border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in oklab, var(--c) 22%, transparent); }
+.syn-card.fx .fx-pow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.syn-card.fx .picks .tog { padding: 1px 6px; font-size: 11px; }
+/* On a switched-off effect its switches keep their setting but dim with its knobs, so the card
+   doesn't look half on. */
+/* Idle modules (host.js markInert): dimmed like a switched-off one, except the Amount knob and the
+   target menu, which bring it in. */
+.syn-card.inert .knob:not(.lead) .k-dial, .knob.inert .k-dial, .syn-card.inert .lfog, .syn-card.inert .envg { opacity: .38; }
+.syn-card.inert .knob:not(.lead) .k-label, .syn-card.inert .knob:not(.lead) .k-out, .knob.inert .k-label, .knob.inert .k-out { color: var(--ink-faint); }
+#synth .syn-card.lfo.inert .card-head .pick:last-child select { color: var(--ink-soft); }
+.syn-card.off .picks .tog[aria-pressed="true"] { background: transparent; color: var(--ink-soft); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+.syn-card.fx > .knobs { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 0; }
+.syn-card.fx .knob { width: 48px; flex: none; }
+/* The title row's chips, menus and switches, compact so they fit beside the name. */
+.syn-card.fx > .card-head .picks { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
+.syn-card.fx .knob.chip { width: auto; height: 19px; align-items: center; padding: 0 5px; gap: 3px; }
+.syn-card.fx .knob.chip .k-label { font-size: 9.5px; letter-spacing: .03em; }
+.syn-card.fx .knob.chip .k-out { font-size: 10.5px; }
+#synth .syn-card.fx .card-head .fx-menu select { height: 19px; padding: 0 13px 0 5px; font-size: 10.5px; line-height: 17px; background-position: right 4px center; background-size: 7px 4px; }
+.syn-card.fx:not(.off) .knob.band-on .k-label { color: var(--c); }
+.syn-card.fx:not(.off) .knob.band-on .k-dial { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--c) 55%, transparent)); }
+/* A switched-off effect: its title-row menus and chips go faint with its knobs. */
+#synth .syn-card.fx.off .card-head .fx-menu select, .syn-card.fx.off .knob.chip .k-label, .syn-card.fx.off .knob.chip .k-out { color: var(--ink-faint); }
+.fx-pic { flex: none; align-self: center; width: 44px; height: 32px; margin: 0 0 8px 0; overflow: visible; cursor: grab; touch-action: none; }   /* (a card drags by it too) */
+.fx-pic path { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fx-pic .fx-faint { stroke: var(--ink-faint); stroke-width: 1.2; }
+.syn-card.fx.off .fx-pic { opacity: .4; }
+.syn-card.macros { color: var(--macro); }
+.syn-card.macros .knobs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); justify-items: center; gap: 0 4px; }
+.knob.macro { width: 100%; }
+.knob.macro .k-val { stroke: var(--macro); }
+.knob.macro { position: relative; }
+.m-count { position: absolute; top: -4px; right: 2px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  font: 600 10px/15px var(--mono); text-align: center; color: #08191c; background: var(--macro); }
+.m-count:empty { display: none; }
+.syn-card.macros > .card-head { gap: 10px; }
+.m-hint { font-size: 12px; color: var(--ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.knob.macro .m-assign {
+  margin: 0; padding: 1px 4px; border: 1px solid transparent; border-radius: 2px; background: transparent;
+  font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-soft); cursor: pointer;
+}
+.knob.macro .m-assign.named { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.knob.macro .m-assign:hover { color: var(--ink); border-color: var(--line); }
+.knob.macro .m-assign[aria-pressed="true"] { color: #08191c; background: var(--macro); border-color: var(--macro); }
+.k-dial svg { overflow: visible; }
+.k-mod { fill: none; stroke: var(--macro); stroke-width: 2; stroke-linecap: round; opacity: .9; }
+.k-moddot { fill: var(--macro); }
+/* The LFOs' and mod envelope's reach on Position, Cutoff and Resonance: an outer cream arc and dot. */
+/* What drives a knob, outside assign mode: M1 (a macro), L2 (an LFO), E1 (a mod envelope). */
+.knob.driven { position: relative; }
+.k-by { position: absolute; top: -5px; right: -3px; display: flex; gap: 1px; pointer-events: none;
+  font: 600 9px/12px var(--mono); letter-spacing: 0; }
+.k-by > span { padding: 0 2px; border-radius: 3px; background: var(--bg, #14110f); }
+.k-by-macro { color: var(--macro); }
+.k-by-src { color: var(--ink); }
+main.assigning .k-by { display: none; }
+/* A macro's knobs, while the pointer rests on the macro. */
+.knob.lit .k-dial { border-radius: 50%; box-shadow: 0 0 0 2px var(--macro); }
+.knob.lit .k-mod { stroke-width: 3; opacity: 1; }
+.knob.lit .k-by-macro { color: #08191c; background: var(--macro); }
+.tip-by { display: block; margin-top: 4px; color: var(--macro); }
+.tip-by[hidden] { display: none; }
+.k-src { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; opacity: .7; }
+.k-srcdot { fill: var(--ink); }
+main.assigning .k-dial[data-param] { box-shadow: 0 0 0 2px color-mix(in oklab, var(--macro) 45%, transparent); }
+main.assigning .k-dial[data-param]:hover, main.assigning .k-dial[data-param]:focus-visible { box-shadow: 0 0 0 2px var(--macro); }
+main.assigning .knob:not(.macro) .k-dial:not([data-param]) { opacity: .3; cursor: not-allowed; }
+main.assigning .knob.macro:not(.active) .k-dial { opacity: .45; }
+/* Chips (compact knobs in an effect's title row): the macros' reach as a bar along the bottom edge,
+   a dot where they have it now; the value reads cyan while a macro has it elsewhere. In assign mode
+   and while their macro is pointed at, the chip itself is ringed (its dial is see-through). */
+.knob.chip .k-chipbar { position: absolute; left: 3px; right: 3px; bottom: 1px; height: 2px; pointer-events: none; }
+.knob.chip .k-chipbar i { position: absolute; top: 0; height: 2px; min-width: 1px; background: color-mix(in oklab, var(--macro) 55%, transparent); border-radius: 1px; }
+.knob.chip .k-chipbar b { position: absolute; top: -1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--macro); }
+.knob.chip.played .k-out { color: var(--macro); }
+.knob.chip .k-by { top: -7px; right: -5px; }
+main.assigning .knob.chip.mappable { box-shadow: 0 0 0 2px color-mix(in oklab, var(--macro) 45%, transparent); }
+main.assigning .knob.chip.mappable:hover, main.assigning .knob.chip.mappable:focus-within { box-shadow: 0 0 0 2px var(--macro); }
+.knob.chip.lit { box-shadow: 0 0 0 2px var(--macro); }
+.knob.chip.lit .k-dial { box-shadow: none; }
+
+/* Tooltips (tooltips.js): the control's name and what it does, above its dial (below near the top),
+   with a small pointer at the dial. Raised a step off the cards, never in the way of the mouse. */
+.tip {
+  position: absolute; z-index: 40; width: max-content; max-width: 232px; padding: 7px 10px 8px;
+  background: #241b14; border: 1px solid #4a3a2c; border-radius: 3px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4);
+  color: var(--ink-soft); font: 400 12px/1.38 "Figtree", system-ui, sans-serif; letter-spacing: 0; text-transform: none;
+  pointer-events: none; animation: tip-in 120ms cubic-bezier(.2, .7, .2, 1);
+}
+.tip[hidden] { display: none; }
+.tip-name { display: block; margin-bottom: 2px; color: var(--ink); font-weight: 600; font-size: 12px; }
+.tip::after {
+  content: ""; position: absolute; left: calc(var(--arrow, 50%) - 5px); bottom: -5px; width: 8px; height: 8px;
+  background: #241b14; border: solid #4a3a2c; border-width: 0 1px 1px 0; transform: rotate(45deg);
+}
+.tip.below::after { bottom: auto; top: -5px; border-width: 1px 0 0 1px; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+.tip.below { animation-name: tip-in-below; }
+@keyframes tip-in-below { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tip, .tip.below { animation: none; } }

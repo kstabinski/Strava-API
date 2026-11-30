@@ -1,0 +1,12 @@
+# Strava credentials (waverunner/tools/make_waverunner_data.py, archive/) and activity history: never committed
+strava_credentials.json
+strava_activities.csv
+
+# Build output
+build/
+
+# Tools
+__pycache__/
+.ipynb_checkpoints/
+.impeccable/
+*.log

@@ -1,0 +1,142 @@
+# Waverunner
+
+A wavetable synth made from your runs, rides and hikes, as a VST3 and Audio Unit instrument. The same synth plays on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+
+Six oscillators are built from an activity's GPS track. Three (Wander, Heading, Hills) measure a section of the route against the straight line between its ends: how far it strays, how it turns, how it climbs. Three (Latitude, Longitude, Elevation) play the whole activity as one cycle. **Position** picks where the section is and **Grain** how long it is, so turning Position sweeps through the activity.
+
+## Build it on a Mac
+
+You need Xcode's command-line tools, CMake and Node.js (Node only for the tests). With [Homebrew](https://brew.sh):
+
+```bash
+xcode-select --install
+```
+
+```bash
+brew install cmake node
+```
+
+Get the code and build. The first build downloads JUCE (about 110 MB) and takes a few minutes:
+
+```bash
+git clone https://github.com/kstabinski/kevs-kitchen.git
+```
+
+```bash
+cd kevs-kitchen/waverunner
+```
+
+```bash
+cmake -S . -B build -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+```
+
+```bash
+cmake --build build --config Release -j 8
+```
+
+The build copies the plugin to `~/Library/Audio/Plug-Ins/VST3/Waverunner.vst3` and `~/Library/Audio/Plug-Ins/Components/Waverunner.component`. Check it:
+
+```bash
+ctest --test-dir build -C Release --output-on-failure
+```
+
+```bash
+auval -v aumu Wvrn Kevk
+```
+
+In Ableton, open **Settings → Plug-Ins**, turn on **Use VST3 Plug-in System Folders** and/or **Use Audio Units v2**, and click **Rescan**. Waverunner is under **Plug-Ins → Kev's Kitchen**. (A build from your own Mac runs there; copying it to another Mac needs Apple code signing.)
+
+## Build it on Linux
+
+Install JUCE's dependencies (Ubuntu):
+
+```bash
+sudo apt install libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev libxext-dev libfontconfig1-dev libfreetype-dev libwebkit2gtk-4.1-dev libgtk-3-dev
+```
+
+Then build and test the same way:
+
+```bash
+cmake -S . -B build
+```
+
+```bash
+cmake --build build -j 8
+```
+
+```bash
+ctest --test-dir build --output-on-failure
+```
+
+To use a JUCE checkout you already have, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/path/to/JUCE` to the first command.
+
+## Using it
+
+**The window** is the synth's interface, served from inside the plugin (it works offline). Every control has a tooltip; rest the pointer on it. From the top:
+- **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable) and the window's size.
+- **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, Glide, Voices, the output meter and Master.
+- **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise with Analog.
+- **Filter** (Ladder 24, Low-pass 24/12, High-pass 12, Band-pass 12, Notch 12, Comb, Formant, Off), the amp envelope and two mod envelopes, and four LFOs. An LFO's shape can be a basic one, an oscillator's wave, or the activity's heart rate, cadence, speed, power or grade; synced, its slowest rate is **Activity**, one cycle over the activity's moving time.
+- **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob, and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
+- **Four macros.** Click a macro's name, then drag any smooth knob or chip to set how far the macro moves it (double-click removes it). Macros add to the knobs rather than move them, so automating one macro leaves the patch as it is. LFOs and the mod envelopes can drive a macro.
+- **The piano** lights up with the notes Ableton plays. Notes come only from the host.
+
+Double-click a knob's value to type one. After Randomize or a preset, **Undo** and **Redo** show in the status line for a few seconds.
+
+**Presets** are files, one each: `~/Documents/Waverunner/Presets/<name>.waverunner`. A preset holds the patch, its macros (what they drive, where they sit, their names), its category and its activity; a preset made on your own GPX carries the track, so sending the file sends everything. Drop a `.waverunner` file on the window to add it. The factory presets are built in (`presets/`).
+
+**Activities.** Ten are built in: four races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
+
+**In Ableton:**
+- Every setting is a host parameter (199, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
+- Synced LFOs and the delay follow the project's tempo.
+- MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
+- The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.
+- Changing Grain or the activity rebuilds the wavetables in the background (50–80 ms); offline renders (Freeze, Export) wait for them, so bounces are exact.
+
+## What's here
+
+```
+src/core/     the synth, with no dependencies (the plugin, the tests and wr_render share it)
+  Engine        voices, oscillators, warp, filters, envelopes, LFOs, effects
+  Tables        the six oscillators' band-limited wavetables, built from a track
+  Track         GPS tracks, the resampled route, the heart rate / cadence / pace / power / grade curves
+  Params        a patch, read and written as JSON
+  Json          a small JSON reader and writer
+src/plugin/   the JUCE plugin
+  PluginProcessor   audio, MIDI, threads, the activity, presets, the project's state
+  ParamTable        every patch setting as a host parameter, with the knobs' ranges and curves
+  Macros            the four macros: parameters, assignments and the modulation they add
+  ActivityFiles     your saved activities;  PresetFiles: your saved presets;  Gpx: GPX reading
+  WebEditor         the window: a web view of ui/ and web/, served from inside the plugin
+  UiBridge          the messages between the window and the plugin (testable without a web view)
+web/          the synth interface and the JavaScript engine, shared with the website
+ui/           the plugin's own page around it: host.js (the bridge, header, effects' pictures and
+              order, presets as files, Undo), macros.js, tooltips.js, route3d.js, explainer.js, plugin.css
+data/         the built-in activities (waverunner.json)
+presets/      the factory presets
+tests/        parity.cpp, plugin_tests.cpp, host_check.cpp, ui/page_test.js (see Tests)
+tools/        render.cpp (wr_render), publish_site.js, make_waverunner_data.py
+```
+
+## Tests
+
+`ctest` runs them all:
+- **parity**: the C++ engine against the JavaScript engine (`web/`, run in Node): the wavetables, the metric curves, and the audio of every factory preset and of scenarios covering the rest of the engine, sample for sample.
+- **plugin**: the plugin layer with the real processor: presets through the host parameters, the processor against the engine alone, MIDI timing, Grain rebuilds, every built-in activity, GPX files, your activities and presets, saving and reopening a project, macros, the effect slots, and the window's messages.
+- **host-vst3** (and **host-au** on a Mac): `wr_host_check` loads the built plugin as a host does and plays it at several sample rates and block sizes, restores its state into a new instance, and creates and deletes it 20 times. `wr_host_check <plugin> --show-editor 20` also opens its window for 20 seconds (on Linux, that needs a display with a window manager).
+- **ui-page** (with Playwright): the window's page in Chromium, with a stand-in for the plugin.
+
+## Updating the website
+
+`web/`, `data/` and `presets/` are the source of the website's synth too. After changing them:
+
+```bash
+node tools/publish_site.js ../../kevinstabinski.com
+```
+
+It copies the scripts, styles, activities and presets into the site and updates the synth's section and explainer in `waverunner.html`. The website keeps its own extras: a BPM knob, presets saved in the browser, share links and the computer keyboard. A change to the sound goes in both engines (`web/waverunner-synth-worklet.js` and `src/core/`), and the parity test holds them together.
+
+To rebuild `data/waverunner.json` from Strava, see the top of `tools/make_waverunner_data.py`.
+
+`wr_render` plays a factory preset (or any patch) on an activity into a WAV file, for listening without a host; see the top of `tools/render.cpp`.

@@ -1,0 +1,51 @@
+<section class="panel synth" id="synth" aria-labelledby="syn-h">
+    <div class="syn-head">
+      <svg id="syn-map" viewBox="0 0 360 240" role="img" aria-label="Route map with the section at the current position highlighted"></svg>
+      <div class="syn-head-main">
+        <div class="syn-title-row">
+          <h2 id="syn-h">Waverunner</h2>
+          <span class="syn-building" id="syn-building" hidden>Building tables&hellip;</span>
+          <div class="syn-actions">
+            <label class="label" for="syn-preset">Preset</label>
+            <select id="syn-preset"><option value="" disabled>Choose&hellip;</option></select>
+            <button type="button" class="mini" id="syn-del" hidden>Delete</button>
+            <button type="button" id="syn-save">Save</button>
+            <button type="button" id="syn-share">Copy link</button>
+            <button type="button" id="syn-random">Randomize</button>
+          </div>
+          <form class="syn-save-form" id="syn-save-form" hidden>
+            <label class="label" for="syn-save-name">Name</label>
+            <input id="syn-save-name" type="text" maxlength="40" autocomplete="off" placeholder="My patch">
+            <button type="submit">Save preset</button>
+            <button type="button" id="syn-save-cancel">Cancel</button>
+          </form>
+        </div>
+        <div id="syn-global-knobs"></div>
+        <div class="syn-sub-row">
+          <p id="syn-readout"></p>
+          <details class="syn-info">
+            <summary>What do these do?</summary>
+            <p><b>Position</b> picks the section of the route the Wander, Heading and Hills oscillators are built from, and where in the cycle Latitude, Longitude and Elevation start. <b>Grain</b> is how long that section is, as a share of the activity. <b>Analog</b> gives every oscillator its own slow pitch drift and every voice a slightly different filter, like hardware. <b>Glide</b> slides each note from the last. Every frame of the section oscillators is brought to full level, so a straight, flat section plays as loud as a twisty one.</p>
+            <p><b>Velocity:</b> on the piano, click lower on a key to play harder. On the computer keyboard, C and V change the velocity. MIDI keyboards send their own. <b>Vel</b> on the amp envelope sets how much velocity changes the volume; <b>Vel</b> on the filter makes soft notes darker.</p>
+            <p><b>LFO shapes</b> include the activity itself: the six oscillator waves, and <b>Heart rate</b>, <b>Cadence</b>, <b>Speed</b>, <b>Power</b> and <b>Grade</b> (how steep) from start to finish as one cycle (lowest in the activity at the bottom, highest at the top). At a slow rate, an LFO on Cutoff replays how the activity felt. <b>Voices</b>: up to 8 notes at once, or Mono and Legato (one note; Legato slides between overlapping notes without restarting the envelopes). <b>Ladder 24</b> is a Moog-style filter that thickens when driven and sings at high resonance. On an LFO, <b>Sync</b> locks its rate to the BPM and <b>Trig</b> restarts it on every note.</p>
+            <p>Play with the A to ; row (W, E, T, Y, U, O, P are the black keys); Z and X change octave. Drag a knob up or down, double-click to reset it, hold Shift for fine moves. Drag on the filter graph to set cutoff and resonance. <b>Randomize</b> makes a new playable patch from the current activity. <b>Save</b> keeps a patch in this browser; <b>Copy link</b> puts the whole patch in a link you can send, and nothing is uploaded.</p>
+          </details>
+        </div>
+      </div>
+    </div>
+    <div class="syn-oscs" id="syn-oscs"></div>
+    <div class="syn-mods" id="syn-mods"></div>
+    <div class="syn-fx" id="syn-fx"></div>
+    <div class="syn-play">
+      <div class="row">
+        <button type="button" id="syn-oct-down" aria-label="Octave down">&minus;</button>
+        <span class="num" id="syn-oct" aria-live="polite"></span>
+        <button type="button" id="syn-oct-up" aria-label="Octave up">+</button>
+        <button type="button" id="syn-midi" aria-pressed="false">Connect MIDI</button>
+        <span class="num syn-vel" id="syn-vel" aria-live="off"><span class="vel-bar" aria-hidden="true"><i id="syn-vel-bar"></i></span><span id="syn-vel-num">Vel 100</span></span>
+        <span class="cap">Keys A&ndash;; play, Z/X octave, C/V velocity</span>
+      </div>
+      <div class="keys-wrap"><div class="keys" id="syn-keys" role="group" aria-label="Piano, A0 to C8"></div></div>
+      <p id="syn-status" aria-live="polite"></p>
+    </div>
+  </section>

@@ -1,0 +1,44 @@
+<div class="pair">
+    <section class="panel" aria-labelledby="map-h">
+      <h2 id="map-h">Where in the activity</h2>
+      <svg id="map" viewBox="0 0 420 320" role="img" aria-label="Route map with the section the synth is playing highlighted, and a dashed straight line from its start to its end"></svg>
+    </section>
+    <section class="panel" aria-labelledby="ing-h">
+      <h2 id="ing-h">The section oscillators</h2>
+      <p class="cap osc-about">Wander, Heading, and Hills are built with respect to the section, comparing the route's position, direction, and elevation to a straight line.</p>
+      <div class="ing-stack">
+        <div>
+          <p class="cap"><span class="swatch" style="background:var(--bend)"></span><b>Wander</b>: how far the route strays from the straight line, in meters (+ right, &minus; left)</p>
+          <svg id="ing-bend" viewBox="0 0 520 120" role="img" aria-label="How far the route bends from the straight line"></svg>
+        </div>
+        <div>
+          <p class="cap"><span class="swatch" style="background:var(--turn)"></span><b>Heading</b>: the direction of travel in degrees, with the section&rsquo;s overall turn taken out (+ left, &minus; right)</p>
+          <svg id="ing-turn" viewBox="0 0 520 120" role="img" aria-label="Direction of travel compared with a steady turn"></svg>
+        </div>
+        <div>
+          <p class="cap"><span class="swatch" style="background:var(--hill)"></span><b>Hills</b>: height in meters; what counts is the shaded gap between the route and a steady slope from start to end</p>
+          <svg id="ing-hill" viewBox="0 0 520 120" role="img" aria-label="Elevation compared with a steady slope"></svg>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" aria-labelledby="axes-h">
+    <h2 id="axes-h">The activity oscillators</h2>
+    <p class="cap osc-about">Latitude, Longitude, and Elevation are built with respect to the entire activity. Position sets the phase of these oscillators.</p>
+    <div class="trio">
+      <div>
+        <p class="cap"><span class="swatch" style="background:var(--lat)"></span><b>Latitude</b></p>
+        <svg id="axis-lat" viewBox="0 0 320 150" role="img" aria-label="The activity's latitude as one wave cycle"></svg>
+      </div>
+      <div>
+        <p class="cap"><span class="swatch" style="background:var(--lon)"></span><b>Longitude</b></p>
+        <svg id="axis-lon" viewBox="0 0 320 150" role="img" aria-label="The activity's longitude as one wave cycle"></svg>
+      </div>
+      <div>
+        <p class="cap"><span class="swatch" style="background:var(--ele)"></span><b>Elevation</b></p>
+        <svg id="axis-ele" viewBox="0 0 320 150" role="img" aria-label="The activity's elevation as one wave cycle"></svg>
+        <p class="axis-note" id="ele-note" hidden>This file has no elevation, so this wave is flat.</p>
+      </div>
+    </div>
+  </section>

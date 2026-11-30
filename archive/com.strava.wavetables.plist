@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  macOS launchd job: checks Strava every 15 minutes and saves wavetables for new activities
+  into a folder you can add to Ableton's browser (Places -> Add Folder...).
+
+  Replace every /ABSOLUTE/PATH placeholder below (launchd does not expand ~ or $HOME), then:
+    cp com.strava.wavetables.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.strava.wavetables.plist
+  After editing it later:
+    launchctl unload ~/Library/LaunchAgents/com.strava.wavetables.plist
+    launchctl load ~/Library/LaunchAgents/com.strava.wavetables.plist
+  While the Mac is asleep nothing runs; it catches up when the Mac wakes.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.strava.wavetables</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <!-- full path to the python3 that has numpy/pandas/osc_gen installed: run `which python3` -->
+    <string>/ABSOLUTE/PATH/TO/python3</string>
+    <string>/ABSOLUTE/PATH/TO/kevs-kitchen/archive/generate_wavetables.py</string>
+    <!-- the folder you add to Ableton's Places -->
+    <string>--out-dir</string>
+    <string>/ABSOLUTE/PATH/TO/Movements</string>
+    <!-- make both kinds of wavetable for every run; remove "progress" for morph only -->
+    <string>--mode</string>
+    <string>morph</string>
+    <string>progress</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/ABSOLUTE/PATH/TO/kevs-kitchen/archive</string>
+
+  <!-- every 15 minutes (900 seconds), and once when the job is loaded -->
+  <key>StartInterval</key>
+  <integer>900</integer>
+  <key>RunAtLoad</key>
+  <true/>
+
+  <key>StandardOutPath</key>
+  <string>/ABSOLUTE/PATH/TO/kevs-kitchen/archive/wavetables.log</string>
+  <key>StandardErrorPath</key>
+  <string>/ABSOLUTE/PATH/TO/kevs-kitchen/archive/wavetables.log</string>
+</dict>
+</plist>

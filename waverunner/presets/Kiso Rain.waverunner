@@ -1,0 +1,29 @@
+{
+  "format": "waverunner-preset",
+  "version": 1,
+  "name": "Kiso Rain",
+  "author": "Kev's Kitchen",
+  "category": "Textures",
+  "notes": "Noise through a comb tuned to the note: rain on the Kiso valley that still plays in key.",
+  "activity": {"id": "nakasendo"},
+  "macros": {"map": [[{"id": "res", "amt": 0.15}, {"id": "osc1Level", "amt": 0.2}], [{"id": "lfo1Amt", "amt": 0.12}, {"id": "lfo2Amt", "amt": 0.15}], [{"id": "noise", "amt": 0.2}, {"id": "reverbMix", "amt": 0.15}], [{"id": "delayMix", "amt": 0.3}, {"id": "delayFb", "amt": 0.2}]], "values": [0.2, 0.2, 0.15, 0.1], "names": ["Pitch", "Drops", "Mist", "Echo"]},
+  "patch": {
+    "pos": 0.5,
+    "grain": 0.1,
+    "master": 0.649,
+    "analog": 0.3,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {"amp": 0.2, "cut": 0},
+    "sub": {"level": 0, "oct": -1},
+    "noise": {"level": 0.75, "color": 0.75},
+    "fx": {"dist": {"on": false, "drive": 0.5, "tone": 0.6, "mix": 1, "type": "soft"}, "chorus": {"on": true, "rate": 0.2, "depth": 0.5, "mix": 0.3, "voices": 4}, "delay": {"on": true, "sync": true, "div": "1/16T", "time": 0.35, "fb": 0.4, "mix": 0.2, "pingpong": true}, "reverb": {"on": true, "size": 0.92, "damp": 0.3, "mix": 0.45, "pre": 0.04}, "eq": {"on": true, "low": -6, "mid": 0, "high": 2, "lowFreq": 200, "midFreq": 1000, "highFreq": 6000, "midQ": 0.7}, "phaser": {"on": false, "rate": 0.3, "color": 0.5, "mix": 1, "sync": false, "div": "1/4", "stages": 6}, "flanger": {"on": false, "rate": 0.15, "fb": 0.5, "mix": 1, "sync": false, "div": "1/2"}, "crush": {"on": false, "bits": 8, "rate": 12000, "mix": 1}, "tape": {"on": false, "wow": 0.3, "drive": 0.3, "tone": 0.6, "mix": 1}, "comp": {"on": false, "amount": 0.5, "attack": 0.01, "release": 0.15, "ratio": 4, "auto": true, "mix": 1}, "slots": ["eq", "delay", "chorus", "reverb"]},
+    "osc": [{"on": true, "level": 0.4, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 3, "detune": 0.1, "spread": 1, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.45, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 3, "detune": 0.15, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.6, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}],
+    "filter": {"type": "comb", "cutoff": 220, "res": 0.7, "drive": 0, "keytrack": 1},
+    "env1": {"a": 1.5, "d": 2, "s": 0.9, "r": 3},
+    "env2": {"a": 0.01, "d": 0.6, "s": 0.2, "r": 0.5, "dest": "none", "amt": 0},
+    "env3": {"a": 0.001, "d": 0.3, "s": 0, "r": 0.3, "dest": "none", "amt": 0},
+    "lfo": [{"shape": "sh", "rate": 6, "dest": "cutoff", "amt": 0.06, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sh", "rate": 9, "dest": "pan", "amt": 0.4, "sync": false, "div": "1/4", "retrig": false}, {"shape": "m:hr", "rate": 0.05, "dest": "res", "amt": 0.2, "sync": false, "div": "1/4", "retrig": false}, {"shape": "w2", "rate": 0.08, "dest": "vol", "amt": 0.12, "sync": false, "div": "1/4", "retrig": false}]
+  }
+}

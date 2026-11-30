@@ -1,0 +1,29 @@
+{
+  "format": "waverunner-preset",
+  "version": 1,
+  "name": "Hiei Acid",
+  "author": "Kev's Kitchen",
+  "category": "Bass",
+  "notes": "A resonant ladder line. Hiei's grade nudges the cutoff as you play.",
+  "activity": {"id": "hiei"},
+  "macros": {"map": [[{"id": "res", "amt": 0.1}, {"id": "env2Amt", "amt": 0.12}], [{"id": "cutoff", "amt": 0.18}], [{"id": "distDrive", "amt": 0.35}, {"id": "osc2WarpAmt", "amt": 0.25}], [{"id": "env2D", "amt": 0.2}]], "values": [0.2, 0.15, 0.15, 0.1], "names": ["Squelch", "Cutoff", "Acid", "Decay"]},
+  "patch": {
+    "pos": 0.5,
+    "grain": 0.04,
+    "master": 0.666,
+    "analog": 0.1,
+    "glide": 0.1,
+    "bpm": 120,
+    "voices": "legato",
+    "vel": {"amp": 0.5, "cut": 0.5},
+    "sub": {"level": 0.2, "oct": -1},
+    "noise": {"level": 0, "color": 0.5},
+    "fx": {"dist": {"on": true, "drive": 0.35, "tone": 0.55, "mix": 0.5, "type": "hard"}, "chorus": {"on": false, "rate": 0.5, "depth": 0.5, "mix": 0.5, "voices": 2}, "delay": {"on": true, "sync": true, "div": "1/8D", "time": 0.35, "fb": 0.3, "mix": 0.12, "pingpong": true}, "reverb": {"on": false, "size": 0.6, "damp": 0.4, "mix": 0.25, "pre": 0}, "eq": {"on": false, "low": 0, "mid": 0, "high": 0, "lowFreq": 120, "midFreq": 1000, "highFreq": 6000, "midQ": 0.7}, "phaser": {"on": false, "rate": 0.3, "color": 0.5, "mix": 1, "sync": false, "div": "1/4", "stages": 6}, "flanger": {"on": false, "rate": 0.15, "fb": 0.5, "mix": 1, "sync": false, "div": "1/2"}, "crush": {"on": false, "bits": 8, "rate": 12000, "mix": 1}, "tape": {"on": false, "wow": 0.3, "drive": 0.3, "tone": 0.6, "mix": 1}, "comp": {"on": true, "amount": 0.35, "attack": 0.005, "release": 0.1, "ratio": 4, "auto": true, "mix": 1}, "slots": ["dist", "comp", "delay", "reverb"]},
+    "osc": [{"on": false, "level": 0.8, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": true, "level": 0.7, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.15, "spread": 0.5, "warp": "sync", "warpAmt": 0.15, "warpSrc": 1}, {"on": false, "level": 0.6, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}],
+    "filter": {"type": "ladder", "cutoff": 320, "res": 0.72, "drive": 0.35, "keytrack": 0.3},
+    "env1": {"a": 0.002, "d": 0.3, "s": 0.7, "r": 0.1},
+    "env2": {"a": 0.001, "d": 0.22, "s": 0, "r": 0.15, "dest": "cutoff", "amt": 0.5},
+    "env3": {"a": 0.001, "d": 0.3, "s": 0, "r": 0.3, "dest": "none", "amt": 0},
+    "lfo": [{"shape": "m:grade", "rate": 0.05, "dest": "cutoff", "amt": 0.08, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}]
+  }
+}
