@@ -145,6 +145,9 @@ int main() {
         CHECK(p->getParameters()[0]->getName(20) == "Macro 1" && p->getParameters()[3]->getName(20) == "Macro 4", "the macros come first");
         auto index = [&](const char* id) { auto* q = p->state().getParameter(id); return q ? q->getParameterIndex() : -1; };
         CHECK(index("osc1Warp") == index("osc1Width") + 1 && index("osc1WarpSrc") + 1 == index("osc2On"), "each oscillator's Warp is with its other parameters");
+        CHECK(index("osc3WarpSrc") + 1 == index("osc6On") && index("osc6WarpSrc") + 1 == index("osc4On") && index("osc5WarpSrc") + 1 == index("sub")
+              && p->state().getParameter("osc6On")->getName(30) == "Latitude on",
+              "the oscillators are listed as the window shows them: Wander, Heading, Hills, Latitude, Longitude, Elevation");
         auto* slot1 = p->state().getParameter("fxSlot1");
         CHECK(slot1 && slot1->getCurrentValueAsText() == "Distortion" && slot1->getNumSteps() == 10 && p->state().getParameter("fxSlot4")->getCurrentValueAsText() == "Reverb"
               && index("fxSlot4") + 1 == index("distOn"), "the four effect slots, offering the ten effects, come before the effects");

@@ -92,8 +92,9 @@ ParamTable::ParamTable() {
     num("master", "Master", 0, 1, Curve::Linear, FIELD(master), pct);
     choice("voices", "Voices", kVoices, EFIELD(voices, VoiceMode));
 
-    // Oscillators
-    for (size_t k = 0; k < 6; ++k) {
+    // Oscillators, in the window's order: Wander, Heading, Hills, then Latitude, Longitude,
+    // Elevation. (Their ids and the patch keep the website's order, with Latitude sixth.)
+    for (const size_t k : {size_t(0), size_t(1), size_t(2), size_t(5), size_t(3), size_t(4)}) {
         const juce::String id = "osc" + juce::String(int(k) + 1), nm = juce::String(kOscNames[k]) + " ";
         group = juce::String(kOscNames[k]) + " oscillator";
         toggle(id + "On", nm + "on", BFIELD(osc[k].on));
