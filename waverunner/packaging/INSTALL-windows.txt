@@ -1,0 +1,17 @@
+Waverunner for Windows (VST3)
+=============================
+
+1. Copy the Waverunner.vst3 folder to:
+     C:\Program Files\Common Files\VST3\
+
+2. In Ableton Live: Options > Preferences > Plug-Ins, turn on "Use VST3 Plug-in System
+   Folders", then click Rescan. Waverunner is under Kev's Kitchen.
+
+The window uses Microsoft Edge WebView2, which comes with Windows 11 and up-to-date
+Windows 10. If the window stays blank, install the WebView2 Runtime from Microsoft:
+https://developer.microsoft.com/microsoft-edge/webview2/
+
+Needs 64-bit Windows 10 or 11.
+
+Waverunner is free software under the GNU Affero General Public License v3
+(LICENSE.txt). The source code: https://github.com/kstabinski/kevs-kitchen
