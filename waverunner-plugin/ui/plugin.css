@@ -408,7 +408,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    Four knobs at the end of the effects row, each with Assign under it. A knob a macro drives
    shows the macro's reach as a thin arc just outside its own, and a dot where the macros have
    taken it; in assign mode the knobs a macro can drive are ringed and the rest step back. */
-/* No second teal: Bend's is the only one among the route's colors, and the macros have their cyan.
+/* No second teal: Wander's is the only one among the route's colors, and the macros have their cyan.
    (The website uses --accent-2 for the effects and LFOs; here they're cream.) */
 :root { --accent-2: var(--ink-soft); }
 :root { --macro: #7dd3e0; --section-rgb: 224,138,60; }   /* the section, lit (3D view, profile) */

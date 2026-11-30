@@ -39,6 +39,7 @@ private:
 // Heart rate, cadence and pace over the run (0..1, by distance) for the metric LFO shapes.
 struct Curves {
     std::vector<float> hr, cad, pace, pwr, grade;   // empty = the activity doesn't have it
+    double totalSecs = 0;                           // its moving time (0 = it has no times): the "Activity" LFO rate
 };
 using CurvesPtr = std::shared_ptr<const Curves>;
 
@@ -125,6 +126,10 @@ private:
     void effects(float* L, float* R, int N, double bpm);
     double envStep(Env& e, const EnvParams& p, bool gate, double sr);
     double lfoRate(const LfoParams& L, double bpm) const;
+    double shapeAt() const;
+    double tableAt(int k, double x) const;
+    double tableGain(int k) const;
+    double plainWave(int k, double ph) const;
     double waveValue(int k, double ph) const;
     double shapeValue(const LfoParams& L, double ph, double sh) const;
     bool isPoly() const { return p_.voices != VoiceMode::Mono && p_.voices != VoiceMode::Legato; }

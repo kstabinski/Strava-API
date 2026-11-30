@@ -20,14 +20,16 @@ juce::String plain(float v) { return juce::String(juce::roundToInt(v)); }
 
 const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Legato"};
 const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM", "Ring mod", "AM"};
-const juce::StringArray kWarpSources{"Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
+const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
-const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Bend", "Heading", "Hills",
+const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Wander", "Heading", "Hills",
                                 "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Speed", "Power", "Grade"};
 juce::StringArray divs() { juce::StringArray a; for (int i = 0; i < kNumDivs; ++i) a.add(divName(i)); return a; }
+// An LFO's: the same, then "Activity" (last, so automation saved before it still means the same)
+juce::StringArray lfoDivs() { auto a = divs(); a.add(divName(kDivActivity)); return a; }
 
-const char* const kOscNames[6] = {"Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude"};
+const char* const kOscNames[6] = {"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude"};
 
 juce::NormalisableRange<float> rangeOf(const ParamDef& d) {
     using R = juce::NormalisableRange<float>;
@@ -149,7 +151,7 @@ ParamTable::ParamTable() {
         choice(id + "Shape", nm + "shape", kShapes, EFIELD(lfo[i].shape, Shape));
         num(id + "Rate", nm + "rate", 0.01f, 20, Curve::Log, FIELD(lfo[i].rate), hz);
         toggle(id + "Sync", nm + "sync", BFIELD(lfo[i].sync));
-        choice(id + "Div", nm + "division", divs(), IFIELD(lfo[i].div));
+        choice(id + "Div", nm + "division", lfoDivs(), IFIELD(lfo[i].div));
         toggle(id + "Retrig", nm + "restart on note", BFIELD(lfo[i].retrig));
         choice(id + "Dest", nm + "target", kDests, EFIELD(lfo[i].dest, Dest));
         num(id + "Amt", nm + "amount", -1, 1, Curve::Squared, FIELD(lfo[i].amt), signedPct);

@@ -83,7 +83,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.isVisible(".syn-play > .row")) && !(await page.isVisible(".syn-info")), "just the piano, no help text");
   check(await page.$eval(".syn-title-row", (r) => !!r.querySelector("#race")), "race picker is in the synth's header");
   const order = await page.$$eval("#syn-oscs > .osc .pow", (b) => b.map((x) => x.textContent.trim()).join(","));
-  check(order === "Bend,Heading,Hills,Latitude,Longitude,Elevation", "the activity oscillators read Latitude, Longitude, Elevation: " + order);
+  check(order === "Wander,Heading,Hills,Latitude,Longitude,Elevation", "the activity oscillators read Latitude, Longitude, Elevation: " + order);
   check((await page.$$eval("#race option", (o) => o.map((x) => x.textContent))).every((t) => !/km/.test(t)), "race names without distances");
   const title = await page.$eval(".syn-title-row h2", (h) => { const c = getComputedStyle(h); return [c.fontFamily, c.fontStyle, c.textTransform]; });
   check(/Nasalization/.test(title[0]) && title[1] === "italic" && title[2] === "uppercase", "title in the site's logo face, italic capitals: " + title.join(" / "));
@@ -106,7 +106,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   });
   check(geo.under && geo.wide > 0.98 && geo.border === "0px", "the title row runs the header's full width, with the activity in 3D under it and no box (" + geo.wide.toFixed(2) + ")");
   check(geo.beside, "the elevation profile sits beside the 3D view");
-  // The header's parts sit over the oscillators: 3D over Bend, the profile over Heading, the knobs
+  // The header's parts sit over the oscillators: 3D over Wander, the profile over Heading, the knobs
   // over Hills, and the meter and Master over Sub & noise.
   const over = await page.evaluate(() => {
     const out = document.getElementById("output"), was = out.hidden; out.hidden = false;   // shown once sound plays
@@ -778,7 +778,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const opts = await page.$$eval("#syn-oscs > .osc:first-child .warp-sel option", (o) => o.map((x) => x.textContent));
   check(opts.length === 26 && opts.includes("FM from Heading") && opts.includes("Ring mod from Sub") && opts.includes("Quantize"), "its menu has the five kinds and FM, Ring mod and AM from each oscillator and the sub (" + opts.length + ")");
   const fmOrder = opts.filter((t) => t.startsWith("FM from ")).map((t) => t.slice(8)).join(",");
-  check(fmOrder === "Bend,Heading,Hills,Latitude,Longitude,Elevation,Sub", "the sources are listed in the cards' order, then the sub: " + fmOrder);
+  check(fmOrder === "Wander,Heading,Hills,Latitude,Longitude,Elevation,Sub", "the sources are listed in the cards' order, then the sub: " + fmOrder);
   const scopeOf = () => page.$eval("#syn-oscs > .osc:first-child .scope", (c) => c.toDataURL());
   const plainScope = await scopeOf();
   await clearSent();
@@ -793,8 +793,47 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "sync");
   await page.waitForTimeout(150);
   check(await scopeOf() !== plainScope, "the oscillator's wave picture shows the warp");
+  // An LFO playing this oscillator's wave plays it warped, and its picture shows that.
+  const lfoShapeSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=0", lfoLine = () => page.$eval(".syn-card.lfo svg .viz-line", (p) => p.getAttribute("d"));
+  const shapeWas = await page.$eval(".syn-card.lfo .card-head select", (s) => s.value);
+  await page.selectOption(lfoShapeSel, "w0"); await page.waitForTimeout(80);
+  const warpedLine = await lfoLine();
+  await page.focus("#syn-oscs > .osc:first-child .knob.warp .k-dial");   // (the menu took focus: back to the knob)
   for (let i = 0; i < 50; i++) await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(120);
+  check(await page.$eval(".syn-card.lfo .card-head select", (s) => s.value) === "w0" && warpedLine !== await lfoLine(), "an LFO playing Wander's wave shows it warped, and plain once Warp is at 0");
+  // The amount as it plays: a macro (or an LFO on the macro) moves the picture, not just the knob.
+  const plainAgain = await scopeOf(), plainLine = await lfoLine();
+  await page.evaluate(() => {
+    window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "osc1WarpAmt", amt: 0.9 }], [], [], []]) });
+    window.WaverunnerHost.receive({ type: "state", pos: 0.35, voices: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], macros: [0, 0, 0, 0], macrosNow: [0.8, 0, 0, 0] });
+  });
+  await page.waitForTimeout(150);
+  check(await page.evaluate(() => Math.abs(window.WaverunnerHost.modulated("osc1WarpAmt", 0) - 0.72) < 1e-9), "the Warp amount as played: the knob plus the macro's reach (0.8 x 90%)");
+  check(await scopeOf() !== plainAgain && await lfoLine() !== plainLine, "an LFO on a macro that drives Warp shows in the wave picture and the LFO's picture, with the knob at 0");
+  await page.evaluate(() => {
+    window.WaverunnerHost.receive({ type: "state", pos: 0.35, voices: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], macros: [0, 0, 0, 0], macrosNow: [0, 0, 0, 0] });
+    window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" });
+  });
+  await page.waitForTimeout(150);
+  check(await scopeOf() === plainAgain, "and back when the macro returns");
+  await page.selectOption(lfoShapeSel, shapeWas);
   await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "off");
+
+  console.log("An LFO as long as the activity");
+  const lfo1 = ".syn-card.lfo >> nth=0";
+  const syncWas = await page.getAttribute(lfo1 + " >> button:text-is('Sync')", "aria-pressed");
+  if (syncWas !== "true") await page.click(lfo1 + " >> button:text-is('Sync')");
+  const rateDial = lfo1 + " >> .knob:has(.k-label:text-is('Rate')) >> .k-dial";
+  await page.focus(rateDial);
+  for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(60);
+  check((await lastParams()).lfo[0].div === "Activity" && await page.textContent(lfo1 + " >> .knob:has(.k-label:text-is('Rate')) >> .k-out") === "Activity",
+        "a synced LFO's slowest rate is Activity (one cycle over the activity's moving time)");
+  await page.keyboard.press("ArrowUp"); await page.waitForTimeout(40);
+  check((await lastParams()).lfo[0].div === "4 bars", "then the note values, from 4 bars");
+  await page.click(lfo1 + " >> button:text-is('Sync')");
+  if (syncWas === "true") await page.click(lfo1 + " >> button:text-is('Sync')");
 
   console.log("Typed values: double-click a knob's value");
   const typeInto = async (sel, text, key = "Enter") => {
@@ -911,7 +950,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(/l\.Amount/.test(lfoTips) && /l\.shape/.test(lfoTips) && /l\.target/.test(lfoTips) && /l\.Sync/.test(lfoTips) && /l\.Trig/.test(lfoTips), "an LFO's knobs, menus and Sync/Trig all have one: " + lfoTips);
   await page.locator("#syn-oscs .osc:first-child .pow").hover(); await page.waitForTimeout(650);
   t = await tipNow();
-  check(t && t.name === "Bend" && /\. Click the name to switch it on or off\.$/.test(t.text), "an oscillator's name says what it's made of: " + (t && t.text));
+  check(t && t.name === "Wander" && /\. Click the name to switch it on or off\.$/.test(t.text), "an oscillator's name says what it's made of: " + (t && t.text));
   await page.mouse.move(5, 890);
   // Not while assigning a macro, and still there after the synth rebuilds its controls.
   await page.click(".macros .knob:nth-child(1) .m-assign");

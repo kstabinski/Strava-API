@@ -109,7 +109,7 @@ int main(int argc, char** argv) {
         engine.setTables(builder.build(*run, run->id, p.grain));
         const auto b = bodyCurves(*run, 512);
         engine.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()},
-                                                                         {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}}));
+                                                                         {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}, b.totalSecs}));
 
         const int total = int(seconds * sr), step = 128;
         std::vector<float> L(static_cast<size_t>(total)), R(static_cast<size_t>(total));

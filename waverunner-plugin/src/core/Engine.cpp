@@ -105,30 +105,83 @@ double Engine::envStep(Env& e, const EnvParams& p, bool gate, double sr) {
 }
 
 double Engine::lfoRate(const LfoParams& L, double bpm) const {
-    return L.sync ? bpm / 60 / divBeats(L.div) : L.rate;
+    // Synced: a note value at the tempo, or "Activity", one cycle over the activity's moving time
+    // (an activity without times keeps the free rate).
+    if (!L.sync) return L.rate;
+    if (L.div == kDivActivity) return curves_ && curves_->totalSecs > 0 ? 1 / curves_->totalSecs : L.rate;
+    return bpm / 60 / divBeats(L.div);
 }
 
-// An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position (brought
+// An oscillator's wave used as an LFO shape: Wander/Heading/Hills at the current position (brought
 // to full level), Longitude/Elevation/Latitude as their whole-run cycle. The position is where the
 // sound is (the last block's, with any LFO, envelope or mod wheel on Position), so a section wave
-// changes shape as Position moves.
-double Engine::waveValue(int k, double ph) const {
+// changes shape as Position moves. The oscillator's Warp shapes it too, as its picture shows: one
+// cycle of the table, warped, with an FM, ring or AM source at its pitch relative to this
+// oscillator, starting together.
+double Engine::shapeAt() const { return std::min(1.0, std::max(0.0, shapePos_ >= 0 ? shapePos_ : pos_)); }
+
+double Engine::tableAt(int k, double x) const {   // the table's wave at x (0..1) and the position, before its level
     const OscTable* tab = tables_[k].get();
-    if (!tab) return 0;
     const int l = 3, sz = kSize >> l;
     const float* t = tab->levels[l].data();
     const int frames = tab->frames;
-    const double fp = std::min(1.0, std::max(0.0, shapePos_ >= 0 ? shapePos_ : pos_)) * (frames - 1);
+    const double fp = shapeAt() * (frames - 1);
     const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
     const double ff = frames > 1 ? fp - f0 : 0;
     const int f1 = frames > 1 ? f0 + 1 : f0;
-    const double x = ph * sz;
-    const int a = int(std::floor(x)) % sz, c = (a + 1) % sz;
-    const double fr = x - std::floor(x);
+    const double y = x * sz;
+    const int a = int(std::floor(y)) % sz, c = (a + 1) % sz;
+    const double fr = y - std::floor(y);
     const double s0 = t[f0 * sz + a] + fr * (double(t[f0 * sz + c]) - t[f0 * sz + a]);
     const double s1 = t[f1 * sz + a] + fr * (double(t[f1 * sz + c]) - t[f1 * sz + a]);
-    const double g = k < 3 ? tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]) : 1;
-    return std::max(-1.0, std::min(1.0, (s0 + ff * (s1 - s0)) * g));
+    return s0 + ff * (s1 - s0);
+}
+
+double Engine::tableGain(int k) const {   // Wander/Heading/Hills are brought to full level at every position
+    if (k >= 3) return 1;
+    const OscTable* tab = tables_[k].get();
+    const int frames = tab->frames;
+    const double fp = shapeAt() * (frames - 1);
+    const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
+    const double ff = frames > 1 ? fp - f0 : 0;
+    const int f1 = frames > 1 ? f0 + 1 : f0;
+    return tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]);
+}
+
+double Engine::plainWave(int k, double ph) const {
+    if (!tables_[k]) return 0;
+    return std::max(-1.0, std::min(1.0, tableAt(k, ph) * tableGain(k)));
+}
+
+double Engine::waveValue(int k, double ph) const {
+    if (!tables_[k]) return 0;
+    const OscParams& o = p_.osc[size_t(k)];
+    const Warp wm = o.warpAmt > 0 ? o.warp : Warp::Off;
+    if (wm == Warp::Off) return plainWave(k, ph);
+    const double wa = o.warpAmt;
+    double mod = 0;
+    if (wm == Warp::FM || wm == Warp::Ring || wm == Warp::AM) {
+        const double at = shapeAt();
+        const double nph = ph - (k >= 3 ? at : 0), semis = o.oct * 12 + o.semi + o.fine / 100;   // where in the note's cycle
+        if (o.warpSrc == 6) mod = std::sin(2 * kPi * nph * std::pow(2.0, (p_.sub.oct * 12 - semis) / 12));
+        else {
+            const OscParams& s = p_.osc[size_t(o.warpSrc)];
+            const double r = std::pow(2.0, (s.oct * 12 + s.semi + s.fine / 100 - semis) / 12);
+            double y = nph * r + (o.warpSrc >= 3 ? at : 0);
+            y -= std::floor(y);
+            mod = plainWave(o.warpSrc, y);
+        }
+    }
+    double x = ph;
+    if (wm == Warp::Sync) { x *= 1 + 7 * wa; x -= std::floor(x); }
+    else if (wm == Warp::Bend) { const double e = 1 + 3 * wa; x = x < 0.5 ? 0.5 * std::pow(2 * x, e) : 1 - 0.5 * std::pow(2 - 2 * x, e); }
+    else if (wm == Warp::Quantize) { const double q = std::round(std::pow(2.0, 8 - 6 * wa)); x = std::floor(x * q) / q; }
+    else if (wm == Warp::FM) { x += wa * 1.5 * mod; x -= std::floor(x); }
+    double s = tableAt(k, x);
+    if (wm == Warp::Mirror && ph >= 0.5) s += wa * (-tableAt(k, 1 - ph) - s);
+    else if (wm == Warp::Ring) s += wa * (s * mod - s);
+    else if (wm == Warp::AM) s += wa * (s * (0.5 + 0.5 * mod) - s);
+    return std::max(-1.0, std::min(1.0, s * tableGain(k)));
 }
 
 double Engine::shapeValue(const LfoParams& L, double ph, double sh) const {

@@ -70,7 +70,7 @@ const merge = (base, over) => {
 };
 const curvesOf = (run) => {
   const b = W.bodyCurves(run.track, 512), f32 = (a) => (a ? Float32Array.from(a) : null);
-  return { body: b, curves: { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace), pwr: f32(b.pwr), grade: f32(b.grade) } };
+  return { body: b, curves: { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace), pwr: f32(b.pwr), grade: f32(b.grade), totalSecs: b.totalSecs || 0 } };
 };
 
 // ---- tables and curves ----------------------------------------------------------------------
@@ -121,6 +121,18 @@ custom("warp: FM, ring and AM, from oscillators on and off, and the sub", "lake-
   osc: [{ warp: "fm", warpAmt: 0.5, warpSrc: 1 }, { warp: "ring", warpAmt: 0.7, warpSrc: 6 }, { on: true, warp: "am", warpAmt: 0.9, warpSrc: 4 }, {}, {}, {}], sub: { level: 0.2, oct: -1 } }, phrase);
 custom("warp: FM from an oscillator that's off, while Position moves", "hiei", {
   lfo: [{ shape: "tri", rate: 1, dest: "pos", amt: 0.3 }, {}, {}, {}], osc: [{ warp: "fm", warpAmt: 0.9, warpSrc: 3 }, { warp: "sync", warpAmt: 1, uni: 3 }, {}, {}, {}, {}] }, phrase);
+custom("warped oscillator waves as LFOs (every warp, Position moving)", "eugene", {
+  lfo: [{ shape: "w0", rate: 2.2, dest: "cutoff", amt: 0.5 }, { shape: "w3", rate: 1.3, dest: "pitch", amt: 0.02, retrig: true },
+    { shape: "w2", rate: 3.1, dest: "pan", amt: 0.7 }, { shape: "tri", rate: 0.9, dest: "pos", amt: 0.3 }],
+  osc: [{ on: true, warp: "fm", warpAmt: 0.7, warpSrc: 4, semi: 7 }, { warp: "bend", warpAmt: 0.6 }, { warp: "ring", warpAmt: 0.8, warpSrc: 6 },
+    { on: true, level: 0.3, warp: "am", warpAmt: 0.6, warpSrc: 1 }, { warp: "sync", warpAmt: 0.5 }, {}], sub: { oct: -2 } }, phrase);
+custom("warped oscillator waves as LFOs (mirror, quantize, sync, bend)", "hiei", {
+  lfo: [{ shape: "w0", rate: 1.7, dest: "cutoff", amt: 0.4 }, { shape: "w1", rate: 2.4, dest: "pos", amt: 0.2 },
+    { shape: "w4", rate: 0.8, dest: "pitch", amt: 0.015, retrig: true }, { shape: "w5", rate: 1.9, dest: "vol", amt: 0.4 }],
+  osc: [{ on: true, warp: "mirror", warpAmt: 0.9 }, { warp: "quantize", warpAmt: 0.7 }, {}, {}, { warp: "sync", warpAmt: 0.8 }, { warp: "bend", warpAmt: 1 }] }, phrase);
+custom("LFOs over the activity's length (one free, one key-synced)", "cherry-blossom", {
+  lfo: [{ shape: "m:hr", sync: true, div: "Activity", dest: "cutoff", amt: 0.6 }, { shape: "w4", sync: true, div: "Activity", dest: "pitch", amt: 0.05, retrig: true },
+    { shape: "saw", sync: true, div: "1/8", dest: "pan", amt: 0.5 }, {}], osc: [{ on: true }, {}, {}, { on: true, level: 0.4 }, {}, {}] }, phrase);
 custom("power and grade as LFOs", "eugene", {
   lfo: [{ shape: "m:pwr", rate: 1.2, dest: "cutoff", amt: 0.35 }, { shape: "m:grade", rate: 0.8, dest: "pos", amt: 0.3, retrig: true }, {}, {}],
   osc: [{ on: true }, { on: true, level: 0.4 }, {}, {}, {}, {}] }, phrase);

@@ -9,6 +9,7 @@
   "use strict";
   const MIX = "How much of the effect you hear against the dry sound.";
   const SYNC_RATE = "How fast it cycles, as a note length at the project's tempo. Turn Sync off for a rate in Hz.";
+  const LFO_SYNC_RATE = "How fast it cycles, as a note length at the project's tempo, or all the way down, Activity: one cycle over the activity's moving time, as long as it took you. Turn Sync off for a rate in Hz.";
   const TIPS = {
     // The header
     "g.Position": "Where along the activity the section starts, from the start (0%) to the finish (100%), and the phase of the activity oscillators. Turn it while a note plays to travel the route.",
@@ -52,7 +53,7 @@
     "m.target": "What this envelope moves. Choose a macro to reach any knob through it.",
     // The LFOs
     "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the project's tempo.",
-    "l.RateSync": SYNC_RATE,
+    "l.RateSync": LFO_SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
     "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",

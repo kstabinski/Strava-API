@@ -165,7 +165,7 @@ int main() {
             e.setTables(tb.build(race, race.id, float(params.grain)));
             const auto b = bodyCurves(race, 512);
             e.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()},
-                                                                   {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}}));
+                                                                   {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}, b.totalSecs}));
             std::vector<float> direct, L(128), R(128);
             for (int blk = 0; blk < 320; ++blk) {
                 auto vel = [](float v) { return juce::MidiMessage::noteOn(1, 60, v).getFloatVelocity(); };   // MIDI's 7-bit velocity

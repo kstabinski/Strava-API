@@ -1,6 +1,6 @@
 /* Waverunner synth: builds the six oscillators' wavetables in a background thread.
 
-   Ingredient oscillators (Bend, Heading, Hills): 256 frames. Frame f is the stretch of road
+   Ingredient oscillators (Wander, Heading, Hills): 256 frames. Frame f is the stretch of road
    that starts f/255 of the way along the route (minus the grain), and is `grain` of the route
    long. Each frame is that stretch's ingredient, centered on 0 and squeezed into 2048 samples.
    Frames are scaled so the biggest frame in the run peaks at 1 (so a straight, flat stretch is

@@ -39,7 +39,7 @@
   const nameOf = (m) => names[m] || "Macro " + (m + 1);
 
   // ---- which parameter a knob is -------------------------------------------------------------
-  const OSC_NAMES = ["Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
+  const OSC_NAMES = ["Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
   const SIMPLE = {
     global: { Position: "pos", Grain: "grain", Glide: "glide", Master: "master", Analog: "analog" },
     osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width", Warp: "WarpAmt" },
@@ -96,6 +96,25 @@
     if (curve === 2) return 0.5 + 0.5 * Math.sign(x) * Math.sqrt(Math.abs(x) / mx);
     return (x - mn) / (mx - mn);
   };
+  const fromN = (id, n) => {
+    const [mn, mx, curve] = targets[id];
+    if (curve === 1) return mn * Math.pow(mx / mn, n);
+    if (curve === 2) { const s = 2 * n - 1; return Math.sign(s) * s * s * mx; }
+    return mn + n * (mx - mn);
+  };
+  // A parameter where the macros (with any LFO or mod envelope on them) have it now, as the
+  // engine plays it: the knob's place plus each macro's amount times its value, within the range.
+  function modulated(id, base) {
+    const a = amounts[id];
+    if (!a || !targets[id]) return base;
+    let sum = 0;
+    for (let m = 0; m < COUNT; m++) sum += now[m] * (a[m] || 0);
+    if (!sum) return base;
+    const [mn, mx] = targets[id];
+    return fromN(id, clamp(toN(id, clamp(base, Math.min(mn, mx), Math.max(mn, mx))) + sum, 0, 1));
+  }
+  // Something a macro drives may have moved: the page redraws what shows it (the wave pictures).
+  const changed = () => { if (typeof window.WaverunnerMacros.onChange === "function") window.WaverunnerMacros.onChange(); };
   function redraw(dial) {
     const id = dial.dataset.param, svg = dial.querySelector("svg");
     if (!svg) return;
@@ -232,7 +251,7 @@
       dot.setAttribute("cx", (24 + 23 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 23 * Math.sin(t)).toFixed(2));
       dial.setAttribute("aria-valuenow", v.toFixed(3)); dial.setAttribute("aria-valuetext", out.textContent);
     };
-    const put = (v) => { values[m] = clamp(v, 0, 1); now[m] = values[m]; show(); send({ type: "macro", i: m, value: values[m] }); redrawAll(); };
+    const put = (v) => { values[m] = clamp(v, 0, 1); now[m] = values[m]; show(); send({ type: "macro", i: m, value: values[m] }); redrawAll(); changed(); };
     let drag = null;
     dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: values[m] }; dial.focus(); e.preventDefault(); });
     dial.addEventListener("pointermove", (e) => { if (drag) put(drag.v + (drag.y - e.clientY) / (e.shiftKey ? 1000 : 180)); });
@@ -287,6 +306,7 @@
     amounts[id] = amounts[id] || [0, 0, 0, 0];
     amounts[id][assigning] = a;
     send({ type: "macroAmt", i: assigning, id, amt: a });
+    changed();
     const out = dial.closest(".knob").querySelector(".k-out");
     if (out) out.textContent = amountText(a);
     redraw(dial);
@@ -357,6 +377,7 @@
     // The patch (for the LFOs' and the mod envelope's targets and amounts) and the engine's state.
     live(patch, state) { if (patch) srcPatch = patch; if (state) srcState = state; drawSources(); if (patch) updateTags(); },
     drivenBy,
+    modulated,
     info(t) { targets = t || {}; mapKnobs(); },
     assignments(json) {
       amounts = {};
@@ -364,6 +385,7 @@
       try { list = JSON.parse(json); } catch (err) { list = []; }
       (Array.isArray(list) ? list : []).forEach((ts, m) => (ts || []).forEach((t) => { (amounts[t.id] = amounts[t.id] || [0, 0, 0, 0])[m] = t.amt; }));
       if (assigning < 0 || !adrag) redrawAll();
+      changed();
     },
     // The macro knobs' values, and the macros' values with any LFO or mod envelope on them.
     values(v, withMod) {
@@ -374,7 +396,7 @@
         if (knobs[m].dragging()) continue;
         if (Math.abs(values[m] - v[m]) > 1e-4 || Math.abs(now[m] - nowM) > 1e-4) { values[m] = v[m]; now[m] = nowM; knobs[m].show(); moved = true; }
       }
-      if (moved) redrawAll();
+      if (moved) { redrawAll(); changed(); }
     },
     // Names for the macros (from a preset, or the project): shown as their labels.
     names(list) {

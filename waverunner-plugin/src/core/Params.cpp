@@ -38,9 +38,10 @@ void choice(const Json& j, const char* k, E& v, const char* const (&list)[N], E 
     const int i = indexOf(list, x.asString());
     v = i >= 0 ? E(i) : fallback;
 }
-void divChoice(const Json& j, const char* k, int& v, int fallback) {
+void divChoice(const Json& j, const char* k, int& v, int fallback, bool activity = false) {
     const Json& x = j[k];
     if (!x.isString()) return;
+    if (activity && x.asString() == "Activity") { v = kDivActivity; return; }
     const int i = indexOf(kDivs, x.asString());
     v = i >= 0 ? i : fallback;
 }
@@ -58,7 +59,7 @@ const char* shapeName(Shape s) { return kShapes[int(s)]; }
 const char* filterName(FilterType f) { return kFilters[int(f)]; }
 const char* warpName(Warp w) { return kWarps[int(w)]; }
 const char* voicesName(VoiceMode v) { return kVoices[int(v)]; }
-const char* divName(int div) { return kDivs[std::clamp(div, 0, kNumDivs - 1)]; }
+const char* divName(int div) { return div == kDivActivity ? "Activity" : kDivs[std::clamp(div, 0, kNumDivs - 1)]; }
 double divBeats(int div) { return div >= 0 && div < kNumDivs ? kDivBeats[div] : 1; }
 
 Params Params::init() {
@@ -130,7 +131,7 @@ Params Params::fromJson(const Json& j, const Params& base) {
         choice(l, "dest", L.dest, kDests, Dest::None);
         num(l, "amt", L.amt);
         flag(l, "sync", L.sync);
-        divChoice(l, "div", L.div, 5);
+        divChoice(l, "div", L.div, 5, true);
         flag(l, "retrig", L.retrig);
     }
     double cap = p.cap;

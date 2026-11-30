@@ -62,6 +62,8 @@
     typedValues: true,  // double-click a knob's value to type one
     oscOrder: [0, 1, 2, 5, 3, 4],   // the cards as shown here: Latitude before Longitude (lists follow it)
     computerKeyboard: false,   // notes come only from the host (Ableton's own computer keyboard included)
+    // A parameter as the engine plays it, with the macros (and any LFO on them): the wave pictures use it.
+    modulated: (id, base) => (window.WaverunnerMacros ? window.WaverunnerMacros.modulated(id, base) : base),
     send(m) {
       if (m.type === "params") {
         const { cap, ...p } = m.p, edited = !wholePatch && lastPatch && JSON.stringify(p) !== JSON.stringify(lastPatch);
@@ -295,7 +297,7 @@
 
   // ---- the header map's marks ----------------------------------------------------------------
   // As in the explainer: the dot sits where the stretch starts (where the road oscillators start
-  // reading), and a dashed line joins the stretch's ends (what Bend and Heading are measured
+  // reading), and a dashed line joins the stretch's ends (what Wander and Heading are measured
   // against). Both are taken from the stretch the synth highlights, whenever it moves.
   const SVG = "http://www.w3.org/2000/svg";
   function markMap() {
@@ -1069,6 +1071,7 @@
       await load("macros.js");
       await load("tooltips.js");
       window.WaverunnerMacros.setSend(toPlugin);
+      window.WaverunnerMacros.onChange = () => { if (host.redraw) host.redraw(); };
       view3d.start();
       presetMacros.watch();   // before Undo's own listeners, so a save with new macros counts as a change
       undo.watch();

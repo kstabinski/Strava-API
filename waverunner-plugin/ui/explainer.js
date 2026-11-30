@@ -4,8 +4,8 @@
    site, and only while the panel is open:
 
      the map:           the whole route, the stretch Position and Grain pick, and the straight line
-                        from its start to its end that Bend and Heading are measured against;
-     Bend, Heading, Hills  that stretch measured exactly as the synth builds them;
+                        from its start to its end that Wander and Heading are measured against;
+     Wander, Heading, Hills  that stretch measured exactly as the synth builds them;
      Latitude, Longitude, Elevation  the whole run as one cycle, Position as a dashed line.
 
    It follows the synth: the run comes from "waverunner:run", Position and Grain (after modulation)
@@ -36,7 +36,7 @@
 
   // The map: the activity in 3D (route3d.js), framed on the section with some of the route either
   // side, the section lit and the dashed straight line from its start to its end, at their
-  // heights, that Bend, Heading and Hills are measured against. Drag to turn it; double-click puts
+  // heights, that Wander, Heading and Hills are measured against. Drag to turn it; double-click puts
   // it back.
   // Seen from higher than the header's view (the panel is tall); framed on the section until you
   // move the camera, then wherever you put it (Home frames the section again).
@@ -93,7 +93,7 @@
     el("text", { x: Wd - R, y: H - 5, "text-anchor": "end" }, svg).textContent = Math.round(xmax) + " m along";
   }
 
-  // Bend, Heading and Hills for the current stretch, measured exactly as the synth builds them.
+  // Wander, Heading and Hills for the current stretch, measured exactly as the synth builds them.
   function drawIngredients() {
     if (!run.raw) run.raw = W().resample(run.track.lat, run.track.lng, run.track.alt);
     const r = run.raw, n = r.n, [s0, s1] = stretch();

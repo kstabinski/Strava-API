@@ -18,7 +18,7 @@
   const store = HOST ? HOST.storage : { getItem: (k) => localStorage.getItem(k), setItem: (k, v) => localStorage.setItem(k, v) };
 
   const OSC = [
-    { name: "Bend", sub: "How far the route strays from the straight line", color: "--bend", file: "bend" },
+    { name: "Wander", sub: "How far the route strays from the straight line", color: "--bend", file: "bend" },
     { name: "Heading", sub: "Direction of travel, with the overall turn taken out", color: "--turn", file: "heading" },
     { name: "Hills", sub: "Height above or below a steady slope", color: "--hill", file: "hills" },
     { name: "Longitude", sub: "How far east or west, over the whole activity", color: "--lon", file: "longitude" },
@@ -29,7 +29,7 @@
   // A host with macros (the plugin) lets the LFOs and the mod envelope turn them too.
   if (HOST && HOST.macroDests) DESTS.push(["m1", "Macro 1"], ["m2", "Macro 2"], ["m3", "Macro 3"], ["m4", "Macro 4"]);
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
-    ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
+    ["w0", "Wander"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
     ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
   // Warp: how an oscillator's wave is bent (the engine's comments say how each works).
   const WARPS = [["off", "No warp"], ["sync", "Sync"], ["bend", "Bend"], ["mirror", "Mirror"], ["quantize", "Quantize"], ["fm", "FM"], ["ring", "Ring mod"], ["am", "AM"]];
@@ -38,6 +38,8 @@
     ["notch", "Notch 12"], ["comb", "Comb"], ["formant", "Formant"], ["off", "Off"]];
   const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];   // as in the engine: A E I O U
   const DIVS = ["4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"];
+  // An LFO can also take as long as the activity did: one cycle over its moving time.
+  const LFO_DIVS = ["Activity", ...DIVS];
   const VOICES = [["8", "8 voices"], ["6", "6 voices"], ["4", "4 voices"], ["mono", "Mono"], ["legato", "Legato"]];
   // The activity's own readings as LFO shapes: the whole activity, start to finish, as one cycle.
   // Grade (how steep) comes from the elevation, so every activity with elevation has it.
@@ -72,12 +74,12 @@
 
     // Chords first: keys, pads and stabs in the spirit of lo-fi, neo-soul, future beats and house.
     // The activity's metrics (heart rate, speed, grade) and its waves drift pitch, filter and level
-    // a little, slowly; Switchback Chords and Contour Keys move Position and read Bend, Heading and
+    // a little, slowly; Switchback Chords and Contour Keys move Position and read Wander, Heading and
     // Hills where it goes. "macros" is for the plugin: what each of its four macros drives (an
     // amount of each knob's travel), where it sits and its name. "activity" is the activity it was
     // made on, which the plugin switches to when the preset loads (unless you lock yours);
     // "category" groups the menu. The website uses neither: it loads the patch alone.
-    // Bright, saturated chords that scoop up into pitch and wobble like tape (heart rate drifts the pitch; Bend adds a flutter).
+    // Bright, saturated chords that scoop up into pitch and wobble like tape (heart rate drifts the pitch; Wander adds a flutter).
     "Tape Wobble": merge(INIT, {
       pos: 0.4, grain: 0.15, master: 0.403, analog: 0.35,
       fx: {dist: {on: true, drive: 0.45, tone: 0.75, mix: 0.55}, chorus: {on: true, rate: 0.45, depth: 0.45, mix: 0.3}, reverb: {on: true, size: 0.55, mix: 0.2}},
@@ -137,7 +139,7 @@
       lfo: [{shape: "m:hr", rate: 0.05, dest: "pitch", amt: 0.005}, {rate: 4.6, dest: "vol", amt: 0.06}, {shape: "m:grade", rate: 0.07, amt: 0.05}, {shape: "sine", rate: 4.6, amt: 0.15}],
       activity: "eugene", category: "Keys",
       macros: {map: [[{id: "analog", amt: 0.4}, {id: "noise", amt: 0.09}, {id: "lfo1Amt", amt: 0.0238}, {id: "chorusMix", amt: 0.25}], [{id: "lfo2Amt", amt: 0.1275}, {id: "lfo4Amt", amt: 0.1936}], [{id: "osc6Level", amt: 0.33}], []], values: [0.3, 0.25, 0.2, 0], names: ["Age", "Tremolo", "Bell", ""]} }),
-    // An LFO walks Position along the route while Bend and Heading, read where it walks, move the filter and the pitch: the movement changes shape as it goes.
+    // An LFO walks Position along the route while Wander and Heading, read where it walks, move the filter and the pitch: the movement changes shape as it goes.
     "Switchback Chords": merge(INIT, {
       pos: 0.4, master: 0.309, analog: 0.35, fx: {chorus: {on: true, rate: 0.4, mix: 0.35}, reverb: {on: true, mix: 0.24}},
       osc: [{level: 0.55, uni: 3, detune: 0.1, spread: 0.8}, {level: 0.5, uni: 2, detune: 0.07}, {}, {}, {}, {}],
@@ -156,7 +158,7 @@
       lfo: [{shape: "m:pace", rate: 0.03, amt: 0.25}, {shape: "w2", rate: 0.25, dest: "cutoff", amt: 0.08}, {shape: "w2", rate: 0.25, dest: "vol", amt: 0.05}, {shape: "m:hr", rate: 0.04, dest: "pitch", amt: 0.003}],
       activity: "nakasendo", category: "Keys",
       macros: {map: [[{id: "lfo2Amt", amt: 0.1086}, {id: "lfo3Amt", amt: 0.0753}, {id: "lfo1Amt", amt: 0.1036}], [{id: "cutoff", amt: 0.1326}, {id: "osc2Level", amt: 0.3}, {id: "osc3Level", amt: 0.25}], [], []], values: [0.3, 0.2, 0, 0], names: ["Terrain", "Tone", "", ""]} }),
-    // Bright, ringing chords through a comb filter that follows the notes; Bend's wave shimmers the comb.
+    // Bright, ringing chords through a comb filter that follows the notes; Wander's wave shimmers the comb.
     "Glass Steps": merge(INIT, {
       pos: 0.5, grain: 0.04, master: 0.823, analog: 0.25, fx: {chorus: {on: true, mix: 0.3}, delay: {on: true, mix: 0.16}, reverb: {on: true, size: 0.65}},
       osc: [{level: 0.5, uni: 2, detune: 0.05}, {level: 0.5}, {}, {}, {on: true, level: 0.25, oct: 1}, {}],
@@ -184,7 +186,7 @@
       lfo: [{shape: "m:hr", rate: 0.035, dest: "cutoff", amt: 0.2}, {shape: "w5", rate: 0.05, amt: 0.003}, {shape: "m:grade", rate: 0.06, dest: "vol", amt: 0.06}, {shape: "sine", rate: 0.17, amt: 0.15}],
       activity: "marine-corps", category: "Pads",
       macros: {map: [[{id: "cutoff", amt: 0.2039}, {id: "res", amt: 0.1}, {id: "drive", amt: 0.45}, {id: "osc2Level", amt: 0.35}], [{id: "lfo2Amt", amt: 0.0274}, {id: "analog", amt: 0.45}], [], [{id: "reverbMix", amt: 0.17}, {id: "reverbSize", amt: 0.1}]], values: [0.2, 0.3, 0, 0.3], names: ["Open", "Drift", "", "Space"]} }),
-    // A bouncy, gliding bass to sit under the chords: Bend's wave wobbles the filter in the shape of the route.
+    // A bouncy, gliding bass to sit under the chords: Wander's wave wobbles the filter in the shape of the route.
     "Rubber Bass": merge(INIT, {
       pos: 0.55, master: 1, analog: 0.3, glide: 0.05, voices: "legato", sub: {level: 0.5},
       osc: [{level: 1, oct: -1}, {level: 0.8, oct: -1, uni: 2, detune: 0.05}, {}, {}, {}, {}],
@@ -208,7 +210,7 @@
   function sanitize(x) {
     const o = clean(x, INIT);
     const fix = (obj, key, list) => { if (!list.includes(obj[key])) obj[key] = list[0] === "none" ? "none" : list.includes(INIT[key]) ? INIT[key] : list[0]; };
-    o.lfo.forEach((L, i) => { if (!ENUMS.dest.includes(L.dest)) L.dest = "none"; if (!ENUMS.shape.includes(L.shape)) L.shape = "sine"; if (!DIVS.includes(L.div)) L.div = "1/4"; });
+    o.lfo.forEach((L, i) => { if (!ENUMS.dest.includes(L.dest)) L.dest = "none"; if (!ENUMS.shape.includes(L.shape)) L.shape = "sine"; if (!LFO_DIVS.includes(L.div)) L.div = "1/4"; });
     if (!ENUMS.dest.includes(o.env2.dest)) o.env2.dest = "none";
     if (!ENUMS.dest.includes(o.env3.dest)) o.env3.dest = "none";
     if (!ENUMS.type.includes(o.filter.type)) o.filter.type = "lp24";
@@ -510,6 +512,7 @@
     input.addEventListener("blur", () => finish("blur"));
   }
   if (HOST) HOST.editValue = editValue;
+  if (HOST) HOST.redraw = () => scheduleDraw();   // something the pictures show moved (a macro on Warp)
 
   // ---- build -------------------------------------------------------------------------
   let onChange = null;
@@ -645,7 +648,7 @@
       lfoViz[i] = { svg: g, L, redraw };
       redraw();
       kk.append(
-        L.sync ? divKnob("Rate", () => L.div, (v) => { L.div = v; }, "1/4")
+        L.sync ? divKnob("Rate", () => L.div, (v) => { L.div = v; }, "1/4", LFO_DIVS)
           : knob({ label: "Rate", min: 0.01, max: 20, log: true, def: INIT.lfo[i].rate, get: () => L.rate, set: (v) => { L.rate = v; }, fmt: lfoHz }),
         knob({ label: "Amount", min: -1, max: 1, bipolar: true, sq: true, def: 0, get: () => L.amt, set: (v) => { L.amt = v; redraw(); }, fmt: amtFmt(() => L.dest) }),
       );
@@ -702,9 +705,9 @@
     scheduleDraw();
   }
   // A knob that steps through tempo divisions (4 bars ... 1/16T).
-  const divKnob = (label, get, set, def) => knob({ label, min: 0, max: DIVS.length - 1, step: 1, def: DIVS.indexOf(def),
-    get: () => Math.max(0, DIVS.indexOf(get())), set: (v) => set(DIVS[v]), fmt: (x) => DIVS[x],
-    read: (t, shown, raw) => { const k = (d) => d.toLowerCase().replace(/\s+/g, ""), i = DIVS.findIndex((d) => k(d) === k(raw)); return i < 0 ? [] : [i]; } });
+  const divKnob = (label, get, set, def, list = DIVS) => knob({ label, min: 0, max: list.length - 1, step: 1, def: list.indexOf(def),
+    get: () => Math.max(0, list.indexOf(get())), set: (v) => set(list[v]), fmt: (x) => list[x],
+    read: (t, shown, raw) => { const k = (d) => d.toLowerCase().replace(/\s+/g, ""), i = list.findIndex((d) => k(d) === k(raw)); return i < 0 ? [] : [i]; } });
 
   // Metric shapes say when the run doesn't have that reading.
   function metricLabels() {
@@ -773,10 +776,12 @@
     return wave;
   }
   const readCycle = (wave, x) => { const n = wave.length, y = (((x % 1) + 1) % 1) * n, a = Math.floor(y) % n, f = y - Math.floor(y); return wave[a] + f * (wave[(a + 1) % n] - wave[a]); };
+  // The Warp amount as it plays: in the plugin, the macros (and any LFO on them) move it too.
+  const warpAmtOf = (k, o) => (HOST && HOST.modulated ? HOST.modulated("osc" + (k + 1) + "WarpAmt", o.warpAmt) : o.warpAmt);
   function warpedWave(k, o, pos) {
-    const plain = previewAt(k, pos), wm = o.warpAmt > 0 ? o.warp || "off" : "off";
+    const wa = warpAmtOf(k, o), plain = previewAt(k, pos), wm = wa > 0 ? o.warp || "off" : "off";
     if (wm === "off") return plain;
-    const wa = o.warpAmt, N = 512, off = k >= 3 ? pos : 0;
+    const N = 512, off = k >= 3 ? pos : 0;
     const syncR = 1 + 7 * wa, bendE = 1 + 3 * wa, qN = Math.round(Math.pow(2, 8 - 6 * wa));
     let mod = null;
     if (WARP_FROM(wm)) {
@@ -830,16 +835,16 @@
   const waveK = (shape) => (shape && shape.length === 2 && shape[0] === "w" ? +shape[1] : -1);
   const metricK = (shape) => (shape && shape.startsWith("m:") ? shape.slice(2) : null);
   const metricAt = (k, ph) => { const c = curves && curves[k]; if (!c) return 0; const n = c.length - 1, f = Math.min(n, Math.max(0, ph * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i; return (c[i] + t * (c[i + 1] - c[i])) * 2 - 1; };
-  // An oscillator's wave at the current position, as drawn in its display (128 points per cycle).
+  // An oscillator's wave at the current position, as drawn in its display: with its Warp, as the
+  // engine plays it as an LFO shape. Worked out once per position and setting, then read from.
+  const waveCache = [];
   function waveAt(k, ph) {
     if (!previews) return 0;
-    const pv = previews[k], n = 128, pos = engine.node && voicesOn ? shownPos : P.pos;
-    const x = ph * n, a = Math.floor(x) % n, fr = x - Math.floor(x), c = (a + 1) % n;
-    let f0 = 0, t = 0, g = 1;
-    if (pv.frames > 1) { const fp = pos * (pv.frames - 1); f0 = Math.min(Math.floor(fp), pv.frames - 2); t = fp - f0; g = pv.gain[f0] + t * (pv.gain[f0 + 1] - pv.gain[f0]); }
-    const f1 = pv.frames > 1 ? f0 + 1 : f0, w = pv.wave;
-    const s0 = w[f0 * n + a] + fr * (w[f0 * n + c] - w[f0 * n + a]), s1 = w[f1 * n + a] + fr * (w[f1 * n + c] - w[f1 * n + a]);
-    return Math.max(-1, Math.min(1, (s0 + t * (s1 - s0)) * g));
+    const pos = engine.node && voicesOn ? shownPos : P.pos, o = P.osc[k], s = P.osc[o.warpSrc] || P.sub;
+    const key = [pos, warpAmtOf(k, o), o.warp, o.warpSrc, o.oct, o.semi, o.fine, s.oct, s.semi, s.fine, P.sub.oct].join("|");
+    let c = waveCache[k];
+    if (!c || c.key !== key || c.pv !== previews) c = waveCache[k] = { key, pv: previews, wave: warpedWave(k, o, pos) };
+    return Math.max(-1, Math.min(1, readCycle(c.wave, ph)));
   }
   const lfoAt = (shape, ph, sh) => metricK(shape) ? metricAt(metricK(shape), ph) : waveK(shape) >= 0 ? waveAt(waveK(shape), ph) : shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
     : shape === "sh" ? (sh ?? SH_STEPS[Math.min(7, Math.floor(ph * 8))]) : Math.sin(2 * Math.PI * ph);
@@ -1219,7 +1224,7 @@
     // Heart rate, cadence and pace over the run (by distance), for the metric LFO shapes.
     if (!r.body) r.body = W.bodyCurves(r.track, 512);
     const b = r.body, f32 = (a) => (a ? Float32Array.from(a) : null);
-    curves = { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace), pwr: f32(b.pwr), grade: f32(b.grade) };
+    curves = { hr: f32(b.hr), cad: f32(b.cad), pace: f32(b.pace), pwr: f32(b.pwr), grade: f32(b.grade), totalSecs: b.totalSecs || 0 };
     sendCurves();
     metricLabels();
     lfoViz.forEach((v) => { if (v && metricK(v.L.shape)) v.redraw(); });

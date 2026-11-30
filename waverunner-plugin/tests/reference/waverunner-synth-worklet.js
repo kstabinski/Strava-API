@@ -9,7 +9,7 @@
    Analog: every oscillator and unison voice gets its own small fixed tuning error per note
    and a slow random pitch drift, and each voice's filter cutoff is off by a little.
 
-   LFO shapes include the run itself: Bend/Heading/Hills/Longitude/Elevation/Latitude waves,
+   LFO shapes include the run itself: Wander/Heading/Hills/Longitude/Elevation/Latitude waves,
    and the run's heart rate, cadence and pace from start to finish as one cycle.
    Tables arrive from waverunner-tables.js already band-limited. */
 
@@ -60,7 +60,9 @@ function lfoValue(shape, ph, sh) {
     default: return Math.sin(2 * Math.PI * ph);
   }
 }
-const lfoRate = (L, bpm) => (L.sync ? bpm / 60 / (DIV_BEATS[L.div] || 1) : L.rate);
+// Synced: a note value at the tempo, or "Activity", one cycle over the activity's moving time
+// (an activity without times keeps the free rate).
+const lfoRate = (L, bpm, secs) => (!L.sync ? L.rate : L.div === "Activity" ? (secs > 0 ? 1 / secs : L.rate) : bpm / 60 / (DIV_BEATS[L.div] || 1));
 const lookup = (arr, x) => { const n = arr.length - 1, f = Math.min(n, Math.max(0, x * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i; return arr[i] + t * (arr[i + 1] - arr[i]); };
 
 // ---- effects ----------------------------------------------------------------------------------
@@ -107,21 +109,59 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => this.onMessage(data);
   }
 
-  // An oscillator's wave used as an LFO shape: Bend/Heading/Hills at the current position
+  // An oscillator's wave used as an LFO shape: Wander/Heading/Hills at the current position
   // (brought to full level), Longitude/Elevation/Latitude as their whole-run cycle. The position is
   // where the sound is (the last block's, with any LFO, envelope or mod wheel on Position), so a
-  // section wave changes shape as Position moves.
-  waveValue(k, ph) {
-    const tab = this.tables[k];
-    if (!tab) return 0;
-    const l = 3, sz = SIZE >> l, t = tab.levels[l];
+  // section wave changes shape as Position moves. The oscillator's Warp shapes it too, as its
+  // picture shows: one cycle of the table, warped, with an FM, ring or AM source at its pitch
+  // relative to this oscillator, starting together.
+  tableAt(k, x) {   // the table's wave at x (0..1) and the position, before its level
+    const tab = this.tables[k], l = 3, sz = SIZE >> l, t = tab.levels[l];
     const fp = Math.min(1, Math.max(0, this.shapePos >= 0 ? this.shapePos : this.pos)) * (tab.frames - 1);
     const f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0, f1 = tab.frames > 1 ? f0 + 1 : f0;
-    const x = ph * sz, a = Math.floor(x) % sz, fr = x - Math.floor(x), c = (a + 1) % sz;
+    const y = x * sz, a = Math.floor(y) % sz, fr = y - Math.floor(y), c = (a + 1) % sz;
     const s0 = t[f0 * sz + a] + fr * (t[f0 * sz + c] - t[f0 * sz + a]);
     const s1 = t[f1 * sz + a] + fr * (t[f1 * sz + c] - t[f1 * sz + a]);
-    const g = k < 3 ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1;
-    return Math.max(-1, Math.min(1, (s0 + ff * (s1 - s0)) * g));
+    return s0 + ff * (s1 - s0);
+  }
+  tableGain(k) {   // Wander/Heading/Hills are brought to full level at every position
+    const tab = this.tables[k];
+    if (k >= 3) return 1;
+    const fp = Math.min(1, Math.max(0, this.shapePos >= 0 ? this.shapePos : this.pos)) * (tab.frames - 1);
+    const f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0, f1 = tab.frames > 1 ? f0 + 1 : f0;
+    return tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]);
+  }
+  plainWave(k, ph) {
+    if (!this.tables[k]) return 0;
+    return Math.max(-1, Math.min(1, this.tableAt(k, ph) * this.tableGain(k)));
+  }
+  waveValue(k, ph) {
+    if (!this.tables[k]) return 0;
+    const p = this.p, o = p && p.osc[k];
+    const wm = o && o.warpAmt > 0 ? o.warp || "off" : "off";
+    if (wm === "off") return this.plainWave(k, ph);
+    const wa = o.warpAmt;
+    let mod = 0;
+    if (wm === "fm" || wm === "ring" || wm === "am") {
+      const at = Math.min(1, Math.max(0, this.shapePos >= 0 ? this.shapePos : this.pos));
+      const nph = ph - (k >= 3 ? at : 0), semis = o.oct * 12 + o.semi + o.fine / 100;   // where in the note's cycle
+      if (o.warpSrc === 6) mod = Math.sin(2 * Math.PI * nph * Math.pow(2, (p.sub.oct * 12 - semis) / 12));
+      else {
+        const s = p.osc[o.warpSrc], r = Math.pow(2, (s.oct * 12 + s.semi + s.fine / 100 - semis) / 12);
+        let y = nph * r + (o.warpSrc >= 3 ? at : 0); y -= Math.floor(y);
+        mod = this.plainWave(o.warpSrc, y);
+      }
+    }
+    let x = ph;
+    if (wm === "sync") { x *= 1 + 7 * wa; x -= Math.floor(x); }
+    else if (wm === "bend") { const e = 1 + 3 * wa; x = x < 0.5 ? 0.5 * Math.pow(2 * x, e) : 1 - 0.5 * Math.pow(2 - 2 * x, e); }
+    else if (wm === "quantize") { const q = Math.round(Math.pow(2, 8 - 6 * wa)); x = Math.floor(x * q) / q; }
+    else if (wm === "fm") { x += wa * 1.5 * mod; x -= Math.floor(x); }
+    let s = this.tableAt(k, x);
+    if (wm === "mirror" && ph >= 0.5) s += wa * (-this.tableAt(k, 1 - ph) - s);
+    else if (wm === "ring") s += wa * (s * mod - s);
+    else if (wm === "am") s += wa * (s * (0.5 + 0.5 * mod) - s);
+    return Math.max(-1, Math.min(1, s * this.tableGain(k)));
   }
   shapeValue(L, ph, sh) {
     const k = L.shape.length === 2 && L.shape[0] === "w" ? +L.shape[1] : -1;
@@ -205,7 +245,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
   process(inputs, outputs) {
     const out = outputs[0], L = out[0], R = out[1] || out[0], N = L.length, p = this.p;
     if (!p) return true;
-    const blockSec = N / sampleRate, bpm = p.bpm || 120;
+    const blockSec = N / sampleRate, bpm = p.bpm || 120, actSecs = (this.curves && this.curves.totalSecs) || 0;
 
     // Smooth Position (about 20 ms) so turning it doesn't zipper.
     this.pos += (p.pos - this.pos) * (1 - Math.exp(-blockSec / 0.02));
@@ -215,7 +255,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     p.lfo.forEach((Lf, i) => {
       if (Lf.retrig) return;
       const prev = this.lfoPh[i];
-      this.lfoPh[i] = (prev + lfoRate(Lf, bpm) * blockSec) % 1;
+      this.lfoPh[i] = (prev + lfoRate(Lf, bpm, actSecs) * blockSec) % 1;
       if (this.lfoPh[i] < prev) this.lfoSH[i] = Math.random() * 2 - 1;
       if (Lf.dest !== "none" && Lf.amt) globalMod[Lf.dest] += Lf.amt * this.shapeValue(Lf, this.lfoPh[i], this.lfoSH[i]);
     });
@@ -245,7 +285,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       p.lfo.forEach((Lf, i) => {
         if (!Lf.retrig) return;
         const prev = v.lfoPh[i];
-        v.lfoPh[i] = (prev + lfoRate(Lf, bpm) * blockSec) % 1;
+        v.lfoPh[i] = (prev + lfoRate(Lf, bpm, actSecs) * blockSec) % 1;
         if (v.lfoPh[i] < prev) v.lfoSH[i] = Math.random() * 2 - 1;
         if (Lf.dest !== "none" && Lf.amt) mod[Lf.dest] += Lf.amt * this.shapeValue(Lf, v.lfoPh[i], v.lfoSH[i]);
       });

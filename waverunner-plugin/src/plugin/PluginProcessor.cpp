@@ -92,7 +92,7 @@ public:
                 if (version != curvesVersion_ || !curves_) {
                     const auto b = bodyCurves(*r.track, 512);
                     curves_ = std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()},
-                                                                         {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}});
+                                                                         {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}, b.totalSecs});
                     curvesVersion_ = version;
                 }
                 p.curves = curves_;
