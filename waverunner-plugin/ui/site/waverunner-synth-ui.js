@@ -31,6 +31,9 @@
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Bend"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
     ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
+  // Warp: how an oscillator's wave is bent (the engine's comments say how each works).
+  const WARPS = [["off", "No warp"], ["sync", "Sync"], ["bend", "Bend"], ["mirror", "Mirror"], ["quantize", "Quantize"], ["fm", "FM"], ["ring", "Ring mod"], ["am", "AM"]];
+  const WARP_FROM = (w) => w === "fm" || w === "ring" || w === "am";   // these use another oscillator
   const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"],
     ["notch", "Notch 12"], ["comb", "Comb"], ["formant", "Formant"], ["off", "Off"]];
   const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];   // as in the engine: A E I O U
@@ -45,7 +48,7 @@
   const LOW_POWER = (navigator.hardwareConcurrency || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
 
   // ---- patch ---------------------------------------------------------------
-  const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, ...x });
+  const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, warp: "off", warpAmt: 0, warpSrc: 1, ...x });
   const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt, sync: false, div: "1/4", retrig: false });
   const INIT = {
     pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, voices: "8", vel: { amp: 0.75, cut: 0 },
@@ -193,7 +196,8 @@
   };
   // Anything loaded from the browser or a shared link is checked against the Init patch's shape:
   // numbers must be finite, switches true/false, and choices from the known lists.
-  const ENUMS = { dest: DESTS.map((d) => d[0]), shape: SHAPES.map((d) => d[0]), type: FILTERS.map((d) => d[0]), div: DIVS, voices: VOICES.map((d) => d[0]) };
+  INIT.osc.forEach((o, k) => { o.warpSrc = (k + 1) % 6; });   // Warp's source: the next oscillator along
+  const ENUMS = { warp: WARPS.map((d) => d[0]), dest: DESTS.map((d) => d[0]), shape: SHAPES.map((d) => d[0]), type: FILTERS.map((d) => d[0]), div: DIVS, voices: VOICES.map((d) => d[0]) };
   function clean(x, ref) {
     if (Array.isArray(ref)) return ref.map((r, i) => clean(Array.isArray(x) ? x[i] : undefined, r));
     if (ref && typeof ref === "object") { const o = {}; for (const k in ref) o[k] = clean(x && typeof x === "object" ? x[k] : undefined, ref[k]); return o; }
@@ -208,6 +212,11 @@
     if (!ENUMS.dest.includes(o.env2.dest)) o.env2.dest = "none";
     if (!ENUMS.dest.includes(o.env3.dest)) o.env3.dest = "none";
     if (!ENUMS.type.includes(o.filter.type)) o.filter.type = "lp24";
+    o.osc.forEach((c, k) => {
+      if (!ENUMS.warp.includes(c.warp)) c.warp = "off";
+      c.warpAmt = Math.min(1, Math.max(0, c.warpAmt));
+      c.warpSrc = Math.min(6, Math.max(0, Math.round(c.warpSrc)));
+    });
     if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
     fix(o, "voices", ENUMS.voices);
     o.osc.forEach((c) => { c.uni = Math.max(1, Math.min(8, Math.round(c.uni))); });
@@ -373,6 +382,34 @@
     return wrap;
   }
 
+  // The Warp knob: its amount, with its kind as a menu where its name would be. FM, Ring mod and AM
+  // take another oscillator (or the sub): the menu lists them by source ("FM from Heading").
+  function warpKnob(o, O, b) {
+    const k = b("Warp", "warpAmt", { min: 0, max: 1, fmt: pct, def: 0 });
+    k.classList.add("warp");
+    const sel = document.createElement("select");
+    sel.className = "warp-sel"; sel.setAttribute("aria-label", `${O.name} warp`);
+    const opt = (parent, value, text) => { const e = document.createElement("option"); e.value = value; e.textContent = text; parent.appendChild(e); };
+    for (const [w, t] of WARPS) if (!WARP_FROM(w)) opt(sel, w, t);
+    for (const [w, t] of WARPS) if (WARP_FROM(w)) {
+      const g = document.createElement("optgroup"); g.label = t;
+      [...OSC.map((x) => x.name), "Sub"].forEach((name, i) => opt(g, `${w}:${i}`, `${t} from ${name}`));
+      sel.appendChild(g);
+    }
+    sel.value = WARP_FROM(o.warp) ? `${o.warp}:${o.warpSrc}` : o.warp;
+    // Shown: a short face ("WARP" when off, else its kind); the menu over it, clear, opens the whole list.
+    const face = document.createElement("span"); face.className = "warp-face"; face.setAttribute("aria-hidden", "true");
+    const SHORT = { off: "Warp", sync: "Sync", bend: "Bend", mirror: "Mirror", quantize: "Quant", fm: "FM", ring: "Ring", am: "AM" };
+    const show = () => { face.textContent = SHORT[o.warp] || "Warp"; k.dataset.warp = o.warp; sel.title = sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : ""; };
+    sel.addEventListener("change", () => { const [w, src] = sel.value.split(":"); o.warp = w; if (src !== undefined) o.warpSrc = +src; show(); changed(); });
+    // The menu takes the name's place; the name stays, for screen readers and tooltips.
+    const lab = k.querySelector(".k-label");
+    const holder = document.createElement("span"); holder.className = "warp-pick";
+    lab.classList.add("sr-label"); lab.after(holder); holder.append(face, sel);
+    show();
+    return k;
+  }
+
   const select = (label, options, get, set) => {
     const wrap = document.createElement("label"); wrap.className = "pick";
     const span = document.createElement("span"); span.className = "k-label"; span.textContent = label;
@@ -524,6 +561,7 @@
       const sub = document.createElement("span"); sub.className = "osc-sub"; sub.textContent = O.sub;
       head.append(pow, sub);
       sub.title = O.sub;
+
       const cv = document.createElement("canvas"); cv.className = "scope"; cv.setAttribute("role", "img");
       cv.setAttribute("aria-label", `${O.name} wave at the current position`);
       scopes.push({ cv, k });
@@ -538,6 +576,7 @@
         b("Uni", "uni", { min: 1, max: 8, step: 1, fmt: int, def: 1 }),
         b("Detune", "detune", { min: 0, max: 1, fmt: pct }),
         b("Width", "spread", { min: 0, max: 1, fmt: pct }),
+        warpKnob(o, O, b),
       );
       c.append(head, cv, kn);
       oscBox.appendChild(c);
@@ -691,7 +730,7 @@
     for (const { cv, k } of scopes) {
       const w = cv.clientWidth, h = cv.clientHeight;
       if (!w) continue;
-      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
       const css = getComputedStyle(cv);
       g.strokeStyle = css.getPropertyValue("--grid-line").trim() || "#241a13"; g.lineWidth = 1;

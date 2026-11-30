@@ -124,11 +124,20 @@ int main() {
             CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
         }
         // Every patch field except BPM: the project's tempo sets that.
-        CHECK(ParamTable::get().defs().size() == 134, "expected 134 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 139, "expected 139 host parameters (the patch's, 4 macros and the effects' order), got %d", p->getParameters().size());
+        CHECK(ParamTable::get().defs().size() == 152, "expected 152 patch parameters (134, and Warp's 18), got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 157, "expected 157 host parameters (the patch's 134, 4 macros, the effects' order, then Warp's 18), got %d", p->getParameters().size());
         CHECK(p->getParameters()[138]->getName(30) == "Effects order" && p->getParameters()[138]->getCurrentValueAsText() == "Distortion > Chorus > Delay > Reverb",
-              "the effects' order comes last, as the website runs them: %s", p->getParameters()[138]->getCurrentValueAsText().toRawUTF8());
+              "the effects' order comes after the macros, where it always was: %s", p->getParameters()[138]->getCurrentValueAsText().toRawUTF8());
         CHECK(p->getParameters()[134]->getName(20) == "Macro 1" && p->getParameters()[137]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
+        // Warp came later: its parameters come after the macros and the effects order, so nothing before moved.
+        auto* warp1 = p->state().getParameter("osc1Warp");
+        CHECK(warp1 && warp1->getParameterIndex() > 138 && warp1->getNumSteps() == 8 && p->state().getParameter("osc6WarpSrc") && p->state().getParameter("osc3WarpAmt"),
+              "the Warp parameters come last (osc1Warp at %d)", warp1 ? warp1->getParameterIndex() : -1);
+        Params w = Params::init();
+        w.osc[2].warp = Warp::Ring; w.osc[2].warpAmt = 0.4; w.osc[2].warpSrc = 6;
+        const Params back = Params::fromJson(w.toJson(), Params::init());
+        CHECK(back.osc[2].warp == Warp::Ring && std::abs(back.osc[2].warpAmt - 0.4) < 1e-12 && back.osc[2].warpSrc == 6 && back.osc[0].warpSrc == 1,
+              "a warp survives the patch's JSON (and each oscillator's source starts at the next one along)");
         CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
 
@@ -675,8 +684,8 @@ int main() {
         sent.clear();
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
-              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 72,
-              "ready: the 72 knobs a macro can drive (as tests/ui/macro_targets.js lists them)");
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 78 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
+              "ready: the 78 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
         const int m3 = p->state().getParameter("macro3")->getParameterIndex();
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));

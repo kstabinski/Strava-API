@@ -58,7 +58,10 @@
     "fine": 0,
     "uni": 1,
     "detune": 0.2,
-    "spread": 0.5
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    },
    {
     "on": true,
@@ -69,7 +72,10 @@
     "fine": 0,
     "uni": 3,
     "detune": 0.15,
-    "spread": 0.5
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    },
    {
     "on": false,
@@ -80,7 +86,10 @@
     "fine": 0,
     "uni": 1,
     "detune": 0.2,
-    "spread": 0.5
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    },
    {
     "on": false,
@@ -91,7 +100,10 @@
     "fine": 0,
     "uni": 1,
     "detune": 0.2,
-    "spread": 0.5
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    },
    {
     "on": false,
@@ -102,7 +114,10 @@
     "fine": 0,
     "uni": 1,
     "detune": 0.2,
-    "spread": 0.5
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    },
    {
     "on": false,
@@ -113,7 +128,10 @@
     "fine": 0,
     "uni": 1,
     "detune": 0.2,
-    "spread": 0.5
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    }
   ],
   "filter": {
@@ -246,7 +264,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -257,7 +278,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.15,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -268,7 +292,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -279,7 +306,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -290,7 +320,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -301,7 +334,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -434,7 +470,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.12,
-      "spread": 0.7
+      "spread": 0.7,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -445,7 +484,10 @@
       "fine": 0,
       "uni": 4,
       "detune": 0.1,
-      "spread": 0.85
+      "spread": 0.85,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -456,7 +498,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -467,7 +512,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -478,7 +526,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.08,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -489,7 +540,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -700,7 +754,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.08,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -711,7 +768,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.07,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -722,7 +782,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -733,7 +796,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -744,7 +810,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -755,7 +824,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -951,7 +1023,10 @@
       "fine": 0,
       "uni": 6,
       "detune": 0.3,
-      "spread": 1
+      "spread": 1,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -962,7 +1037,10 @@
       "fine": 0,
       "uni": 6,
       "detune": 0.25,
-      "spread": 1
+      "spread": 1,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -973,7 +1051,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -984,7 +1065,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -995,7 +1079,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.3,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1006,7 +1093,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -1204,7 +1294,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.06,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -1215,7 +1308,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.05,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1226,7 +1322,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1237,7 +1336,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1248,7 +1350,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1259,7 +1364,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -1447,7 +1555,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -1458,7 +1569,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.05,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1469,7 +1583,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1480,7 +1597,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -1491,7 +1611,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1502,7 +1625,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -1677,7 +1803,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1688,7 +1817,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.15,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1699,7 +1831,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1710,7 +1845,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1721,7 +1859,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -1732,7 +1873,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -1920,7 +2064,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.1,
-      "spread": 0.8
+      "spread": 0.8,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -1931,7 +2078,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.07,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1942,7 +2092,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1953,7 +2106,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1964,7 +2120,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -1975,7 +2134,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -2159,7 +2321,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2170,7 +2335,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.06,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2181,7 +2349,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2192,7 +2363,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2203,7 +2377,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2214,7 +2391,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -2397,7 +2577,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.05,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2408,7 +2591,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.15,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2419,7 +2605,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2430,7 +2619,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2441,7 +2633,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2452,7 +2647,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -2638,7 +2836,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2649,7 +2850,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.15,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2660,7 +2864,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2671,7 +2878,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2682,7 +2892,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2693,7 +2906,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -2885,7 +3101,10 @@
       "fine": 0,
       "uni": 5,
       "detune": 0.25,
-      "spread": 0.9
+      "spread": 0.9,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2896,7 +3115,10 @@
       "fine": 0,
       "uni": 3,
       "detune": 0.18,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2907,7 +3129,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2918,7 +3143,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -2929,7 +3157,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -2940,7 +3171,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {
@@ -3134,7 +3368,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": true,
@@ -3145,7 +3382,10 @@
       "fine": 0,
       "uni": 2,
       "detune": 0.05,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -3156,7 +3396,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -3167,7 +3410,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -3178,7 +3424,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      },
      {
       "on": false,
@@ -3189,7 +3438,10 @@
       "fine": 0,
       "uni": 1,
       "detune": 0.2,
-      "spread": 0.5
+      "spread": 0.5,
+      "warp": "off",
+      "warpAmt": 0,
+      "warpSrc": 1
      }
     ],
     "filter": {

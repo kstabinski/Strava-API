@@ -11,6 +11,7 @@ const char* const kDests[] = {"none", "pos", "cutoff", "res", "pitch", "vol", "p
 const char* const kShapes[] = {"sine", "tri", "saw", "square", "sh", "w0", "w1", "w2", "w3", "w4", "w5", "m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"};
 const char* const kFilters[] = {"ladder", "lp24", "lp12", "hp12", "bp12", "off", "notch", "comb", "formant"};
 const char* const kVoices[] = {"8", "6", "4", "mono", "legato"};
+const char* const kWarps[] = {"off", "sync", "bend", "mirror", "quantize", "fm", "ring", "am"};
 const char* const kDivs[kNumDivs] = {"4 bars", "2 bars", "1 bar", "1/2", "1/4D", "1/4", "1/4T", "1/8D", "1/8", "1/8T", "1/16", "1/16T"};
 const double kDivBeats[kNumDivs] = {16, 8, 4, 2, 1.5, 1, 2.0 / 3, 0.75, 0.5, 1.0 / 3, 0.25, 1.0 / 6};
 
@@ -55,6 +56,7 @@ Json envJson(const EnvParams& e) {
 const char* destName(Dest d) { return kDests[int(d)]; }
 const char* shapeName(Shape s) { return kShapes[int(s)]; }
 const char* filterName(FilterType f) { return kFilters[int(f)]; }
+const char* warpName(Warp w) { return kWarps[int(w)]; }
 const char* voicesName(VoiceMode v) { return kVoices[int(v)]; }
 const char* divName(int div) { return kDivs[std::clamp(div, 0, kNumDivs - 1)]; }
 double divBeats(int div) { return div >= 0 && div < kNumDivs ? kDivBeats[div] : 1; }
@@ -65,6 +67,7 @@ Params Params::init() {
     p.osc = {osc(true, 0.8), osc(true, 0.45), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)};
     p.osc[1].uni = 3;
     p.osc[1].detune = 0.15;
+    for (int k = 0; k < 6; ++k) p.osc[k].warpSrc = (k + 1) % 6;   // the next oscillator along
     p.env2.a = 0.01; p.env2.d = 0.6; p.env2.s = 0.2; p.env2.r = 0.5;
     p.env3.a = 0.001; p.env3.d = 0.3; p.env3.s = 0; p.env3.r = 0.3; p.env3.dest = Dest::None; p.env3.amt = 0;
     auto lfo = [](Shape s, double rate, Dest d) { LfoParams l; l.shape = s; l.rate = rate; l.dest = d; return l; };
@@ -102,6 +105,12 @@ Params Params::fromJson(const Json& j, const Params& base) {
         num(o, "uni", uni);
         c.uni = std::clamp(int(std::floor(uni + 0.5)), 1, 8);
         num(o, "detune", c.detune); num(o, "spread", c.spread);
+        choice(o, "warp", c.warp, kWarps, Warp::Off);
+        num(o, "warpAmt", c.warpAmt);
+        c.warpAmt = std::clamp(c.warpAmt, 0.0, 1.0);
+        double src = c.warpSrc;
+        num(o, "warpSrc", src);
+        c.warpSrc = std::clamp(int(std::floor(src + 0.5)), 0, 6);
     }
     const Json& f = j["filter"];
     choice(f, "type", p.filter.type, kFilters, FilterType::LP24);
@@ -158,6 +167,7 @@ Json Params::toJson() const {
         Json x = Json::object();
         x.set("on", c.on); x.set("level", c.level); x.set("pan", c.pan); x.set("oct", c.oct); x.set("semi", c.semi);
         x.set("fine", c.fine); x.set("uni", c.uni); x.set("detune", c.detune); x.set("spread", c.spread);
+        x.set("warp", warpName(c.warp)); x.set("warpAmt", c.warpAmt); x.set("warpSrc", c.warpSrc);
         oscs.push(x);
     }
     o.set("osc", oscs);

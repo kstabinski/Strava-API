@@ -160,6 +160,7 @@ void Engine::trigger(Voice& v, double vel, bool retrigger) {
     if (!v.active) {
         v.e1.level = 0; v.e2.level = 0; v.e3.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
         for (int k = 0; k < 6; ++k) for (int u = 0; u < kMaxUni; ++u) v.ph[k][u] = k < 3 ? rnd() : 0;
+        v.mph.fill(0);
     }
     v.active = true;
 }
@@ -288,10 +289,69 @@ void Engine::processBlock(float* L, float* R, int N) {
         }
         const double baseSemi = v.note + v.slide - 69 + bend_ + mPitch * 12;
 
+        // Warp: an oscillator used for FM, ring or AM (even one switched off) runs as a modulator:
+        // its wave at full level and its own pitch (no unison or analog), from the start of the note.
+        int needMod = 0;
+        for (int k = 0; k < 6; ++k) {
+            const OscParams& o = p.osc[k];
+            if (o.on && o.level > 0 && o.warpAmt > 0 && (o.warp == Warp::FM || o.warp == Warp::Ring || o.warp == Warp::AM)) needMod |= 1 << o.warpSrc;
+        }
+        for (int s = 0; s < 7; ++s) {
+            if (!(needMod & (1 << s))) continue;
+            double* mb = modBuf_[size_t(s)].data();
+            if (s == 6) {
+                const double inc = 440 * std::pow(2.0, (baseSemi + p.sub.oct * 12) / 12) / sr;
+                double ph = v.mph[6];
+                for (int i = 0; i < N; ++i) { mb[i] = std::sin(2 * kPi * ph); ph += inc; if (ph >= 1) ph -= 1; }
+                v.mph[6] = ph;
+                continue;
+            }
+            const OscParams& o = p.osc[s];
+            const OscTable* tab = tables_[s].get();
+            if (!tab) { std::fill(mb, mb + N, 0.0); continue; }
+            const int frames = tab->frames;
+            const double fp = pos * (frames - 1);
+            const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
+            const double ff = frames > 1 ? fp - f0 : 0;
+            const int f1 = frames > 1 ? f0 + 1 : f0;
+            const double g = s < 3 ? tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]) : 1;
+            const double phaseOff = s >= 3 ? pos : 0;
+            const double freq = 440 * std::pow(2.0, (baseSemi + o.oct * 12 + o.semi + o.fine / 100) / 12), inc = freq / sr;
+            const int l = int(std::min(double(kLevels - 1), std::max(0.0, std::ceil(std::log2(std::max(1e-9, (1024 * freq) / (sr / 2)))))));
+            const int sz = kSize >> l;
+            const float* t = tab->levels[l].data();
+            const int b0 = f0 * sz, b1 = f1 * sz;
+            double ph = v.mph[size_t(s)];
+            for (int i = 0; i < N; ++i) {
+                double x = ph + phaseOff;
+                x -= std::floor(x);
+                x *= sz;
+                const int a = int(x);
+                const double fr = x - a;
+                const int c = a + 1 == sz ? 0 : a + 1;
+                const double s0 = t[b0 + a] + fr * (double(t[b0 + c]) - t[b0 + a]);
+                double w = s0;
+                if (b1 != b0) { const double s1 = t[b1 + a] + fr * (double(t[b1 + c]) - t[b1 + a]); w = s0 + ff * (s1 - s0); }
+                mb[i] = std::max(-1.0, std::min(1.0, w * g));
+                ph += inc; if (ph >= 1) ph -= 1;
+            }
+            v.mph[size_t(s)] = ph;
+        }
+
         for (int k = 0; k < 6; ++k) {
             const OscParams& o = p.osc[k];
             const OscTable* tab = tables_[k].get();
             if (!o.on || !tab || o.level <= 0) continue;
+            // Warp, set up once per block: Sync up to 8x, Bend's curve, Quantize's steps.
+            const Warp wm = o.warpAmt > 0 ? o.warp : Warp::Off;
+            const double wa = o.warpAmt, syncR = 1 + 7 * wa, bendE = 1 + 3 * wa, qN = std::round(std::pow(2.0, 8 - 6 * wa));
+            const double* mb = wm == Warp::FM || wm == Warp::Ring || wm == Warp::AM ? modBuf_[size_t(o.warpSrc)].data() : nullptr;
+            // Bend's curve, as a table (a power per sample costs too much): 256 steps, read between them.
+            if (wm == Warp::Bend)
+                for (int j = 0; j <= kBendSteps; ++j) {
+                    const double x = double(j) / kBendSteps;
+                    bendT_[size_t(j)] = x < 0.5 ? 0.5 * std::pow(2 * x, bendE) : 1 - 0.5 * std::pow(2 - 2 * x, bendE);
+                }
             const int U = std::max(1, std::min(kMaxUni, o.uni));
             const int frames = tab->frames;
             const double fp = pos * (frames - 1);
@@ -311,7 +371,9 @@ void Engine::processBlock(float* L, float* R, int N) {
                 const double semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5 + analog * (v.slop[j] * 0.06 + v.drift[j] * 0.1);
                 const double freq = 440 * std::pow(2.0, semis / 12), inc = freq / sr;
                 // Pick the biggest band-limited table whose top harmonic stays under Nyquist.
-                const int l = int(std::min(double(kLevels - 1), std::max(0.0, std::ceil(std::log2(std::max(1e-9, (1024 * freq) / (sr / 2)))))));
+                // (Sync plays the wave up to 8x faster: a smoother table keeps it from aliasing.)
+                const double steep = wm == Warp::Sync ? syncR : wm == Warp::Bend ? bendE : 1;   // how much faster the warp plays the wave, at most
+                const int l = int(std::min(double(kLevels - 1), std::max(0.0, std::ceil(std::log2(std::max(1e-9, (1024 * freq * steep) / (sr / 2)))))));
                 const int sz = kSize >> l;
                 const float* t = tab->levels[l].data();
                 const int b0 = f0 * sz, b1 = f1 * sz;
@@ -327,6 +389,11 @@ void Engine::processBlock(float* L, float* R, int N) {
                 for (int i = 0; i < N; ++i) {
                     double x = ph + phaseOff;
                     x -= std::floor(x);
+                    // Warp: where in the wave to read.
+                    if (wm == Warp::Sync) { x *= syncR; x -= std::floor(x); }
+                    else if (wm == Warp::Bend) { const double y = x * kBendSteps; const int j = int(y); x = bendT_[size_t(j)] + (y - j) * (bendT_[size_t(j) + 1] - bendT_[size_t(j)]); }
+                    else if (wm == Warp::Quantize) x = std::floor(x * qN) / qN;
+                    else if (wm == Warp::FM) { x += wa * 1.5 * mb[i]; x -= std::floor(x); }
                     x *= sz;
                     const int a = int(x);
                     const double fr = x - a;
@@ -340,6 +407,22 @@ void Engine::processBlock(float* L, float* R, int N) {
                         s = s * (1 - fd) + (o0 + off * (o1 - o0)) * fd;
                         fd -= fdStep;
                     }
+                    // Warp: Mirror plays the second half as the first, backward and upside down (so the
+                    // wave stays balanced around zero), blended in by the amount.
+                    if (wm == Warp::Mirror && x >= 0.5 * sz) {
+                        double y = sz - x;
+                        if (y >= sz) y -= sz;
+                        const int ma = int(y);
+                        const double mf = y - ma;
+                        const int mc = ma + 1 == sz ? 0 : ma + 1;
+                        const double m0 = t[b0 + ma] + mf * (double(t[b0 + mc]) - t[b0 + ma]);
+                        double m = m0;
+                        if (b1 != b0) { const double m1 = t[b1 + ma] + mf * (double(t[b1 + mc]) - t[b1 + ma]); m = m0 + ff * (m1 - m0); }
+                        s += wa * (-m - s);
+                    }
+                    // Warp: ring and AM multiply by the modulator.
+                    if (wm == Warp::Ring) s += wa * (s * mb[i] - s);
+                    else if (wm == Warp::AM) s += wa * (s * (0.5 + 0.5 * mb[i]) - s);
                     bl[i] += s * gl; br[i] += s * gr;
                     ph += inc; if (ph >= 1) ph -= 1;
                 }

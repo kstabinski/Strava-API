@@ -10,7 +10,7 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 /* The synth is always laid out at the website's full desktop width and scaled to fit the window
    (host.js), so the website's narrow-screen layouts never apply. */
 .app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
-.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; }
+.syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; grid-template-rows: repeat(2, 142px); }   /* set, not left to content: WebKit's canvases would grow it */
 /* The filter is exactly as wide as an oscillator above it (their column: the row less Sub & noise's
    116 px and three 6 px gaps, in thirds); the envelopes share the rest. */
 .syn-mods { grid-template-columns: calc((100% - 116px - 18px) / 3) repeat(3, minmax(0, 1fr)); }
@@ -369,7 +369,8 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    (it's on the wave's hover text, and goes in the explainer). The whole border carries the
    oscillator's color, dimmed; a switched-off oscillator has a plain one. */
 .osc {
-  grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
+  min-height: 0; overflow: hidden;
+  grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
   gap: 4px 10px; padding: 6px 8px 7px;
   border: 1px solid color-mix(in oklab, var(--c) 45%, var(--line)); border-radius: 3px;
 }
@@ -377,15 +378,19 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .osc > header { grid-area: head; }
 .osc .osc-sub { display: none; }
 .osc > .scope {
-  grid-area: scope; width: 100%; height: 100%; min-height: 60px; align-self: stretch;
+  grid-area: scope; width: 100%; height: 101px; min-height: 0; align-self: start; contain: size;   /* the card's 142 px less its padding, header and gap: set, as WebKit won't size a canvas from its cell */
   background: #0a0705; border: 1px solid var(--line); border-radius: 2px;
 }
 .osc > .knobs {
-  grid-area: knobs; display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); align-content: space-between;
+  grid-area: knobs; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); align-content: space-between;
   gap: 4px 0; align-items: end; justify-items: center;
 }
-.osc > .knobs > .knob { grid-column: span 3; }               /* top row: five across */
-.osc > .knobs > .knob:nth-child(n + 6) { grid-column: span 5; } /* the unison trio: three across */
+.osc > .knobs > .knob { grid-column: span 4; }               /* top row: five across */
+.osc > .knobs > .knob:nth-child(n + 6) { grid-column: span 5; } /* the unison trio and Warp: four across */
+.osc > .knobs > .knob:nth-child(6) { grid-column: span 3; }     /* (Uni's name is short: Detune gets the room) */
+.osc > .knobs > .knob:nth-child(7) { grid-column: span 7; }
+.osc .knob.warp { min-width: 0; width: 100%; }
+.osc .warp-pick, .osc .warp-face { font-size: 11px; line-height: 1.15; height: 1.15em; }   /* as tall as a knob's name */
 .osc > .knobs > .knob:nth-child(3) { box-shadow: -4px 0 0 -3px var(--line); }   /* the hairline before the pitch trio */
 .osc .k-dial { width: 30px; height: 30px; }
 .osc .knob.primary .k-dial { width: 34px; height: 34px; }

@@ -14,6 +14,7 @@
    Tables arrive from waverunner-tables.js already band-limited. */
 
 const SIZE = 2048, LEVELS = 9, MAX_UNI = 8, MAX_VOICES = 8, FADE_SEC = 0.03;
+const BEND_STEPS = 256;   // Warp: Bend's curve is a table of this many steps
 const COMB = 4096;   // the comb filter's delay line per channel (its lowest pitch is sampleRate / COMB)
 // The formant filter's vowels, A E I O U: the first two formants, in Hz.
 const VOWELS = [[730, 1090], [530, 1840], [270, 2290], [570, 840], [300, 870]];
@@ -33,6 +34,7 @@ class Voice {
     this.driftTo = new Float64Array(6 * MAX_UNI);
     this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8);   // key-synced LFOs
     this.subPh = 0; this.nzL = 0; this.nzR = 0;
+    this.mph = new Float64Array(7);   // Warp: each modulator's phase (the six oscillators, the sub)
     this.cutSlop = 0; this.slide = 0; this.cut = 0; this.res = 0;
   }
 }
@@ -91,6 +93,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1; this.stack = [];
     this.pos = 0.35; this.shapePos = -1; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
     this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
+    this.modBuf = Array.from({ length: 7 }, () => new Float64Array(128));   // Warp: this block's modulators
+    this.bendT = new Float64Array(BEND_STEPS + 1);   // Warp: Bend's curve, for the oscillator being played
     this.curves = null;
     // Effects
     const sr = sampleRate, s = sr / 44100;
@@ -154,6 +158,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     if (!v.active) {
       v.e1.level = 0; v.e2.level = 0; v.e3.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
       for (let k = 0; k < 6; k++) for (let u = 0; u < MAX_UNI; u++) v.ph[k][u] = k < 3 ? Math.random() : 0;
+      v.mph.fill(0);
     }
     v.active = true;
   }
@@ -254,9 +259,55 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       }
       const baseSemi = v.note + v.slide - 69 + this.bend + mod.pitch * 12;
 
+      // Warp: an oscillator used for FM, ring or AM (even one switched off) runs as a modulator:
+      // its wave at full level and its own pitch (no unison or analog), from the start of the note.
+      let needMod = 0;
+      for (let k = 0; k < 6; k++) {
+        const o = p.osc[k];
+        if (o.on && o.level > 0 && o.warpAmt > 0 && (o.warp === "fm" || o.warp === "ring" || o.warp === "am")) needMod |= 1 << o.warpSrc;
+      }
+      for (let s = 0; s < 7; s++) {
+        if (!(needMod & (1 << s))) continue;
+        const mb = this.modBuf[s];
+        if (s === 6) {
+          const inc = 440 * Math.pow(2, (baseSemi + sub.oct * 12) / 12) / sampleRate;
+          let ph = v.mph[6];
+          for (let i = 0; i < N; i++) { mb[i] = Math.sin(2 * Math.PI * ph); ph += inc; if (ph >= 1) ph -= 1; }
+          v.mph[6] = ph;
+          continue;
+        }
+        const o = p.osc[s], tab = this.tables[s];
+        if (!tab) { mb.fill(0, 0, N); continue; }
+        const fp = pos * (tab.frames - 1), f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0;
+        const f1 = tab.frames > 1 ? f0 + 1 : f0;
+        const g = s < 3 ? tab.gain[f0] + ff * (tab.gain[f1] - tab.gain[f0]) : 1;
+        const phaseOff = s >= 3 ? pos : 0;
+        const freq = 440 * Math.pow(2, (baseSemi + o.oct * 12 + o.semi + o.fine / 100) / 12), inc = freq / sampleRate;
+        const l = Math.min(LEVELS - 1, Math.max(0, Math.ceil(Math.log2(Math.max(1e-9, (1024 * freq) / (sampleRate / 2))))));
+        const sz = SIZE >> l, t = tab.levels[l], b0 = f0 * sz, b1 = f1 * sz;
+        let ph = v.mph[s];
+        for (let i = 0; i < N; i++) {
+          let x = ph + phaseOff; x -= Math.floor(x); x *= sz;
+          const a = x | 0, fr = x - a, c = a + 1 === sz ? 0 : a + 1;
+          const s0 = t[b0 + a] + fr * (t[b0 + c] - t[b0 + a]);
+          let w = s0;
+          if (b1 !== b0) { const s1 = t[b1 + a] + fr * (t[b1 + c] - t[b1 + a]); w = s0 + ff * (s1 - s0); }
+          mb[i] = Math.max(-1, Math.min(1, w * g));
+          ph += inc; if (ph >= 1) ph -= 1;
+        }
+        v.mph[s] = ph;
+      }
+
       for (let k = 0; k < 6; k++) {
         const o = p.osc[k], tab = this.tables[k];
         if (!o.on || !tab || o.level <= 0) continue;
+        // Warp, set up once per block: Sync up to 8x, Bend's curve, Quantize's steps.
+        const wm = o.warpAmt > 0 ? o.warp || "off" : "off";
+        const wa = o.warpAmt, syncR = 1 + 7 * wa, bendE = 1 + 3 * wa, qN = Math.round(Math.pow(2, 8 - 6 * wa));
+        const mb = wm === "fm" || wm === "ring" || wm === "am" ? this.modBuf[o.warpSrc] : null;
+        // Bend's curve, as a table (a power per sample costs too much): 256 steps, read between them.
+        const bendT = this.bendT;
+        if (wm === "bend") for (let j = 0; j <= BEND_STEPS; j++) { const x = j / BEND_STEPS; bendT[j] = x < 0.5 ? 0.5 * Math.pow(2 * x, bendE) : 1 - 0.5 * Math.pow(2 - 2 * x, bendE); }
         const U = Math.max(1, Math.min(MAX_UNI, o.uni | 0));
         const fp = pos * (tab.frames - 1), f0 = Math.min(Math.floor(fp), Math.max(0, tab.frames - 2)), ff = tab.frames > 1 ? fp - f0 : 0;
         const f1 = tab.frames > 1 ? f0 + 1 : f0;
@@ -272,7 +323,9 @@ class WaverunnerSynth extends AudioWorkletProcessor {
           const semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5 + analog * (v.slop[j] * 0.06 + v.drift[j] * 0.1);
           const freq = 440 * Math.pow(2, semis / 12), inc = freq / sampleRate;
           // Pick the biggest band-limited table whose top harmonic stays under Nyquist.
-          const l = Math.min(LEVELS - 1, Math.max(0, Math.ceil(Math.log2(Math.max(1e-9, (1024 * freq) / (sampleRate / 2))))));
+          // (Sync plays the wave up to 8x faster: a smoother table keeps it from aliasing.)
+          const steep = wm === "sync" ? syncR : wm === "bend" ? bendE : 1;   // how much faster the warp plays the wave, at most
+          const l = Math.min(LEVELS - 1, Math.max(0, Math.ceil(Math.log2(Math.max(1e-9, (1024 * freq * steep) / (sampleRate / 2))))));
           const sz = SIZE >> l, t = tab.levels[l], b0 = f0 * sz, b1 = f1 * sz;
           const ot = old ? old.levels[l] : null, ofp = old ? pos * (old.frames - 1) : 0;
           const of0 = old ? Math.min(Math.floor(ofp), Math.max(0, old.frames - 2)) : 0, off = old && old.frames > 1 ? ofp - of0 : 0;
@@ -282,7 +335,13 @@ class WaverunnerSynth extends AudioWorkletProcessor {
           let ph = uniPhases[u], fd = fade;
           const fdStep = blockSec / FADE_SEC / N;
           for (let i = 0; i < N; i++) {
-            let x = ph + phaseOff; x -= Math.floor(x); x *= sz;
+            let x = ph + phaseOff; x -= Math.floor(x);
+            // Warp: where in the wave to read.
+            if (wm === "sync") { x *= syncR; x -= Math.floor(x); }
+            else if (wm === "bend") { const y = x * BEND_STEPS, j = y | 0; x = bendT[j] + (y - j) * (bendT[j + 1] - bendT[j]); }
+            else if (wm === "quantize") x = Math.floor(x * qN) / qN;
+            else if (wm === "fm") { x += wa * 1.5 * mb[i]; x -= Math.floor(x); }
+            x *= sz;
             const a = x | 0, fr = x - a, c = a + 1 === sz ? 0 : a + 1;
             const s0 = t[b0 + a] + fr * (t[b0 + c] - t[b0 + a]);
             let s = s0;
@@ -293,6 +352,19 @@ class WaverunnerSynth extends AudioWorkletProcessor {
               s = s * (1 - fd) + (o0 + off * (o1 - o0)) * fd;
               fd -= fdStep;
             }
+            // Warp: Mirror plays the second half as the first, backward and upside down (so the
+            // wave stays balanced around zero), blended in by the amount.
+            if (wm === "mirror" && x >= 0.5 * sz) {
+              let y = sz - x; if (y >= sz) y -= sz;
+              const ma = y | 0, mf = y - ma, mc = ma + 1 === sz ? 0 : ma + 1;
+              const m0 = t[b0 + ma] + mf * (t[b0 + mc] - t[b0 + ma]);
+              let m = m0;
+              if (b1 !== b0) { const m1 = t[b1 + ma] + mf * (t[b1 + mc] - t[b1 + ma]); m = m0 + ff * (m1 - m0); }
+              s += wa * (-m - s);
+            }
+            // Warp: ring and AM multiply by the modulator.
+            if (wm === "ring") s += wa * (s * mb[i] - s);
+            else if (wm === "am") s += wa * (s * (0.5 + 0.5 * mb[i]) - s);
             bl[i] += s * gl; br[i] += s * gr;
             ph += inc; if (ph >= 1) ph -= 1;
           }

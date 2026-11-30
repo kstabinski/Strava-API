@@ -769,6 +769,23 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(am.some((x) => x.type === "macroSet") && !am.some((x) => x.type === "params") && await page.isVisible("#undo") && /New macros/.test(await status()), "Alt-click Randomize re-rolls only the macros, and offers Undo");
   await page.mouse.move(5, 890); await page.waitForTimeout(8300);
 
+  console.log("Warp, on every oscillator");
+  const warpState = () => page.$$eval("#syn-oscs > .osc .knob.warp", (ks) => ks.map((k) => ({ face: k.querySelector(".warp-face").textContent, warp: k.dataset.warp, inert: k.classList.contains("inert"),
+    param: k.querySelector(".k-dial").dataset.param, desc: k.querySelector(".k-dial").getAttribute("aria-description") || "", title: k.querySelector(".warp-sel").title })));
+  let ws = await warpState();
+  check(ws.length === 6 && ws.every((w) => w.warp === "off" && w.face === "Warp" && w.inert), "each oscillator has a Warp knob, off (and dimmed) at first");
+  check(ws.map((w) => w.param).sort().join() === [1, 2, 3, 4, 5, 6].map((k) => `osc${k}WarpAmt`).join() && ws[0].desc.startsWith("Bends the wave"), "a macro can drive each one, and it has a tooltip");
+  const opts = await page.$$eval("#syn-oscs > .osc:first-child .warp-sel option", (o) => o.map((x) => x.textContent));
+  check(opts.length === 26 && opts.includes("FM from Heading") && opts.includes("Ring mod from Sub") && opts.includes("Quantize"), "its menu has the five kinds and FM, Ring mod and AM from each oscillator and the sub (" + opts.length + ")");
+  await clearSent();
+  await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "fm:1");
+  await page.waitForTimeout(60);
+  ws = await warpState();
+  const wp = await lastParams();
+  check(wp && wp.osc[0].warp === "fm" && wp.osc[0].warpSrc === 1 && ws[0].face === "FM" && !ws[0].inert && ws[0].title === "FM from Heading",
+        "choosing FM from Heading sends it to the plugin, shows FM, and wakes the knob");
+  await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "off");
+
   console.log("Typed values: double-click a knob's value");
   const typeInto = async (sel, text, key = "Enter") => {
     await page.dblclick(sel + " .k-out");

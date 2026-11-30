@@ -19,6 +19,8 @@ juce::String signedInt(float v) { const int i = juce::roundToInt(v); return (i >
 juce::String plain(float v) { return juce::String(juce::roundToInt(v)); }
 
 const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Legato"};
+const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM", "Ring mod", "AM"};
+const juce::StringArray kWarpSources{"Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
 const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Bend", "Heading", "Hills",
@@ -179,6 +181,16 @@ ParamTable::ParamTable() {
     num("reverbDamp", "Reverb damping", 0, 1, Curve::Linear, FIELD(fx.reverb.damp), pct);
     num("reverbMix", "Reverb mix", 0, 1, Curve::Linear, FIELD(fx.reverb.mix), pct);
 
+    // Warp (added later: after the macros and the effects order in the host's list, so the
+    // parameters before them keep their places).
+    for (size_t k = 0; k < 6; ++k) {
+        const juce::String id = "osc" + juce::String(int(k) + 1), nm = juce::String(kOscNames[k]) + " ";
+        group = "Warp " + juce::String(kOscNames[k]);
+        choice(id + "Warp", nm + "warp", kWarps, EFIELD(osc[k].warp, Warp));
+        num(id + "WarpAmt", nm + "warp amount", 0, 1, Curve::Linear, FIELD(osc[k].warpAmt), pct);
+        choice(id + "WarpSrc", nm + "warp source", kWarpSources, IFIELD(osc[k].warpSrc));
+    }
+
     for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }
 
@@ -215,14 +227,22 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamTable::layout() const {
     };
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
     // Consecutive parameters with the same group go in one section.
-    for (size_t i = 0; i < defs_.size();) {
-        const juce::String g = defs_[i].group;
-        auto group = std::make_unique<juce::AudioProcessorParameterGroup>(g.removeCharacters(" ").toLowerCase(), g, " | ");
-        for (; i < defs_.size() && defs_[i].group == g; ++i) group->addChild(make(defs_[i]));
-        layout.add(std::move(group));
-    }
+    // The Warp groups come after the macros and the effects order (added later, so the others keep
+    // their places in the host's list).
+    auto groups = [&](bool warp) {
+        for (size_t i = 0; i < defs_.size();) {
+            const juce::String g = defs_[i].group;
+            const bool isWarp = g.startsWith("Warp ");
+            if (isWarp != warp) { ++i; continue; }
+            auto group = std::make_unique<juce::AudioProcessorParameterGroup>(g.removeCharacters(" ").toLowerCase(), g, " | ");
+            for (; i < defs_.size() && defs_[i].group == g; ++i) group->addChild(make(defs_[i]));
+            layout.add(std::move(group));
+        }
+    };
+    groups(false);
     Macros::addParameters(layout);
     fxorder::addParameter(layout);
+    groups(true);
     return layout;
 }
 

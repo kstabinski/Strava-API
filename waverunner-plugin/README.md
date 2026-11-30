@@ -148,6 +148,15 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 
 **Automation.** All 134 settings can be automated, plus the four macros and the effects' order (139 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the amp envelope, the two mod envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros and Effects order.
 
+**Warp** (on the website too). Each oscillator's Warp knob bends its wave; the menu where the knob's name would be picks how (it shows the kind: WARP when off, SYNC, BEND, FM...). The amount runs 0 to 100%, and a macro, an LFO or automation can move it.
+- **Sync**: replays the wave up to 8 times a cycle (hard sync), bright and buzzy.
+- **Bend**: squeezes the wave toward the middle of its cycle, reshaping it without changing its pitch.
+- **Mirror**: plays the second half as the first, backward and upside down (it stays balanced around zero), for a hollower, more symmetric tone.
+- **Quantize**: steps the wave, from 256 steps down to 4, for a stair-stepped, lo-fi edge.
+- **FM from…**, **Ring mod from…**, **AM from…**: another oscillator (or the sub) modulates this one, at its own pitch and full level, even if it's switched off: so an oscillator can be a silent modulator. FM bends where in the wave it reads (it brightens the smooth activity waves the most), ring mod multiplies the two, AM swells this one by the other.
+
+The activity waves are smooth, close to sine waves; Sync and FM are what add the most brightness (at 60%, about 20% and 12% of the energy above 2 kHz, against under 2% without). Both engines warp the same way, and the parity test holds them to it. In the plugin, the Warp parameters come after the macros and the effects order in the host's list, so the parameters before them keep their places.
+
 **Filter types.** Ladder 24, Low-pass 24 and 12, High-pass 12, Band-pass 12, and three more (on the website too):
 - **Notch 12** cuts a narrow band at the cutoff.
 - **Comb**: a delay one period of the cutoff long, fed back by Resonance through a gentle low-pass. With Key track at 100% it follows the note (plucked, metallic, hollow); with an LFO on Cutoff it flanges.
@@ -272,6 +281,7 @@ tools/         wr_render (a preset or any patch, on an activity, played as a phr
 - The title row: the activity menu ends with Load a GPX file… (no separate button) and is as wide as the activity it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
 - The 3D view, profile, knobs and meter each line up with their oscillator below.
 - Filter layout: the graph over one row of five knobs (Cutoff a little larger), as wide as an oscillator, level with the envelopes (graphs, dials and values on the same lines), with no empty band at the bottom; its frequencies (100, 1k, 10k) labelled at 10 px or more along the top inside the graph.
+- Warp: each oscillator has a Warp knob, off and dimmed at first; a macro can drive each one and it has a tooltip; its menu has the five kinds and FM, Ring mod and AM from each oscillator and the sub; choosing FM from Heading sends it to the plugin, shows FM and wakes the knob. The plugin tests check the Warp parameters come after the macros and the effects order, that a warp survives the patch's JSON, and the parameter counts; the parity test covers every kind, including FM from an oscillator that's off while Position moves.
 - Turning the 3D views: a compass is always there with its needle pointing north; dragging it turns the view and the needle follows; clicking it faces north; Option-drag orbits; a trackpad rotate gesture turns it.
 - Moving around the 3D views: framed at first with no Home button; dragging moves the ground with the spot grabbed staying under the pointer; the wheel zooms toward the spot under the pointer, which stays put; + zooms further; Shift-drag orbits and tilts without moving the target; a right-click doesn't move it; the arrow keys move it and Shift + arrows turn it; double-click flies in to a spot; zooming stops at a nearest and a farthest distance; the Home button frames it again and goes; the explainer's view moves the same way.
 - ⓘ opens the explainer under the header with the 3D map (section lit, flat map hidden) and all six oscillators' figures drawn, the activity oscillators saying what they're made of, nothing scrolling; moving Position redraws it, and Escape closes it and returns focus to ⓘ.

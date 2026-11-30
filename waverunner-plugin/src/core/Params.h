@@ -27,12 +27,20 @@ const char* voicesName(VoiceMode v);
 const char* divName(int div);
 double divBeats(int div);   // in quarter notes
 
+// Warp: how an oscillator's wave is bent before it plays. Sync, Bend, Mirror and Quantize reshape
+// where in the wave it reads; FM, Ring and AM use another oscillator (warpSrc: 0-5, or 6 for the
+// sub) as a modulator. warpAmt 0..1; at 0 nothing changes.
+enum class Warp { Off, Sync, Bend, Mirror, Quantize, FM, Ring, AM };
 struct OscParams {
     bool on = false;
     double level = 0.5, pan = 0, oct = 0, semi = 0, fine = 0;
     int uni = 1;
     double detune = 0.2, spread = 0.5;
+    Warp warp = Warp::Off;
+    double warpAmt = 0;
+    int warpSrc = 1;
 };
+const char* warpName(Warp w);
 struct EnvParams { double a = 0.01, d = 0.4, s = 0.75, r = 0.5; };
 struct ModEnvParams : EnvParams { Dest dest = Dest::Cutoff; double amt = 0.35; };
 struct LfoParams {

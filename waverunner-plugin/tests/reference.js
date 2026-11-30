@@ -115,6 +115,12 @@ custom("run shapes as LFOs", "eugene", {
 custom("a section wave as an LFO while Position moves", "lake-serene", {
   lfo: [{ shape: "tri", rate: 1.1, dest: "pos", amt: 0.35 }, { shape: "w0", rate: 2.5, dest: "cutoff", amt: 0.4 }, { shape: "w1", rate: 4, dest: "pitch", amt: 0.01, retrig: true }, {}],
   pos: 0.4, grain: 0.04 }, phrase);
+custom("warp: sync, bend, mirror, quantize", "eugene", {
+  osc: [{ warp: "sync", warpAmt: 0.6 }, { warp: "bend", warpAmt: 0.7 }, { on: true, warp: "mirror", warpAmt: 0.8 }, { on: true, level: 0.3, warp: "quantize", warpAmt: 0.5 }, {}, {}] }, phrase);
+custom("warp: FM, ring and AM, from oscillators on and off, and the sub", "lake-serene", {
+  osc: [{ warp: "fm", warpAmt: 0.5, warpSrc: 1 }, { warp: "ring", warpAmt: 0.7, warpSrc: 6 }, { on: true, warp: "am", warpAmt: 0.9, warpSrc: 4 }, {}, {}, {}], sub: { level: 0.2, oct: -1 } }, phrase);
+custom("warp: FM from an oscillator that's off, while Position moves", "hiei", {
+  lfo: [{ shape: "tri", rate: 1, dest: "pos", amt: 0.3 }, {}, {}, {}], osc: [{ warp: "fm", warpAmt: 0.9, warpSrc: 3 }, { warp: "sync", warpAmt: 1, uni: 3 }, {}, {}, {}, {}] }, phrase);
 custom("power and grade as LFOs", "eugene", {
   lfo: [{ shape: "m:pwr", rate: 1.2, dest: "cutoff", amt: 0.35 }, { shape: "m:grade", rate: 0.8, dest: "pos", amt: 0.3, retrig: true }, {}, {}],
   osc: [{ on: true }, { on: true, level: 0.4 }, {}, {}, {}, {}] }, phrase);

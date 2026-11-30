@@ -42,7 +42,7 @@
   const OSC_NAMES = ["Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
   const SIMPLE = {
     global: { Position: "pos", Grain: "grain", Glide: "glide", Master: "master", Analog: "analog" },
-    osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width" },
+    osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width", Warp: "WarpAmt" },
     subnoise: { Sub: "sub", Noise: "noise", Color: "noiseColour" },
     filter: { Cutoff: "cutoff", Res: "res", Drive: "drive", "Key track": "keytrack", Vel: "velCut" },
     // The envelopes' knobs read A D S R Vel / Amt in the plugin (host.js); the website's names work too.

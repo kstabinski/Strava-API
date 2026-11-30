@@ -502,6 +502,8 @@
       const t = c.querySelector("h3")?.textContent.trim();
       mark(c, t === "Mod envelope 1" ? idle(p.env2) : t === "Mod envelope 2" ? idle(p.env3) : false);
     });
+    // Warp's amount dims while there's no warp (its menu stays bright: it's what brings it in).
+    document.querySelectorAll("#synth .osc .knob.warp").forEach((k, i) => k.classList.toggle("inert", !(p.osc && p.osc[i] && p.osc[i].warp && p.osc[i].warp !== "off")));
     document.querySelectorAll("#synth .syn-card.subnoise .knob").forEach((k) => {
       const l = nameOf(k);
       k.classList.toggle("inert", (l === "Sub oct" && !(p.sub && p.sub.level > 0)) || (l === "Color" && !(p.noise && p.noise.level > 0)));
