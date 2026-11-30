@@ -12,7 +12,13 @@
    ground), s0 and s1 (the section, 0..1 along the activity), look ("curtain", "fence" or
    "ridge"), focus ([a, b], 0..1: frame just that part of the activity; the rest runs off the
    edges), chord (draw the straight line from the section's start to its end, at their heights,
-   and its shadow on the ground), and colors. */
+   and its shadow on the ground), zoom (1 = fitted, up to 12) and pan ([x, y] in CSS pixels),
+   and colors.
+
+   controls(canvas, view, redraw, home) makes a canvas turnable: drag turns (left-right) and tilts
+   (up-down) it, Shift-drag (or the middle or right button) pans it, the scroll wheel or a trackpad
+   pinch zooms toward the pointer, + and - zoom, the arrow keys turn and tilt, and double-click or
+   Home puts it back. view holds {yaw, pitch, zoom, panX, panY}; home is its {yaw, pitch}. */
 (() => {
   "use strict";
   const N = 420;   // points along the route, evenly spaced by distance
@@ -93,8 +99,12 @@
       x0 = Math.min(x0, p.tx[k]); x1 = Math.max(x1, p.tx[k]);
       y0 = Math.min(y0, p.ty[k], p.gy[k]); y1 = Math.max(y1, p.ty[k], p.gy[k]);
     }
-    const pad = (opts.pad ?? 10) * dpr, sc = Math.min((W - 2 * pad) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
-    const ox = (W - (x1 - x0) * sc) / 2 - x0 * sc, oy = (H - (y1 - y0) * sc) / 2 - y0 * sc;
+    const pad = (opts.pad ?? 10) * dpr, fit = Math.min((W - 2 * pad) / (x1 - x0 || 1), (H - 2 * pad) / (y1 - y0 || 1));
+    // Zoomed: scaled about the canvas's center, then moved by the pan.
+    const z = Math.max(1, opts.zoom || 1), pan = opts.pan || [0, 0];
+    const sc = fit * z;
+    const ox = ((W - (x1 - x0) * fit) / 2 - x0 * fit - W / 2) * z + W / 2 + pan[0] * dpr;
+    const oy = ((H - (y1 - y0) * fit) / 2 - y0 * fit - H / 2) * z + H / 2 + pan[1] * dpr;
     const SX = (k) => ox + p.tx[k] * sc, TY = (k) => oy + p.ty[k] * sc, GY = (k) => oy + p.gy[k] * sc;
     const k0 = Math.round(s0 * (m.n - 1)), k1 = Math.max(k0 + 1, Math.round(s1 * (m.n - 1)));
     const inSec = (k) => k >= k0 && k < k1;
@@ -161,5 +171,58 @@
     return { exag: m.exag };
   }
 
-  window.WaverunnerRoute3D = { prepare, render };
+  const MAX_ZOOM = 12;
+  function controls(cv, view, redraw, home) {
+    const clampPitch = (p) => Math.min(1.3, Math.max(0.12, p));
+    // The window may be scaled to fit (host.js): pointer distances in the canvas's own pixels.
+    const scale = () => { const r = cv.getBoundingClientRect(); return r.width / (cv.offsetWidth || 1) || 1; };
+    const reset = () => { view.yaw = home.yaw; view.pitch = home.pitch; view.zoom = 1; view.panX = view.panY = 0; redraw(); };
+    // Zoom by k, keeping the point (x, y) (canvas pixels from its top left) where it is.
+    function zoomAt(x, y, k) {
+      const z = view.zoom || 1, z2 = Math.min(MAX_ZOOM, Math.max(1, z * k));
+      if (z2 === z) return;
+      const cx = cv.offsetWidth / 2, cy = cv.offsetHeight / 2;
+      view.panX = x - cx - (x - cx - (view.panX || 0)) * (z2 / z);
+      view.panY = y - cy - (y - cy - (view.panY || 0)) * (z2 / z);
+      view.zoom = z2;
+      if (z2 === 1) view.panX = view.panY = 0;
+      redraw();
+    }
+    let drag = null;
+    cv.addEventListener("pointerdown", (e) => {
+      cv.setPointerCapture(e.pointerId);
+      drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 1 || e.button === 2 };
+      cv.classList.add(drag.pan ? "panning" : "turning"); e.preventDefault();
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (drag.pan) { const s = scale(); view.panX = (view.panX || 0) + dx / s; view.panY = (view.panY || 0) + dy / s; }
+      else { view.yaw += dx * 0.012; view.pitch = clampPitch(view.pitch + dy * 0.006); }
+      drag.x = e.clientX; drag.y = e.clientY; redraw();
+    });
+    const end = () => { drag = null; cv.classList.remove("turning", "panning"); };
+    cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end); cv.addEventListener("lostpointercapture", end);
+    cv.addEventListener("contextmenu", (e) => e.preventDefault());
+    cv.addEventListener("wheel", (e) => {
+      e.preventDefault(); e.stopPropagation();
+      const r = cv.getBoundingClientRect(), s = scale();
+      const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+      zoomAt((e.clientX - r.left) / s, (e.clientY - r.top) / s, Math.exp(-dy * (e.ctrlKey ? 0.01 : 0.0015)));   // ctrl: a trackpad pinch
+    }, { passive: false });
+    cv.addEventListener("dblclick", reset);
+    cv.addEventListener("keydown", (e) => {
+      const d = { ArrowLeft: [-0.15, 0], ArrowRight: [0.15, 0], ArrowUp: [0, -0.08], ArrowDown: [0, 0.08] }[e.key];
+      const centre = () => [cv.offsetWidth / 2, cv.offsetHeight / 2];
+      if (d) { view.yaw += d[0]; view.pitch = clampPitch(view.pitch + d[1]); redraw(); }
+      else if (e.key === "+" || e.key === "=") zoomAt(...centre(), 1.25);
+      else if (e.key === "-" || e.key === "_") zoomAt(...centre(), 0.8);
+      else if (e.key === "Home" || e.key === "0") reset();
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    });
+    return { reset, zoomAt };
+  }
+
+  window.WaverunnerRoute3D = { prepare, render, controls };
 })();

@@ -137,6 +137,32 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.focus("#route3d"); await page.keyboard.press("ArrowRight"); await page.waitForTimeout(60);
   check(await shot() !== before3d, "the arrow keys turn it too");
   await page.keyboard.press("Home"); await page.waitForTimeout(60);
+  // Zoom: the scroll wheel zooms toward the pointer (the point under it stays put), + and - zoom,
+  // Shift-drag pans, it never zooms out past the fitted view, and double-click puts it all back.
+  const at = { x: b3.x + b3.width * 0.7, y: b3.y + b3.height * 0.4 };
+  await page.mouse.move(at.x, at.y); await page.mouse.wheel(0, -300); await page.waitForTimeout(80);
+  const z1 = await angle();
+  const fixed = await page.evaluate(([x, y, v]) => { const c = document.getElementById("route3d"), r = c.getBoundingClientRect(), s = r.width / c.offsetWidth;
+    const px = (x - r.left) / s, py = (y - r.top) / s, cx = c.offsetWidth / 2, cy = c.offsetHeight / 2;
+    return Math.hypot((px - cx) * v.zoom + cx + v.panX - px, (py - cy) * v.zoom + cy + v.panY - py); }, [at.x, at.y, z1]);
+  check(z1.zoom > 1.3 && fixed < 0.5, "scrolling up zooms in toward the pointer (" + z1.zoom.toFixed(2) + "x, the point under it moved " + fixed.toFixed(2) + " px)");
+  await page.focus("#route3d"); await page.keyboard.press("+"); await page.waitForTimeout(40);
+  const z2 = await angle();
+  check(Math.abs(z2.zoom / z1.zoom - 1.25) < 0.01, "+ zooms in further (" + z2.zoom.toFixed(2) + "x)");
+  const pz = [z2.panX, z2.panY];
+  await page.keyboard.down("Shift"); await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x - 40, at.y + 10, { steps: 3 }); await page.mouse.up(); await page.keyboard.up("Shift");
+  const z3 = await angle();
+  check(z3.panX < pz[0] - 20 && z3.yaw === z2.yaw && z3.zoom === z2.zoom, "Shift-drag moves it without turning it");
+  await page.focus("#route3d"); for (let i = 0; i < 30; i++) await page.keyboard.press("-");
+  const z4 = await angle();
+  check(z4.zoom === 1 && z4.panX === 0 && z4.panY === 0, "- zooms out, but no further than the fitted view");
+  await page.mouse.move(at.x, at.y); await page.mouse.wheel(0, -600); await page.waitForTimeout(40);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, -600);
+  await page.waitForTimeout(80);
+  check((await angle()).zoom === 12, "and in no further than 12x");
+  await page.dblclick("#route3d"); await page.waitForTimeout(60);
+  const z5 = await angle();
+  check(z5.zoom === 1 && z5.panX === 0 && z5.yaw === 0 && z5.pitch === 0.55, "double-clicking puts zoom and pan back too");
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("waverunner:synth", { detail: { pos: 0.9, grain: 0.05 } })));
   await page.waitForTimeout(60);
   check(/the section from 36\.0 to 38\.1 km/.test(await page.getAttribute("#route3d", "aria-label")), "its section follows Position: " + await page.getAttribute("#route3d", "aria-label"));
@@ -503,6 +529,12 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const e3 = await m3();
   check(e3 && e3.flatHidden && e3.w > 100 && e3.lit > 500 && e3.amber > 100, "the explainer's map is the activity in 3D, its section lit (" + (e3 && e3.amber) + " amber samples)");
   check(/^The section from [\d.]+ to [\d.]+ km in 3D/.test(e3 && e3.label || ""), "and says which section it shows: " + (e3 && e3.label));
+  const mb = await page.locator("#map3d").boundingBox(), mapShot = () => page.$eval("#map3d", (c) => c.toDataURL().length + ":" + c.toDataURL().slice(-60));
+  const mBefore = await mapShot();
+  await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2); await page.mouse.wheel(0, -400); await page.waitForTimeout(100);
+  check((await page.evaluate(() => window.WaverunnerHost.map3d().zoom)) > 1.5 && await mapShot() !== mBefore, "the explainer's 3D zooms with the scroll wheel too");
+  await page.dblclick("#map3d"); await page.waitForTimeout(100);
+  check((await page.evaluate(() => window.WaverunnerHost.map3d().zoom)) === 1, "and double-click puts it back");
   const caps = await page.$$eval("#explain .trio .cap", (c) => c.map((x) => x.textContent.trim()));
   check(await page.textContent("#explain-h") === "How an activity becomes a wavetable" && await page.textContent("#ing-h") === "The section oscillators" && await page.textContent("#axes-h") === "The activity oscillators", "the explainer's title and the two oscillator headings read as written");
   // The two descriptions wrap to the same number of lines, at every window size checked below too.

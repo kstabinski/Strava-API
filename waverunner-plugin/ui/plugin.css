@@ -173,7 +173,8 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 /* The activity in 3D fills whatever height the header has, rather than setting it. */
 .rb-map #syn-map { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
 #route3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; border-radius: 3px; }
-#route3d.turning { cursor: grabbing; }
+#route3d.turning, #map3d.turning { cursor: grabbing; }
+#route3d.panning, #map3d.panning { cursor: move; }
 #route3d:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #syn-map .m-route { stroke: rgba(194, 171, 148, .5); stroke-width: 4.5; }
 #syn-map .m-hi { stroke-width: 8; }
