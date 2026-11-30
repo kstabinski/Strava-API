@@ -461,6 +461,7 @@ void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
         if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p)) exact.set(rp->paramID.toStdString(), double(rp->getValue()));
     s.set("params", exact);
     s.set("macros", macros_.toJson());   // what each macro drives (their values are in "params")
+    s.set("macroNames", macros_.namesJson());
     Json race = Json::object();
     {
         const juce::ScopedLock l(raceLock_);
@@ -499,6 +500,7 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
         else if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
     macros_.fromJson(s["macros"]);
+    macros_.namesFromJson(s["macroNames"]);
     const Json& race = s["race"];
     const juce::String key = race["key"].asString();
     if (key == "gpx" && race["track"].isObject()) {

@@ -606,7 +606,11 @@
       if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, m);
     }
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
-    else if (m.type === "macroMap") { presetMacros.mapIs(m.map); if (window.WaverunnerMacros) window.WaverunnerMacros.assignments(m.map); }
+    else if (m.type === "macroMap") {
+      let names = null; try { names = m.names ? JSON.parse(m.names) : null; } catch (e) { names = null; }
+      presetMacros.mapIs(m.map, names);
+      if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(m.map); if (names) window.WaverunnerMacros.names(names); }
+    }
     else if (m.type === "fxOrder") setFxOrder(m.order, false);
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); undo.arrived(); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
@@ -661,26 +665,27 @@
   document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !$("share-wrap").contains(e.target)) openShare(false); });
 
   // ---- Macros in presets ------------------------------------------------------------------------
-  // A preset can say what the macros drive and where they sit ({map: [[{id, amt}], ...], values:
-  // [m1..m4]}): the built-in ones in the website's list (the website ignores it), yours when you
+  // A preset can say what the macros drive, where they sit and what they're called ({map: [[{id,
+  // amt}], ...], values: [m1..m4], names: ["Wobble", ...]}): the built-in ones in the website's list (the website ignores it), yours when you
   // save in the plugin. Loading a built-in preset sets the macros (none, if it has none); loading
   // one of yours sets them if it was saved with them (older ones leave the macros as they are).
   const USER_PRESETS = "waverunner-user-presets";
   const presetMacros = (() => {
-    const NONE = { map: [[], [], [], []], values: [0, 0, 0, 0] };
-    const now = { map: "[[],[],[],[]]", values: [0, 0, 0, 0] };
+    const NONE = { map: [[], [], [], []], values: [0, 0, 0, 0], names: ["", "", "", ""] };
+    const now = { map: "[[],[],[],[]]", values: [0, 0, 0, 0], names: ["", "", "", ""] };
     const mine = () => { try { const u = JSON.parse(host.storage.getItem(USER_PRESETS) || "{}"); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
     function set(mac) {
       const map = typeof mac.map === "string" ? mac.map : JSON.stringify(mac.map || NONE.map);
       const values = [0, 1, 2, 3].map((i) => Math.min(1, Math.max(0, +((mac.values || [])[i]) || 0)));
-      toPlugin({ type: "macroSet", map, values });
-      now.map = map; now.values = values.slice();
-      if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(map); window.WaverunnerMacros.values(values, values); }
+      const names = [0, 1, 2, 3].map((i) => (mac.names && typeof mac.names[i] === "string" ? mac.names[i].trim().slice(0, 24) : ""));
+      toPlugin({ type: "macroSet", map, values, names });
+      now.map = map; now.values = values.slice(); now.names = names.slice();
+      if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(map); window.WaverunnerMacros.values(values, values); window.WaverunnerMacros.names(names); }
     }
-    const current = () => { let map; try { map = JSON.parse(now.map); } catch (e) { map = NONE.map; } return { map, values: now.values.slice() }; };
+    const current = () => { let map; try { map = JSON.parse(now.map); } catch (e) { map = NONE.map; } return { map, values: now.values.slice(), names: now.names.slice() }; };
     return {
       set, current, NONE,
-      mapIs(map) { now.map = map; },
+      mapIs(map, names) { now.map = map; if (Array.isArray(names)) now.names = names.slice(0, 4); },
       valuesAre(v) { if (Array.isArray(v)) now.values = v.slice(0, 4); },
       watch() {
         const sel = $("syn-preset");

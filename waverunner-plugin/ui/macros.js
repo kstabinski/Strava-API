@@ -35,6 +35,8 @@
   const values = [0, 0, 0, 0];                   // the macro knobs
   const now = [0, 0, 0, 0];                      // and where LFOs or the mod envelope have taken them
   let assigning = -1;
+  let names = ["", "", "", ""];                  // a preset's names for the macros ("" = "Macro N")
+  const nameOf = (m) => names[m] || "Macro " + (m + 1);
 
   // ---- which parameter a knob is -------------------------------------------------------------
   const OSC_NAMES = ["Bend", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
@@ -125,7 +127,7 @@
   // theirs) and the mod envelopes (one way), each with a short tag and a phrase for the tooltip.
   function drivers(id) {
     const out = [], a = amounts[id];
-    if (a) for (let m = 0; m < COUNT; m++) if (a[m]) out.push({ kind: "macro", tag: "M" + (m + 1), text: `Macro ${m + 1} (${signed(a[m])})` });
+    if (a) for (let m = 0; m < COUNT; m++) if (a[m]) out.push({ kind: "macro", tag: "M" + (m + 1), text: names[m] ? `${names[m]} (Macro ${m + 1}, ${signed(a[m])})` : `Macro ${m + 1} (${signed(a[m])})` });
     if (srcPatch && PER_UNIT[id] !== undefined) {
       (srcPatch.lfo || []).forEach((L, i) => { if (L && L.dest === id && L.amt) out.push({ kind: "src", tag: "L" + (i + 1), text: `LFO ${i + 1} (\u00b1${pct(L.amt * PER_UNIT[id])})` }); });
       [srcPatch.env2, srcPatch.env3].forEach((E, i) => { if (E && E.dest === id && E.amt) out.push({ kind: "src", tag: "E" + (i + 1), text: `Mod envelope ${i + 1} (${signed(E.amt * PER_UNIT[id])})` }); });
@@ -261,7 +263,7 @@
     knobs.forEach((k, m) => {
       const n = Object.values(amounts).filter((a) => a[m]).length;
       k.count.textContent = n ? String(n) : "";
-      k.assign.title = `Assign Macro ${m + 1}` + (n ? ` (it drives ${n} knob${n > 1 ? "s" : ""})` : "");
+      k.assign.title = `Assign Macro ${m + 1}` + (names[m] ? `, ${names[m]}` : "") + (n ? ` (it drives ${n} knob${n > 1 ? "s" : ""})` : "");
     });
   }
 
@@ -274,7 +276,7 @@
     const main = document.querySelector("main");
     main.classList.toggle("assigning", m >= 0);
     knobs.forEach((k, i) => { k.assign.setAttribute("aria-pressed", String(i === m)); k.wrap.classList.toggle("active", i === m); });
-    if (m >= 0) say(`Macro ${m + 1}: drag a ringed knob to set its amount. Esc ends.`);
+    if (m >= 0) say(`${nameOf(m)}: drag a ringed knob to set its amount. Esc ends.`);
     else say("");
     redrawAll();
   }
@@ -374,6 +376,13 @@
       }
       if (moved) redrawAll();
     },
+    // Names for the macros (from a preset, or the project): shown as their labels.
+    names(list) {
+      names = [0, 1, 2, 3].map((m) => (Array.isArray(list) && typeof list[m] === "string" ? list[m].trim().slice(0, 24) : ""));
+      knobs.forEach((k, m) => { k.assign.textContent = nameOf(m); k.assign.classList.toggle("named", !!names[m]); k.dial.setAttribute("aria-label", names[m] ? `Macro ${m + 1}, ${names[m]}` : `Macro ${m + 1}`); });
+      updateCounts(); updateTags();
+    },
+    get nameList() { return names.slice(); },
     get assigning() { return assigning; },
     stop() { if (assigning >= 0) setAssigning(-1); },
   };

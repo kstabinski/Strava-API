@@ -643,17 +643,19 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const builtIns = await page.$$eval("#syn-preset option[value^='b:']", (o) => o.map((x) => x.value).filter((v) => v !== "b:Init"));
   const withMacros = builtIns[0], without = builtIns[1];
   await page.evaluate((name) => { const H = window.WaverunnerHost; H.__presetMacros = H.presetMacros;
-    H.presetMacros = (n) => (n === name ? { map: [[{ id: "cutoff", amt: 0.3 }], [], [], [{ id: "reverbMix", amt: 0.5 }]], values: [0.25, 0, 0, 0.8] } : null); }, withMacros.slice(2));
+    H.presetMacros = (n) => (n === name ? { map: [[{ id: "cutoff", amt: 0.3 }], [], [], [{ id: "reverbMix", amt: 0.5 }]], values: [0.25, 0, 0, 0.8], names: ["Bloom", "", "", "Space"] } : null); }, withMacros.slice(2));
   const macroSets = async () => (await sent()).filter((x) => x.type === "macroSet");
   await clearSent();
   await page.selectOption("#syn-preset", withMacros);
   let ms = await macroSets();
   check(ms.length === 1 && JSON.parse(ms[0].map)[0][0].id === "cutoff" && ms[0].values[3] === 0.8, "a built-in preset with macros sets them in the plugin (" + withMacros.slice(2) + ")");
   check(await page.getAttribute("#macro-4", "aria-valuetext") === "80%" && (await byOf("cutoff")).tag.startsWith("M1"), "and the window shows them at once");
+  check(ms[0].names[0] === "Bloom" && await page.textContent("#macro-1-l") === "Bloom" && await page.textContent("#macro-2-l") === "Macro 2"
+        && (await byOf("cutoff")).desc.includes("Driven by Bloom (Macro 1, +30%)"), "and names them: " + (await byOf("cutoff")).desc.slice(-40));
   await clearSent();
   await page.selectOption("#syn-preset", without);
   ms = await macroSets();
-  check(ms.length === 1 && ms[0].map === "[[],[],[],[]]" && ms[0].values.every((v) => v === 0), "a built-in preset without macros clears them");
+  check(ms.length === 1 && ms[0].map === "[[],[],[],[]]" && ms[0].values.every((v) => v === 0) && await page.textContent("#macro-1-l") === "Macro 1", "a built-in preset without macros clears them, and their names");
   await clearSent();
   await page.click("#undo");
   ms = await macroSets();

@@ -104,4 +104,26 @@ void Macros::fromJson(const Json& j) {
     }
 }
 
+void Macros::setNames(const std::array<juce::String, kCount>& names) {
+    std::array<juce::String, kCount> clean;
+    for (size_t m = 0; m < kCount; ++m) clean[m] = names[m].trim().substring(0, 24);
+    if (clean == names_) return;
+    names_ = clean;
+    ++version_;
+}
+
+Json Macros::namesJson() const {
+    Json all = Json::array();
+    for (const auto& n : names_) all.push(Json(n.toStdString()));
+    return all;
+}
+
+void Macros::namesFromJson(const Json& j) {
+    std::array<juce::String, kCount> names;
+    if (j.isArray())
+        for (size_t m = 0; m < kCount && m < j.size(); ++m)
+            if (j[m].isString()) names[m] = juce::String(j[m].asString());
+    setNames(names);
+}
+
 }  // namespace wr

@@ -681,9 +681,18 @@ int main() {
         bridge.handle(msg({{"type", "macroAmt"}, {"i", 3}, {"id", "glide"}, {"amt", 0.5}}));
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macroSet"}, {"map", R"([[{"id":"cutoff","amt":0.3},{"id":"reverbMix","amt":0.2}],[],[{"id":"osc1Detune","amt":-0.25}],[]])"},
-                           {"values", juce::Array<juce::var>{0.4, 0.0, 0.75, 0.0}}}));
+                           {"values", juce::Array<juce::var>{0.4, 0.0, 0.75, 0.0}}, {"names", juce::Array<juce::var>{"Bloom", "", "  Wobble  ", ""}}}));
         sent.clear();
         bridge.tick();
+        CHECK(p->macros().names()[0] == "Bloom" && p->macros().names()[2] == "Wobble" && p->macros().names()[1].isEmpty()
+              && of("macroMap").size() == 1 && of("macroMap")[0]["names"].toString() == R"(["Bloom","","Wobble",""])", "and names them, in the map sent back");
+        {
+            juce::MemoryBlock saved;
+            p->getStateInformation(saved);
+            p->macros().setNames({});
+            p->setStateInformation(saved.getData(), int(saved.getSize()));
+            CHECK(p->macros().names()[0] == "Bloom", "the macros' names are saved with the project");
+        }
         CHECK(std::abs(p->macros().amount(0, "cutoff") - 0.3f) < 1e-6f && std::abs(p->macros().amount(2, "osc1Detune") + 0.25f) < 1e-6f
               && juce::exactlyEqual(p->macros().amount(3, "glide"), 0.0f) && of("macroMap").size() == 1,
               "a preset's macros replace the old assignments, and the map goes back to the window");

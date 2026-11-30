@@ -414,6 +414,7 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
   margin: 0; padding: 1px 4px; border: 1px solid transparent; border-radius: 2px; background: transparent;
   font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--ink-soft); cursor: pointer;
 }
+.knob.macro .m-assign.named { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .knob.macro .m-assign:hover { color: var(--ink); border-color: var(--line); }
 .knob.macro .m-assign[aria-pressed="true"] { color: #08191c; background: var(--macro); border-color: var(--macro); }
 .k-dial svg { overflow: visible; }

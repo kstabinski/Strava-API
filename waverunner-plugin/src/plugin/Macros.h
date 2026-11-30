@@ -50,11 +50,19 @@ public:
     Json toJson() const;
     void fromJson(const Json& j);   // anything else clears them
 
+    // A name for each macro ("" for none: the window shows "Macro 1"), set by a preset or by you.
+    // Message thread only. Saved with the project.
+    void setNames(const std::array<juce::String, kCount>& names);
+    const std::array<juce::String, kCount>& names() const { return names_; }
+    Json namesJson() const;
+    void namesFromJson(const Json& j);   // anything else clears them
+
 private:
     std::array<std::atomic<float>*, kCount> raw_{};
     size_t defs_ = 0;
     std::unique_ptr<std::atomic<float>[]> amt_;   // defs_ x kCount, row-major by parameter
     std::atomic<uint32_t> version_{0};
+    std::array<juce::String, kCount> names_;
 };
 
 }  // namespace wr

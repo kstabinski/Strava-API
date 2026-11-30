@@ -175,6 +175,10 @@ void UiBridge::handle(const juce::var& m) {
         }
     } else if (type == "macroSet") {   // a preset (or Undo) sets what every macro drives, and where each sits
         try { proc_.macros().fromJson(Json::parse(m["map"].toString().toStdString())); } catch (const std::exception&) {}
+        std::array<juce::String, Macros::kCount> names;
+        if (const auto* n = m["names"].getArray())
+            for (int i = 0; i < Macros::kCount && i < n->size(); ++i) names[size_t(i)] = (*n)[i].toString();
+        proc_.macros().setNames(names);
         if (const auto* v = m["values"].getArray())
             for (int i = 0; i < Macros::kCount && i < v->size(); ++i) {
                 auto* param = proc_.state().getParameter(Macros::paramId(i));
@@ -247,7 +251,8 @@ juce::var UiBridge::fxOrderMessage() const {
 }
 
 juce::var UiBridge::macroMap() const {
-    return object({{"type", "macroMap"}, {"map", juce::var(juce::String(proc_.macros().toJson().dump()))}});
+    return object({{"type", "macroMap"}, {"map", juce::var(juce::String(proc_.macros().toJson().dump()))},
+                   {"names", juce::var(juce::String(proc_.macros().namesJson().dump()))}});
 }
 
 void UiBridge::tick() {
