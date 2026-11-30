@@ -82,7 +82,7 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .lock-btn .shackle { transition: transform .12s; }
 .lock-btn[aria-pressed="false"] .shackle { transform: translate(2.5px, -1px); }
 .lock-btn:hover { color: var(--ink); border-color: var(--line); }
-.lock-btn[aria-pressed="true"] { color: var(--accent); }
+.lock-btn[aria-pressed="true"] { color: var(--accent); background: transparent; border-color: transparent; }   /* not the website's pressed-button fill */
 .lock-btn[aria-pressed="true"] rect { fill: color-mix(in oklab, var(--accent) 25%, transparent); }
 #syn-save-category { font-size: 12px; }
 .info-btn {

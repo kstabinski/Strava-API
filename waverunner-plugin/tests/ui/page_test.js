@@ -699,6 +699,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.selectOption("#syn-preset", builtIns[3]);
   check(await page.getAttribute("#activity-lock", "aria-pressed") === "true" && lockStored && lockStored.value === "1" && (await raceAsks()).length === 0,
         "with the lock on, presets keep the activity (and the lock is remembered)");
+  check(await page.$eval("#activity-lock", (b) => { const c = getComputedStyle(b); return c.backgroundColor === "rgba(0, 0, 0, 0)" && c.color !== "rgba(0, 0, 0, 0)"; }),
+        "the lock, when on, is an amber padlock, not a filled square");
   await page.click("#activity-lock");
   // Your own GPX travels inside the preset.
   const track = await page.evaluate(() => { const r = window.waverunnerRun; return JSON.stringify(window.WaverunnerCore ? { lat: [0, 1], lng: [0, 1], alt: [0, 0] } : {}); });
