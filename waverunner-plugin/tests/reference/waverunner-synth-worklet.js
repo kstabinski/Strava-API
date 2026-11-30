@@ -562,6 +562,9 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       const lfos = p.lfo.map((Lf, i) => (Lf.retrig ? (newestV ? [newestV.lfoPh[i], newestV.lfoSH[i]] : null) : [this.lfoPh[i], this.lfoSH[i]]));
       this.port.postMessage({ type: "state", pos: shownPos, voices: this.voices.filter((x) => x.active).length,
         cut: newestV ? newestV.cut : 0, res: newestV ? newestV.res : 0, lfos,
+        // What the modulation does now, apart from the knobs: Position's offset (the newest note's,
+        // or the free-running LFOs'), and the free-running LFOs on Cutoff (x 6 octaves) and Resonance.
+        posMod: shownPos - this.pos, cutMod: globalMod.cutoff, resMod: globalMod.res,
         env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0],
         env3: newestV ? [newestV.e3.stage, newestV.e3.level] : [0, 0] });
     }

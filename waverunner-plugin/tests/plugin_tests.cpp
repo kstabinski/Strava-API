@@ -519,6 +519,26 @@ int main() {
         CHECK(std::abs(p->macroNow(2) - 0.5f) < 0.02f, "mod envelope 2 turns Macro 3 by its amount (%.3f)", p->macroNow(2));
     }
 
+    std::printf("The modulation in silence, for the pictures\n");
+    {
+        Engine e(48000, 3);
+        Params x = Params::init();
+        x.lfo[0].dest = Dest::Pos; x.lfo[0].amt = 0.3; x.lfo[0].rate = 2;
+        x.lfo[1].dest = Dest::Cutoff; x.lfo[1].amt = 0.4; x.lfo[1].rate = 3; x.lfo[1].shape = Shape::Saw;
+        e.setParams(x);
+        std::vector<float> L(128), R(128);
+        double posLo = 1, posHi = -1, cutLo = 1, cutHi = -1;
+        for (int b = 0; b < 400; ++b) {
+            e.process(L.data(), R.data(), 128);
+            const auto& st = e.state();
+            posLo = std::min(posLo, st.posMod); posHi = std::max(posHi, st.posMod);
+            cutLo = std::min(cutLo, st.cutMod); cutHi = std::max(cutHi, st.cutMod);
+            if (st.voices != 0) { CHECK(false, "no notes were played"); break; }
+        }
+        CHECK(posHi - posLo > 0.4 && cutHi - cutLo > 0.6 && std::abs(e.state().resMod) < 1e-12,
+              "with no note, the engine reports the LFOs on Position (%.2f to %.2f) and Cutoff (%.2f to %.2f)", posLo, posHi, cutLo, cutHi);
+    }
+
     std::printf("The effect slots\n");
     {
         // Straight into the engine with a fixed seed, so only the slots differ.

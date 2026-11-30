@@ -627,6 +627,12 @@ void Engine::processBlock(float* L, float* R, int N) {
     for (const auto& x : voices_) s.voices += x.active ? 1 : 0;
     s.cut = newestV ? newestV->cut : 0;
     s.res = newestV ? newestV->res : 0;
+    // What the modulation does now, apart from the knobs (so the window can draw it on the knobs as
+    // they are, even when the host isn't running the plugin): Position's offset (the newest note's,
+    // or the free-running LFOs'), and the free-running LFOs on Cutoff (x 6 octaves) and Resonance.
+    s.posMod = shownPos - pos_;
+    s.cutMod = globalMod[1];
+    s.resMod = globalMod[2];
     for (int i = 0; i < 4; ++i) {
         const bool synced = p.lfo[i].retrig;
         s.lfoShown[i] = !synced || newestV;

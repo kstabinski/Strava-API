@@ -48,6 +48,7 @@ struct EngineState {
     double pos = 0;
     int voices = 0;
     double cut = 0, res = 0;
+    double posMod = 0, cutMod = 0, resMod = 0;   // the modulation apart from the knobs (Engine.cpp)
     std::array<double, 4> lfoPhase{}, lfoValue{};   // phase 0..1 and S&H value per LFO
     std::array<bool, 4> lfoShown{};                  // false: key-synced and no note playing
     std::array<double, 4> lfoOut{};                  // each LFO's output now, -1..1 (the newest note's, if key-synced)

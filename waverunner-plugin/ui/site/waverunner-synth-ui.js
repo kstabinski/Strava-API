@@ -248,12 +248,25 @@
   const engine = { ctx: null, node: null, ready: null, pending: null };
   let liveCut = 0, liveRes = 0, liveEnv = [[0, 0], [0, 0], [0, 0]], liveLfo = [];
   let shownPos = P.pos, voicesOn = 0, run = null, previews = null, reqId = 0, gotId = 0;
+  // The modulation apart from the knobs, as the engine reports it: Position's offset (the newest
+  // note's, or the free-running LFOs'), and the free-running LFOs on Cutoff and Resonance. The
+  // pictures add it to the knobs as they are now, so they move with an LFO even in silence, and
+  // follow a knob being turned even when the host isn't running the plugin.
+  let posMod = 0, cutMod = 0, resMod = 0;
+  const clamp01 = (x) => Math.min(1, Math.max(0, x));
+  // A knob as it plays: in the plugin, the macros (and any LFO on them) move it too.
+  const asPlayed = (id, v) => (HOST && HOST.modulated ? HOST.modulated(id, v) : v);
+  // Where the sound is reading the activity now.
+  const posNow = () => (engine.node ? clamp01(asPlayed("pos", P.pos) + posMod) : P.pos);
 
   // What the engine reports about 30 times a second: where it's reading, the newest voice's
   // filter and envelopes, and the LFOs.
   function onEngineState(data) {
     if (data.type !== "state") return;
-    const moved = data.voices || voicesOn;   // full redraw only while something is sounding
+    const pm = +data.posMod || 0, cm = +data.cutMod || 0, rm = +data.resMod || 0;
+    // A full redraw while something sounds or the modulation moves; otherwise only the dots.
+    const moved = data.voices || voicesOn || Math.abs(pm - posMod) > 1e-5 || Math.abs(cm - cutMod) > 1e-5 || Math.abs(rm - resMod) > 1e-5;
+    posMod = pm; cutMod = cm; resMod = rm;
     shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
     liveEnv = [data.env1, data.env2, data.env3 || [0, 0]]; liveLfo = data.lfos || [];
     if (moved) scheduleDraw(); else scheduleMod();
@@ -777,7 +790,7 @@
   function scheduleDraw() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; draw(); }); } }
   let lastView = "";
   function draw() {
-    const pos = engine.node && voicesOn ? shownPos : P.pos;
+    const pos = posNow();
     // Tell the explainer below where the synth is reading the run.
     const view = { pos, grain: P.grain }, key = pos.toFixed(4) + "/" + P.grain;
     window.waverunnerSynthView = view;
@@ -895,7 +908,7 @@
   const waveCache = [];
   function waveAt(k, ph) {
     if (!previews) return 0;
-    const pos = engine.node && voicesOn ? shownPos : P.pos, o = P.osc[k], s = P.osc[o.warpSrc] || P.sub;
+    const pos = posNow(), o = P.osc[k], s = P.osc[o.warpSrc] || P.sub;
     const key = [pos, warpAmtOf(k, o), o.warp, o.warpSrc, o.oct, o.semi, o.fine, s.oct, s.semi, s.fine, P.sub.oct].join("|");
     let c = waveCache[k];
     if (!c || c.key !== key || c.pv !== previews) c = waveCache[k] = { key, pv: previews, wave: warpedWave(k, o, pos) };
@@ -979,14 +992,20 @@
   function filterGraph() {
     const svg = filterGraph.svg;
     if (!svg) return;
-    const F = P.filter, live = engine.node && voicesOn && liveCut > 0 && F.type !== "off";
+    // Live: the newest note's cutoff and resonance (with key tracking, envelopes and all); in
+    // silence, the knobs as they play with the free-running LFOs on them, when that moves them.
+    const F = P.filter, kCut = asPlayed("cutoff", F.cutoff), kRes = asPlayed("res", F.res);
+    const sCut = Math.min(FG.sr * 0.45, Math.max(20, kCut * Math.pow(2, cutMod * 6))), sRes = Math.min(0.98, Math.max(0, kRes + resMod));
+    const sounding = engine.node && voicesOn && liveCut > 0;
+    const live = F.type !== "off" && (sounding || (engine.node && (Math.abs(sCut / F.cutoff - 1) > 0.002 || Math.abs(sRes - F.res) > 0.002)));
+    const [lCut, lRes] = sounding ? [liveCut, liveRes] : [sCut, sRes];
     let grid = "";
     [100, 1000, 10000].forEach((f) => { grid += `<line class="fg-grid" x1="${fx(f)}" y1="${FG.top}" x2="${fx(f)}" y2="${FG.H - FG.bot}"/><text class="fg-lab" x="${fx(f) + 3}" y="${FG.H - 4}">${f >= 1000 ? f / 1000 + "k" : f}</text>`; });
     grid += `<line class="fg-zero" x1="0" y1="${fy(0)}" x2="${FG.W}" y2="${fy(0)}"/>`;
     const base = curvePath(F.type, F.cutoff, F.res);
     const area = base + `L${FG.W} ${FG.H - FG.bot}L0 ${FG.H - FG.bot}Z`;
     let html = grid + `<path class="fg-area" d="${area}"/><path class="fg-line${live ? " dim" : ""}" d="${base}"/>`;
-    if (live) html += `<path class="fg-live" d="${curvePath(F.type, liveCut, liveRes)}"/>`;
+    if (live) html += `<path class="fg-live" d="${curvePath(F.type, lCut, lRes)}"/>`;
     if (F.type !== "off") {
       const hx = fx(Math.min(FG.hi, Math.max(FG.lo, F.cutoff))), hy = fy(responseDb(F.type, F.cutoff, F.res, F.cutoff));
       html += `<circle class="fg-handle" cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="5"/>`;

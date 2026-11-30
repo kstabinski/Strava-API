@@ -219,8 +219,14 @@
       }
       const n0 = clamp(toN(dest, parseFloat(dial.getAttribute("aria-valuenow"))), 0, 1), a0 = clamp(n0 + lo, 0, 1), a1 = clamp(n0 + hi, 0, 1);
       ring.setAttribute("d", a1 - a0 < 1e-3 ? "" : arc(26.5, A0 + SPAN * a0, A0 + SPAN * a1));
-      // Where it is now: Position always; cutoff and resonance while a note sounds.
-      const st = srcState, live = !st ? null : dest === "pos" ? st.pos : !st.voices ? null : dest === "cutoff" ? (st.cut > 0 ? toN("cutoff", st.cut) : null) : st.res;
+      // Where it is now: the newest note's (with key tracking and envelopes); in silence, the knob
+      // as it plays (with any macro) and the modulation the plugin reports (the free-running LFOs),
+      // so the dot moves with an LFO without a note, and with the knob while the host rests.
+      const st = srcState, knob = parseFloat(dial.getAttribute("aria-valuenow"));
+      const silent = (v) => (dest === "pos" ? v + (+st.posMod || 0) : dest === "cutoff" ? toN("cutoff", Math.max(targets.cutoff[0], modulated("cutoff", knob) * Math.pow(2, (+st.cutMod || 0) * 6))) : v + (+st.resMod || 0));
+      const live = !st ? null : dest === "pos" ? silent(modulated("pos", knob))
+        : st.voices ? (dest === "cutoff" ? (st.cut > 0 ? toN("cutoff", st.cut) : null) : st.res)
+        : dest === "cutoff" ? silent() : silent(modulated("res", knob));
       dot.setAttribute("visibility", live == null ? "hidden" : "visible");
       if (live != null) { const t = A0 + SPAN * clamp(live, 0, 1); dot.setAttribute("cx", (24 + 26.5 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 26.5 * Math.sin(t)).toFixed(2)); }
     }

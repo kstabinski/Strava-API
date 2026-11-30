@@ -258,7 +258,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, filter: { ...host.filter, type: "ladder" } }));
   check(await page.$eval("#syn-mods select", (s) => s.value) === "ladder", "a filter type change from the host shows");
   check(!(await sent()).some((x) => x.type === "params"), "host patches aren't echoed back");
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [[0.25, 0], null, [0.5, 0.1], [0.1, -0.5]], env1: [2, 0.7], env2: [3, 0.2] }));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, posMod: 0.38, voices: 1, cut: 900, res: 0.3, lfos: [[0.25, 0], null, [0.5, 0.1], [0.1, -0.5]], env1: [2, 0.7], env2: [3, 0.2] }));
   // Position 80% of 42.1 km with a 5% grain: the stretch from 0.8 x 0.95 x 42.1 = 32.0 km.
   const moved = await page.waitForFunction(() => /^\(32\.0\d to 34\.1\d km\)/.test(document.querySelector("#syn-readout").textContent), null, { timeout: 5000 })
     .then(() => true, () => false);
@@ -268,23 +268,23 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(lit2 > 0.76 && lit2 < 0.84, "and the grain window follows the engine's position to 80% (" + lit2.toFixed(3) + ")");
   // The meter draws what the plugin sends.
   for (let f = 0; f < 30; f++)
-    await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
+    await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, posMod: 0.38, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
       notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 96 }, (_, b) => (b === 40 ? 250 : 20)) }));
   const lv = await page.$$eval(".meter i", (b) => b.map((x) => parseFloat(x.style.getPropertyValue("--lvl"))));
   check(lv[0] > 0.85 && lv[0] < 0.95 && lv[1] > lv[0] - 0.15 && lv[1] < lv[0], "the meter shows -6 dB left, -12 dB right (" + lv.join(", ") + ")");
   // Their text equivalents, for screen readers.
   await page.waitForTimeout(1100);
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, posMod: 0.38, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2],
     notes: [], peak: [0.5, 0.25], spec: Array.from({ length: 96 }, (_, b) => (b === 40 ? 250 : 20)) }));
   const meterLabel = await page.getAttribute(".output .meter", "aria-label");
   check(meterLabel === "Output level, peak: left \u22126 dB, right \u221212 dB", "the meter says its peaks: " + meterLabel);
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, posMod: 0.38, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[48,67]", "notes from the host light the piano");
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67], vels: [0.25, 1] }));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, posMod: 0.38, voices: 2, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [48, 67], vels: [0.25, 1] }));
   const shades = await page.$$eval('.key[data-note="48"], .key[data-note="67"]', (k) => k.map((x) => getComputedStyle(x).backgroundColor));
   check(shades[0] !== shades[1], "shaded by how hard they were played (" + shades.join(" vs ") + ")");
   check((await page.$$(".key.qw")).length === 0, "and the piano marks no computer-keyboard range");
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [67] }));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.8, posMod: 0.38, voices: 1, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.2], notes: [67] }));
   check(JSON.stringify(await page.$$eval(".key.midi", (k) => k.map((x) => +x.dataset.note))) === "[67]", "and go out when released");
   const gpxTrack = JSON.stringify(JSON.parse(fs.readFileSync(path.join(root, "data/waverunner.json"), "utf8")).runs[0].track);
   await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Morning Run", km: 16.2, track }), gpxTrack);
@@ -458,8 +458,19 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check((await ring("cutoff")).length > 10 && (await ring("pos")).length > 10 && !(await ring("res")), "LFO and envelope reach shows on Cutoff and Position (not on Resonance, which nothing moves)");
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.5, voices: 1, cut: 3000, res: 0.3, lfos: [null, null, null, null], env1: [3, 0.7], env2: [3, 0.6], notes: [60], vels: [1] }));
   check(await page.$eval('.k-dial[data-param="cutoff"] .k-srcdot', (d) => d.getAttribute("visibility")) === "visible", "with a dot where the engine has it");
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.5, voices: 0, cut: 0, res: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [] }));
-  check(await page.$eval('.k-dial[data-param="cutoff"] .k-srcdot', (d) => d.getAttribute("visibility")) === "hidden", "(only while a note sounds)");
+  // In silence: the knob with the free-running LFOs on it, as the plugin reports them; so an LFO
+  // moves the dot, the filter's picture and Position's pictures without a note.
+  const srcDot = () => page.$eval('.k-dial[data-param="cutoff"] .k-srcdot', (d) => d.getAttribute("visibility") + " " + d.getAttribute("cx") + "," + d.getAttribute("cy"));
+  const quiet = (posMod, cutMod) => page.evaluate(([p, c]) => window.WaverunnerHost.receive({ type: "state", pos: 0.5, posMod: p, cutMod: c, resMod: 0, voices: 0, cut: 0, res: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [] }), [posMod, cutMod]);
+  await quiet(0, 0); await page.waitForTimeout(60);
+  const still = await srcDot(), readStill = await page.textContent("#syn-readout"), liveStill = await page.$$eval("#synth .fg-live", (x) => x.length);
+  await quiet(0.25, 0.3); await page.waitForTimeout(60);
+  const swung = await srcDot();
+  check(still.startsWith("visible") && swung.startsWith("visible") && swung !== still, "in silence the dot sits at the knob, and an LFO on Cutoff moves it (" + still + " to " + swung + ")");
+  check(liveStill === 0 && await page.$$eval("#synth .fg-live", (x) => x.length) === 1, "and the filter's picture shows the LFO's cutoff without a note");
+  check(await page.textContent("#syn-readout") !== readStill, "and an LFO on Position moves the readout and pictures without a note: " + await page.textContent("#syn-readout"));
+  await quiet(0, 0); await page.waitForTimeout(60);
+  check(await page.textContent("#syn-readout") === readStill && await page.$$eval("#synth .fg-live", (x) => x.length) === 0, "and they come back to the knobs");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   await page.waitForTimeout(40);
   check(!(await ring("pos")) && (await ring("cutoff")).length > 10, "and goes when the modulation does (Init's mod envelope still drives Cutoff)");
@@ -870,6 +881,12 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.waitForTimeout(120);
   check(await page.$eval(".syn-card.lfo .card-head select", (s) => s.value) === "w0" && warpedLine !== await lfoLine(), "an LFO playing Wander's wave shows it warped, and plain once Warp is at 0");
   // The amount as it plays: a macro (or an LFO on the macro) moves the picture, not just the knob.
+  // (No macros at first: an earlier one on Position would move the pictures, as it should.)
+  await page.evaluate(() => {
+    window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" });
+    window.WaverunnerHost.receive({ type: "state", pos: 0.35, voices: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], macros: [0, 0, 0, 0], macrosNow: [0, 0, 0, 0] });
+  });
+  await page.waitForTimeout(150);
   const plainAgain = await scopeOf(), plainLine = await lfoLine();
   await page.evaluate(() => {
     window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "osc1WarpAmt", amt: 0.9 }], [], [], []]) });
