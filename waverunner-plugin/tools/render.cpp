@@ -2,10 +2,12 @@
 // C++ engine.
 //
 //   wr_render [--data DIR] [--preset NAME | --patch FILE.json] [--run ID] [--grain G] [--pos P]
-//             [--phrase NAME] [--bpm B] [--sr RATE] [--seconds S] out.wav
+//             [--phrase NAME] [--bpm B] [--automation FILE.json] [--sr RATE] [--seconds S] out.wav
 //   wr_render --list
 //
-// --patch is a whole patch as JSON (any part left out comes from Init). The phrases:
+// --patch is a whole patch as JSON (any part left out comes from Init). --automation is a list of
+// [{"t": seconds, "patch": {...}}]: each patch replaces the playing one at its time (for a macro
+// sweep, say, written out as patches with the macro's moves applied). The phrases:
 //   chord  a chord, a lower note under it, then the releases and the tail (the default)
 //   pad    two long chords, held, for slow LFOs
 //   keys   a slow chord progression, played and released
@@ -54,7 +56,7 @@ void writeWav(const std::string& path, const std::vector<float>& L, const std::v
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string data = "data", preset = "Init", runId = "eugene", out, patchFile, phraseName = "chord";
+    std::string data = "data", preset = "Init", runId = "eugene", out, patchFile, phraseName = "chord", autoFile;
     double grain = -1, seconds = 6, posArg = -1, bpm = 100;
     int sr = 48000;
     bool list = false;
@@ -70,6 +72,7 @@ int main(int argc, char** argv) {
             else if (a == "--pos") posArg = std::stod(next());
             else if (a == "--phrase") phraseName = next();
             else if (a == "--bpm") bpm = std::stod(next());
+            else if (a == "--automation") autoFile = next();
             else if (a == "--sr") sr = std::stoi(next());
             else if (a == "--seconds") seconds = std::stod(next());
             else if (a == "--list") list = true;
@@ -153,7 +156,20 @@ int main(int argc, char** argv) {
         } else if (phraseName == "drone") {
             note(0, T * 0.85, 36, 0.8); note(0, T * 0.85, 43, 0.6);
         } else throw std::runtime_error("no phrase called \"" + phraseName + "\"");
+        struct Auto { double t; Params p; };
+        std::vector<Auto> autos;
+        if (!autoFile.empty()) {
+            const Json list = Json::parse(readText(autoFile));
+            for (const auto& a : list.items()) {
+                Params q = Params::fromJson(a["patch"], Params::fromJson(presets["init"]));
+                if (posArg >= 0) q.pos = posArg;
+                q.bpm = bpm;
+                autos.push_back({a["t"].asNumber(), q});
+            }
+        }
+        size_t nextAuto = 0;
         for (int i = 0; i < total; i += step) {
+            while (nextAuto < autos.size() && autos[nextAuto].t * sr < i + step) engine.setParams(autos[nextAuto++].p);
             for (const auto& e : phrase) {
                 const int at = int(e.t * sr);
                 if (at >= i && at < i + step) e.on ? engine.noteOn(e.note, e.vel) : engine.noteOff(e.note);

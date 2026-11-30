@@ -419,7 +419,17 @@ juce::String WaverunnerProcessor::status() const {
 // ---- patches --------------------------------------------------------------------------------
 void WaverunnerProcessor::applyPreset(int index) {
     if (index < 0 || index >= int(presets_.size())) return;
-    writeParams(state_, Params::fromJson(presets_[size_t(index)].patch, Params::init()));
+    const Json& patch = presets_[size_t(index)].patch;
+    writeParams(state_, Params::fromJson(patch, Params::init()));
+    // Its macros (what they drive, where they sit, their names); none if it has none.
+    const Json& mac = patch["macros"];
+    macros_.fromJson(mac["map"]);
+    macros_.namesFromJson(mac["names"]);
+    const Json& values = mac["values"];
+    for (int m = 0; m < Macros::kCount; ++m) {
+        auto* param = state_.getParameter(Macros::paramId(m));
+        param->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(values.isArray() && size_t(m) < values.size() ? values[size_t(m)].asNumber() : 0.0)));
+    }
 }
 
 juce::String WaverunnerProcessor::shareLink() const {

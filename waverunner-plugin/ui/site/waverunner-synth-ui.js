@@ -66,68 +66,116 @@
   };
   const PRESETS = {
     "Init": INIT,
-    "Long Run Pad": merge(INIT, { pos: 0.2, grain: 0.08,
-      osc: [{ uni: 5, detune: 0.3, spread: 0.9, level: 0.7 }, { uni: 3, detune: 0.2, level: 0.35 }, {}, {}, {}, { on: true, oct: -1, level: 0.3 }],
-      filter: { type: "lp24", cutoff: 1500, res: 0.15 }, env1: { a: 0.9, d: 1.2, s: 0.8, r: 2.5 },
-      env2: { dest: "none", amt: 0 }, lfo: [{ shape: "tri", rate: 0.06, dest: "pos", amt: 0.3 }, { shape: "sine", rate: 0.3, dest: "pan", amt: 0.2 }],
-      fx: { chorus: { on: true, mix: 0.35 }, reverb: { on: true, size: 0.8, mix: 0.35 } } }),
-    "Corner Pluck": merge(INIT, { pos: 0.55, grain: 0.03,
-      osc: [{ level: 0.5 }, { level: 0.9, uni: 2, detune: 0.08 }, {}, {}, {}, {}],
-      filter: { type: "lp24", cutoff: 350, res: 0.25, keytrack: 0.5 }, env1: { a: 0.002, d: 0.6, s: 0, r: 0.35 },
-      env2: { a: 0.001, d: 0.3, s: 0, r: 0.3, dest: "cutoff", amt: 0.6 }, lfo: [{ amt: 0 }, { amt: 0 }],
-      fx: { delay: { on: true, div: "1/8D", fb: 0.3, mix: 0.2 }, reverb: { on: true, size: 0.5, mix: 0.18 } } }),
-    "Hill Bass": merge(INIT, { pos: 0.4, grain: 0.06,
-      osc: [{ on: false }, { on: false }, { on: true, level: 0.9, oct: -1 }, {}, { on: true, oct: -2, level: 0.5 }, {}],
-      filter: { type: "lp12", cutoff: 700, res: 0.3, drive: 0.4, keytrack: 0.2 }, env1: { a: 0.004, d: 0.35, s: 0.7, r: 0.2 },
-      env2: { a: 0.002, d: 0.25, s: 0.1, r: 0.2, dest: "cutoff", amt: 0.3 }, lfo: [{ amt: 0 }, { shape: "sine", rate: 0.4, dest: "cutoff", amt: 0.08 }],
-      sub: { level: 0.35, oct: -1 } }),
-    "Map Drone": merge(INIT, { pos: 0, grain: 0.05,
-      osc: [{ on: false }, { on: false }, {}, { on: true, level: 0.6, uni: 4, detune: 0.35 }, { on: true, level: 0.45, oct: -1 }, { on: true, level: 0.6, uni: 4, detune: 0.35, spread: 0.9 }],
-      filter: { type: "lp12", cutoff: 3000, res: 0.1 }, env1: { a: 1.5, d: 1, s: 1, r: 3 }, env2: { dest: "none", amt: 0 },
-      lfo: [{ shape: "saw", rate: 0.03, dest: "pos", amt: 1 }, { amt: 0 }],
-      fx: { delay: { on: true, div: "1/4D", fb: 0.45, mix: 0.2 }, reverb: { on: true, size: 0.9, damp: 0.5, mix: 0.4 } } }),
 
-    // Analog-style patches: detuned, drifting oscillators into a driven low-pass, the way
-    // a poly or mono synth from the 70s and 80s is set up. The run still sets the waves.
-    "Warm Poly Pad": merge(INIT, { pos: 0.3, grain: 0.1, analog: 0.65,
-      osc: [{ level: 0.7, uni: 4, detune: 0.22, spread: 0.85 }, { level: 0.28, uni: 2, detune: 0.12, spread: 0.6 }, {}, {}, {}, {}],
-      filter: { type: "lp24", cutoff: 1600, res: 0.18, drive: 0.25, keytrack: 0.35 },
-      env1: { a: 0.7, d: 1.4, s: 0.85, r: 1.8 }, env2: { a: 1.2, d: 2, s: 0.6, r: 2, dest: "cutoff", amt: 0.18 },
-      lfo: [{ shape: "tri", rate: 0.07, dest: "pos", amt: 0.18 }, { shape: "sine", rate: 0.21, dest: "cutoff", amt: 0.06 }, {}, {}],
-      fx: { chorus: { on: true, rate: 0.5, depth: 0.6, mix: 0.55 }, reverb: { on: true, size: 0.65, mix: 0.25 } } }),
-    "Ladder Bass": merge(INIT, { pos: 0.45, grain: 0.04, analog: 0.4, glide: 0.04, master: 0.75,
-      osc: [{ on: false }, { on: true, level: 0.8, oct: -1, uni: 1 }, { on: true, level: 0.65, oct: -2 }, {}, {}, {}],
-      filter: { type: "ladder", cutoff: 240, res: 0.55, drive: 0.6, keytrack: 0.45 }, voices: "legato",
-      env1: { a: 0.003, d: 0.45, s: 0.65, r: 0.12 }, env2: { a: 0.002, d: 0.32, s: 0.08, r: 0.2, dest: "cutoff", amt: 0.55 } }),
-    "Brass Section": merge(INIT, { pos: 0.6, grain: 0.05, analog: 0.55,
-      osc: [{ level: 0.45, uni: 2, detune: 0.1 }, { level: 0.75, uni: 3, detune: 0.16, spread: 0.6 }, {}, {}, {}, {}],
-      filter: { type: "lp12", cutoff: 520, res: 0.12, drive: 0.35, keytrack: 0.4 },
-      env1: { a: 0.06, d: 0.6, s: 0.8, r: 0.35 }, env2: { a: 0.09, d: 0.55, s: 0.35, r: 0.4, dest: "cutoff", amt: 0.5 },
-      lfo: [{}, { shape: "sine", rate: 5.4, dest: "pitch", amt: 0.006 }, {}, {}],
-      fx: { reverb: { on: true, size: 0.55, mix: 0.2 } } }),
-    "Poly Pluck": merge(INIT, { pos: 0.5, grain: 0.03, analog: 0.4,
-      osc: [{ level: 0.55, uni: 2, detune: 0.07 }, { level: 0.7 }, {}, {}, {}, {}],
-      filter: { type: "lp24", cutoff: 420, res: 0.32, drive: 0.2, keytrack: 0.5 },
-      env1: { a: 0.002, d: 0.5, s: 0, r: 0.45 }, env2: { a: 0.001, d: 0.24, s: 0, r: 0.3, dest: "cutoff", amt: 0.62 },
-      fx: { chorus: { on: true, mix: 0.3 }, delay: { on: true, div: "1/8D", fb: 0.32, mix: 0.18 } } }),
-    "Glide Lead": merge(INIT, { pos: 0.7, grain: 0.04, analog: 0.5, glide: 0.09,
-      osc: [{ on: false }, { level: 0.8, uni: 2, detune: 0.06 }, {}, {}, {}, { on: true, oct: 1, level: 0.18 }],
-      filter: { type: "lp24", cutoff: 1300, res: 0.38, drive: 0.45, keytrack: 0.5 },
-      env1: { a: 0.01, d: 0.3, s: 0.85, r: 0.25 }, env2: { a: 0.005, d: 0.4, s: 0.3, r: 0.3, dest: "cutoff", amt: 0.3 },
-      lfo: [{}, { shape: "sine", rate: 5.2, dest: "pitch", amt: 0.007, retrig: true }, {}, {}], voices: "legato",
-      fx: { delay: { on: true, div: "1/4", fb: 0.35, mix: 0.18 }, reverb: { on: true, size: 0.5, mix: 0.15 } } }),
-    "Tape Keys": merge(INIT, { pos: 0.25, grain: 0.12, analog: 0.75,
-      osc: [{ level: 0.75 }, { on: false }, {}, {}, { on: true, oct: 1, level: 0.15 }, {}],
-      filter: { type: "lp12", cutoff: 2100, res: 0.08, drive: 0.3, keytrack: 0.3 },
-      env1: { a: 0.004, d: 1.6, s: 0.25, r: 0.7 }, env2: { dest: "none", amt: 0 },
-      lfo: [{}, { shape: "sine", rate: 0.6, dest: "pitch", amt: 0.004 }, { shape: "sine", rate: 4.5, dest: "vol", amt: 0.05 }, {}],
-      noise: { level: 0.04, color: 0.25 }, fx: { chorus: { on: true, rate: 0.35, depth: 0.4, mix: 0.3 }, reverb: { on: true, size: 0.4, mix: 0.15 } } }),
-    "String Machine": merge(INIT, { pos: 0.15, grain: 0.2, analog: 0.6,
-      osc: [{ level: 0.65, uni: 6, detune: 0.3, spread: 1 }, { on: false }, {}, {}, {}, {}],
-      filter: { type: "lp12", cutoff: 3200, res: 0.05, drive: 0.15, keytrack: 0.3 },
-      env1: { a: 0.45, d: 1, s: 0.9, r: 1.4 }, env2: { dest: "none", amt: 0 },
-      lfo: [{ shape: "tri", rate: 0.05, dest: "pos", amt: 0.1 }, { shape: "tri", rate: 0.8, dest: "pitch", amt: 0.003 }, {}, {}],
-      fx: { chorus: { on: true, rate: 0.8, depth: 0.7, mix: 0.6 }, reverb: { on: true, size: 0.75, mix: 0.3 } } }),
+    // Chords first: keys, pads and stabs in the spirit of lo-fi, neo-soul, future beats and house.
+    // The activity's metrics (heart rate, speed, grade) and its waves drift pitch, filter and level
+    // a little, slowly; Switchback Chords and Contour Keys move Position and read Bend, Heading and
+    // Hills where it goes. "macros" is for the plugin: what each of its four macros drives (an
+    // amount of each knob's travel), where it sits and its name. The website ignores it.
+    // Bright, saturated chords that scoop up into pitch and wobble like tape (heart rate drifts the pitch; Bend adds a flutter).
+    "Tape Wobble": merge(INIT, {
+      pos: 0.4, grain: 0.15, master: 0.403, analog: 0.35,
+      fx: {dist: {on: true, drive: 0.45, tone: 0.75, mix: 0.55}, chorus: {on: true, rate: 0.45, depth: 0.45, mix: 0.3}, reverb: {on: true, size: 0.55, mix: 0.2}},
+      osc: [{level: 0.3, uni: 3, detune: 0.12, spread: 0.7}, {level: 0.75, uni: 4, detune: 0.1, spread: 0.85}, {}, {}, {on: true, level: 0.4, oct: 1, uni: 2, detune: 0.08}, {}],
+      filter: {type: "lp12", cutoff: 5000, res: 0.15, drive: 0.6}, env1: {a: 0.012, d: 1.2, s: 0.8}, env2: {a: 0.002, d: 0.5, s: 0.3, r: 0.4, amt: 0.18},
+      env3: {d: 0.14, r: 0.1, dest: "pitch", amt: -0.03},
+      lfo: [{shape: "m:hr", rate: 0.07, dest: "pitch", amt: 0.005}, {shape: "w0", rate: 0.55, amt: 0.002}, {shape: "m:hr", rate: 0.05, dest: "vol", amt: 0.05}, {shape: "m:pace", rate: 0.05, dest: "cutoff", amt: 0.06}],
+      macros: {map: [[{id: "lfo1Amt", amt: 0.0279}, {id: "lfo2Amt", amt: 0.0195}, {id: "chorusDepth", amt: 0.4}, {id: "env3Amt", amt: -0.0457}], [{id: "cutoff", amt: 0.1141}, {id: "env2Amt", amt: 0.0837}, {id: "osc5Level", amt: 0.3}, {id: "reverbMix", amt: 0.12}], [{id: "distDrive", amt: 0.35}, {id: "distMix", amt: 0.3}, {id: "drive", amt: 0.3}], [{id: "reverbMix", amt: 0.25}, {id: "reverbSize", amt: 0.3}]], values: [0, 0, 0, 0], names: ["Wobble", "Bloom", "Grit", "Space"]} }),
+    // Warm, heavily chorused chords with a soft attack; heart rate drifts the pitch and speed drifts the filter.
+    "Flower Juno": merge(INIT, {
+      pos: 0.3, grain: 0.08, master: 0.3, analog: 0.55,
+      fx: {chorus: {on: true, rate: 0.55, depth: 0.7, mix: 0.55}, reverb: {on: true, size: 0.7, mix: 0.28}},
+      osc: [{level: 0.45, uni: 2, detune: 0.08}, {level: 0.6, uni: 2, detune: 0.07}, {}, {}, {}, {}],
+      filter: {type: "lp12", cutoff: 2800, res: 0.12, drive: 0.25, keytrack: 0.35}, env1: {a: 0.05, d: 1.5, r: 1.1},
+      env2: {a: 0.04, d: 1.2, s: 0.4, r: 0.8, amt: 0.12}, env3: {retrig: false, sync: false},
+      lfo: [{shape: "m:hr", rate: 0.04, dest: "pitch", amt: 0.0035}, {shape: "m:pace", rate: 0.06, dest: "cutoff", amt: 0.07}, {shape: "w4", rate: 0.03, dest: "vol", amt: 0.05}, {shape: "sine", rate: 0.15, amt: 0.12}],
+      macros: {map: [[{id: "cutoff", amt: -0.1353}, {id: "drive", amt: 0.35}, {id: "keytrack", amt: -0.25}, {id: "osc2Level", amt: -0.3}], [{id: "lfo1Amt", amt: 0.0252}, {id: "analog", amt: 0.45}, {id: "chorusDepth", amt: 0.3}], [], [{id: "reverbMix", amt: 0.22}, {id: "reverbSize", amt: 0.2}]], values: [0, 0, 0, 0], names: ["Warmth", "Drift", "", "Space"]} }),
+    // Wide stacks that swell in and bend up into the chord; Elevation moves the filter and, gently, the level.
+    "Neon Swell": merge(INIT, {
+      pos: 0.55, grain: 0.12, master: 0.241, analog: 0.3,
+      fx: {chorus: {on: true, mix: 0.3}, delay: {on: true, mix: 0.18}, reverb: {on: true, size: 0.85, mix: 0.32}},
+      osc: [{level: 0.16, uni: 6, detune: 0.3, spread: 1}, {level: 0.26, uni: 6, detune: 0.25, spread: 1}, {}, {}, {on: true, level: 0.17, oct: 1, uni: 3, detune: 0.3}, {}],
+      filter: {type: "lp12", cutoff: 4200, res: 0.15, drive: 0.5}, env1: {a: 0.35, d: 1, s: 0.95, r: 0.9}, env2: {a: 0.6, d: 1.5, s: 0.6, r: 1, amt: 0.22},
+      env3: {d: 0.45, r: 0.2, dest: "pitch", amt: -0.06},
+      lfo: [{shape: "w4", rate: 0.09, dest: "cutoff", amt: 0.08}, {shape: "m:hr", rate: 0.05, amt: 0.003}, {shape: "w4", rate: 0.07, dest: "vol", amt: 0.06}, {dest: "none"}],
+      macros: {map: [[{id: "env3Amt", amt: -0.1011}, {id: "env3D", amt: 0.1003}, {id: "env1A", amt: 0.0633}], [{id: "cutoff", amt: 0.1103}, {id: "env2Amt", amt: 0.0817}, {id: "osc2Level", amt: 0.19}, {id: "osc5Level", amt: 0.18}], [], [{id: "reverbMix", amt: 0.18}, {id: "delayMix", amt: 0.14}, {id: "delayFb", amt: 0.2105}]], values: [0, 0, 0, 0], names: ["Bend in", "Bloom", "", "Space"]} }),
+    // Short, filtered chord stabs, brighter when hit harder; heart rate opens the filter over the track.
+    "Bounce Stabs": merge(INIT, {
+      pos: 0.45, grain: 0.06, master: 0.332, analog: 0.4, vel: {amp: 0.6, cut: 0.35},
+      fx: {chorus: {on: true, mix: 0.2}, delay: {on: true, fb: 0.25, mix: 0.12}, reverb: {on: true, size: 0.35, mix: 0.12}},
+      osc: [{level: 0.5, uni: 2, detune: 0.06}, {level: 0.6, uni: 2, detune: 0.05}, {}, {}, {}, {}],
+      filter: {cutoff: 650, res: 0.38, drive: 0.4, keytrack: 0.4}, env1: {a: 0.002, d: 0.32, s: 0.15, r: 0.18},
+      env2: {a: 0.001, d: 0.2, s: 0.05, r: 0.15, amt: 0.5}, env3: {retrig: false, sync: false},
+      lfo: [{shape: "m:hr", rate: 0.06, dest: "cutoff", amt: 0.1}, {shape: "m:pace", rate: 0.04, amt: 0.002}, {shape: "w1", rate: 0.25, dest: "vol", amt: 0.05}, {dest: "none"}],
+      macros: {map: [[{id: "env1D", amt: 0.1497}, {id: "env2D", amt: 0.1326}, {id: "env1S", amt: 0.2}], [{id: "cutoff", amt: 0.1765}, {id: "res", amt: 0.17}], [], [{id: "delayMix", amt: 0.18}, {id: "reverbMix", amt: 0.18}]], values: [0, 0, 0, 0], names: ["Length", "Filter", "", "Space"]} }),
+    // Clipped stabs through the vowel filter; Heading's wave gives each stab its own vowel.
+    "Vowel Stabs": merge(INIT, {
+      grain: 0.04, master: 0.766, analog: 0.2,
+      fx: {dist: {on: true, drive: 0.55, tone: 0.55, mix: 0.6}, delay: {on: true, div: "1/16", fb: 0.2, mix: 0.1}, reverb: {on: true, size: 0.3, mix: 0.1}},
+      osc: [{level: 0.6}, {level: 0.7, uni: 2, detune: 0.05}, {}, {}, {on: true, level: 0.3}, {}],
+      filter: {type: "formant", cutoff: 1000, res: 0.6, drive: 0.35, keytrack: 0}, env1: {a: 0.001, d: 0.18, s: 0.1, r: 0.08},
+      env2: {dest: "none", amt: 0, retrig: false, sync: false}, env3: {d: 0.05, r: 0.05, dest: "pitch", amt: 0.04},
+      lfo: [{shape: "w1", dest: "cutoff", amt: 0.2, sync: true, div: "1/16"}, {shape: "sh", dest: "pan", amt: 0.25, sync: true, div: "1/8"}, {dest: "none"}, {dest: "none"}],
+      macros: {map: [[{id: "cutoff", amt: 0.1383}, {id: "lfo1Amt", amt: 0.0926}], [{id: "distDrive", amt: 0.35}, {id: "distMix", amt: 0.3}], [], []], values: [0, 0, 0, 0], names: ["Vowel", "Grit", "", ""]} }),
+    // An electric-piano feel: tremolo, a bell overtone, tape drift from heart rate, grade nudging the filter.
+    "Dusty Keys": merge(INIT, {
+      pos: 0.25, master: 0.386, analog: 0.6, vel: {amp: 0.8, cut: 0.25}, noise: {level: 0.03, color: 0.2},
+      fx: {chorus: {on: true, rate: 0.35, depth: 0.4, mix: 0.25}, reverb: {on: true, size: 0.45, mix: 0.18}},
+      osc: [{level: 0.75}, {on: false}, {}, {}, {}, {on: true, level: 0.12, oct: 2}],
+      filter: {type: "lp12", cutoff: 2200, res: 0.08, drive: 0.35, keytrack: 0.4}, env1: {a: 0.003, d: 1.8, s: 0.3, r: 0.7},
+      env2: {a: 0.001, d: 0.7, s: 0.1, amt: 0.2}, env3: {retrig: false, sync: false},
+      lfo: [{shape: "m:hr", rate: 0.05, dest: "pitch", amt: 0.005}, {rate: 4.6, dest: "vol", amt: 0.06}, {shape: "m:grade", rate: 0.07, amt: 0.05}, {shape: "sine", rate: 4.6, amt: 0.15}],
+      macros: {map: [[{id: "analog", amt: 0.4}, {id: "noise", amt: 0.09}, {id: "lfo1Amt", amt: 0.0238}, {id: "chorusMix", amt: 0.25}], [{id: "lfo2Amt", amt: 0.1275}, {id: "lfo4Amt", amt: 0.1936}], [{id: "osc6Level", amt: 0.33}], []], values: [0, 0, 0, 0], names: ["Age", "Tremolo", "Bell", ""]} }),
+    // An LFO walks Position along the route while Bend and Heading, read where it walks, move the filter and the pitch: the movement changes shape as it goes.
+    "Switchback Chords": merge(INIT, {
+      pos: 0.4, master: 0.309, analog: 0.35, fx: {chorus: {on: true, rate: 0.4, mix: 0.35}, reverb: {on: true, mix: 0.24}},
+      osc: [{level: 0.55, uni: 3, detune: 0.1, spread: 0.8}, {level: 0.5, uni: 2, detune: 0.07}, {}, {}, {}, {}],
+      filter: {cutoff: 1800, res: 0.22, drive: 0.35, keytrack: 0.4}, env1: {a: 0.03, d: 1.2, s: 0.8, r: 0.9}, env2: {d: 0.9, s: 0.3, r: 0.6, amt: 0.12},
+      env3: {retrig: false, sync: false},
+      lfo: [{rate: 0.05, amt: 0.2}, {shape: "w0", rate: 0.6, dest: "cutoff", amt: 0.1}, {shape: "w1", rate: 0.35, dest: "pitch", amt: 0.0025}, {shape: "w2", rate: 0.2, dest: "vol", amt: 0.05}],
+      macros: {map: [[{id: "lfo1Amt", amt: 0.1299}, {id: "lfo1Rate", amt: 0.1152}], [{id: "lfo2Amt", amt: 0.1157}, {id: "lfo3Amt", amt: 0.0197}, {id: "lfo4Amt", amt: 0.0614}], [], [{id: "reverbMix", amt: 0.21}]], values: [0, 0, 0, 0], names: ["Travel", "Terrain", "", "Space"]} }),
+    // Keys where your speed moves Position, so Hills' wave, read there, swells the filter and level in the shape of the climbs.
+    "Contour Keys": merge(INIT, {
+      pos: 0.5, grain: 0.06, master: 0.397, analog: 0.4, vel: {amp: 0.8, cut: 0.3},
+      fx: {chorus: {on: true, rate: 0.3, depth: 0.4, mix: 0.25}, delay: {on: true, div: "1/4D", fb: 0.3, mix: 0.12}, reverb: {on: true, size: 0.5, mix: 0.2}},
+      osc: [{level: 0.5}, {level: 0.35, uni: 2, detune: 0.06}, {on: true, level: 0.3, oct: 1}, {}, {}, {}],
+      filter: {type: "lp12", cutoff: 2000, res: 0.15, drive: 0.3, keytrack: 0.45}, env1: {a: 0.004, d: 2, s: 0.4, r: 0.8},
+      env2: {a: 0.002, d: 0.8, s: 0.15, amt: 0.18}, env3: {retrig: false, sync: false},
+      lfo: [{shape: "m:pace", rate: 0.03, amt: 0.25}, {shape: "w2", rate: 0.25, dest: "cutoff", amt: 0.08}, {shape: "w2", rate: 0.25, dest: "vol", amt: 0.05}, {shape: "m:hr", rate: 0.04, dest: "pitch", amt: 0.003}],
+      macros: {map: [[{id: "lfo2Amt", amt: 0.1086}, {id: "lfo3Amt", amt: 0.0753}, {id: "lfo1Amt", amt: 0.1036}], [{id: "cutoff", amt: 0.1326}, {id: "osc2Level", amt: 0.3}, {id: "osc3Level", amt: 0.25}], [], []], values: [0, 0, 0, 0], names: ["Terrain", "Tone", "", ""]} }),
+    // Bright, ringing chords through a comb filter that follows the notes; Bend's wave shimmers the comb.
+    "Glass Steps": merge(INIT, {
+      pos: 0.5, grain: 0.04, master: 0.823, analog: 0.25, fx: {chorus: {on: true, mix: 0.3}, delay: {on: true, mix: 0.16}, reverb: {on: true, size: 0.65}},
+      osc: [{level: 0.5, uni: 2, detune: 0.05}, {level: 0.5}, {}, {}, {on: true, level: 0.25, oct: 1}, {}],
+      filter: {type: "comb", cutoff: 1200, res: 0.45, drive: 0.2, keytrack: 1}, env1: {a: 0.002, d: 1.4, s: 0.3, r: 0.9},
+      env2: {a: 0.001, s: 0.1, dest: "res", amt: 0.2}, env3: {d: 0.08, r: 0.05, dest: "pitch", amt: -0.015},
+      lfo: [{shape: "w0", rate: 0.4, dest: "cutoff", amt: 0.06}, {shape: "m:hr", rate: 0.05, amt: 0.003}, {shape: "m:hr", rate: 0.04, dest: "vol", amt: 0.05}, {dest: "none"}],
+      macros: {map: [[{id: "lfo1Amt", amt: 0.1011}, {id: "res", amt: 0.25}, {id: "chorusDepth", amt: 0.35}], [{id: "env1D", amt: 0.152}, {id: "env1S", amt: 0.25}], [], [{id: "reverbMix", amt: 0.2}, {id: "delayMix", amt: 0.14}]], values: [0, 0, 0, 0], names: ["Shimmer", "Length", "", "Space"]} }),
+    // Bouncy organ chords for house grooves, from the smoother activity waves; the drawbar macro brings in the upper octave.
+    "House Organ": merge(INIT, {
+      pos: 0.4, master: 0.29, analog: 0.3, vel: {amp: 0.4, cut: 0.2}, sub: {level: 0.15},
+      fx: {chorus: {on: true, rate: 0.9, mix: 0.4}, reverb: {on: true, size: 0.3, mix: 0.12}},
+      osc: [{on: false}, {on: false}, {}, {on: true, level: 0.55}, {on: true, level: 0.2, oct: 1}, {on: true, level: 0.45, oct: 1}],
+      filter: {type: "lp12", cutoff: 3500, res: 0.1, drive: 0.4}, env1: {a: 0.002, d: 0.35, s: 0.5, r: 0.12},
+      env2: {a: 0.001, d: 0.1, s: 0, r: 0.1, amt: 0.2}, env3: {retrig: false, sync: false},
+      lfo: [{shape: "sine", rate: 6, dest: "vol", amt: 0.05}, {shape: "m:hr", rate: 0.05, dest: "cutoff", amt: 0.06}, {shape: "m:pace", rate: 0.04, dest: "pitch", amt: 0.002}, {dest: "none"}],
+      macros: {map: [[{id: "osc5Level", amt: 0.35}, {id: "osc6Level", amt: 0.3}], [{id: "lfo1Amt", amt: 0.1003}, {id: "chorusRate", amt: 0.2218}, {id: "chorusDepth", amt: 0.3}], [{id: "env1D", amt: 0.152}, {id: "env1S", amt: 0.3}, {id: "env1R", amt: 0.1632}], []], values: [0, 0, 0, 0], names: ["Drawbar", "Rotary", "Length", ""]} }),
+    // A dark, wide pad: heart rate opens the filter, grade breathes the level, and the Latitude wave detunes it a touch.
+    "Night Pad": merge(INIT, {
+      pos: 0.2, grain: 0.1, master: 0.253, analog: 0.45, fx: {chorus: {on: true, mix: 0.4}, reverb: {on: true, size: 0.85, mix: 0.38}},
+      osc: [{level: 0.4, uni: 5, detune: 0.25, spread: 0.9}, {level: 0.3, detune: 0.18}, {}, {}, {}, {on: true, level: 0.25, oct: -1}],
+      filter: {cutoff: 1100, drive: 0.15}, env1: {a: 1.2, d: 1.5, s: 0.9, r: 3}, env2: {dest: "none", amt: 0, retrig: false, sync: false},
+      env3: {retrig: false, sync: false},
+      lfo: [{shape: "m:hr", rate: 0.035, dest: "cutoff", amt: 0.2}, {shape: "w5", rate: 0.05, amt: 0.003}, {shape: "m:grade", rate: 0.06, dest: "vol", amt: 0.06}, {shape: "sine", rate: 0.17, amt: 0.15}],
+      macros: {map: [[{id: "cutoff", amt: 0.2039}, {id: "res", amt: 0.1}, {id: "drive", amt: 0.45}, {id: "osc2Level", amt: 0.35}], [{id: "lfo2Amt", amt: 0.0274}, {id: "analog", amt: 0.45}], [], [{id: "reverbMix", amt: 0.17}, {id: "reverbSize", amt: 0.1}]], values: [0, 0, 0, 0], names: ["Open", "Drift", "", "Space"]} }),
+    // A bouncy, gliding bass to sit under the chords: Bend's wave wobbles the filter in the shape of the route.
+    "Rubber Bass": merge(INIT, {
+      pos: 0.55, master: 1, analog: 0.3, glide: 0.05, voices: "legato", sub: {level: 0.5},
+      osc: [{level: 1, oct: -1}, {level: 0.8, oct: -1, uni: 2, detune: 0.05}, {}, {}, {}, {}],
+      filter: {type: "ladder", cutoff: 420, res: 0.45, drive: 0.55, keytrack: 0.4}, env1: {a: 0.002, d: 0.3, s: 0.65, r: 0.08},
+      env2: {a: 0.001, d: 0.18, s: 0, r: 0.1, amt: 0.4}, env3: {retrig: false, sync: false},
+      lfo: [{shape: "w0", rate: 0.5, dest: "cutoff", amt: 0.15, sync: true, div: "1 bar"}, {dest: "none"}, {dest: "none"}, {dest: "none"}],
+      macros: {map: [[{id: "lfo1Amt", amt: 0.1226}, {id: "res", amt: 0.15}], [{id: "drive", amt: 0.35}, {id: "cutoff", amt: 0.0739}], [], []], values: [0, 0, 0, 0], names: ["Wobble", "Grit", "", ""]} }),
   };
   // Anything loaded from the browser or a shared link is checked against the Init patch's shape:
   // numbers must be finite, switches true/false, and choices from the known lists.

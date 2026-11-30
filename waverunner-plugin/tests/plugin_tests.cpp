@@ -133,7 +133,7 @@ int main() {
 
     std::printf("Processor vs engine, and sample-accurate MIDI\n");
     {
-        for (int preset : {0, 5, 6, 9}) {   // Init, Warm Poly Pad, Ladder Bass (legato), Glide Lead
+        for (int preset : {0, 2, 7, 12}) {   // Init, Flower Juno (analog), Switchback Chords (Position and wave LFOs), Rubber Bass (legato)
             // Patch first, then prepareToPlay (which waits for the tables), then play straight away,
             // so the processor's engine starts from the same state as the one below.
             auto p = std::make_unique<WaverunnerProcessor>();
@@ -285,10 +285,20 @@ int main() {
         CHECK(p->raceKey().startsWith("race:"), "a refused GPX replaced the race");
     }
 
+    std::printf("Presets set the macros\n");
+    {
+        auto a = makeProcessor();
+        a->applyPreset(1);   // Tape Wobble: Wobble, Bloom, Grit, Space
+        CHECK(a->macros().names()[0] == "Wobble" && a->macros().names()[3] == "Space" && a->macros().amount(0, "lfo1Amt") > 0.01f && a->macros().amount(1, "cutoff") > 0.05f,
+              "a built-in preset names its macros and assigns them");
+        a->applyPreset(0);   // Init: none
+        CHECK(a->macros().toJson().dump() == "[[],[],[],[]]" && a->macros().names()[0].isEmpty(), "Init clears them");
+    }
+
     std::printf("Saving and reopening a project\n");
     {
         auto a = makeProcessor();
-        a->applyPreset(10);   // Tape Keys
+        a->applyPreset(6);   // Dusty Keys
         setParam(*a, "cutoff", 777.0f);
         CHECK(a->loadGpxText(garminGpx(cherry), "file").isEmpty(), "GPX didn't load");
         juce::MemoryBlock saved;
@@ -318,10 +328,13 @@ int main() {
               "Grain doesn't reach 100%%: %g", paramsFrom(a->state()).grain);
         Json old = Json::parse(saved.toString().toStdString());
         old.set("version", 1);
-        const double oldNorm = std::log(0.12 / 0.01) / std::log(0.4 / 0.01);   // Tape Keys' Grain (12%) on the old range
+        const double oldNorm = std::log(0.12 / 0.01) / std::log(0.4 / 0.01);   // a Grain of 12% on the old range
         Json oldParams = old["params"];
         oldParams.set("grain", oldNorm);
         old.set("params", oldParams);
+        Json oldPatch = old["patch"];   // (such a project's Grain comes from its patch)
+        oldPatch.set("grain", 0.12);
+        old.set("patch", oldPatch);
         const std::string oldText = old.dump();
         auto c = makeProcessor();
         c->setStateInformation(oldText.data(), int(oldText.size()));
@@ -363,8 +376,9 @@ int main() {
         CHECK(q->macros().amount(0, "cutoff") == 0.25f && q->macros().amount(1, "cutoff") == -0.25f && q->macros().amount(0, "reverbMix") == 0.5f,
               "assignments reopen with the project");
         CHECK(std::abs(q->state().getParameter("macro2")->getValue() - 1.0f) < 1e-6f, "and so do the macros' values");
-        q->applyPreset(3);
-        CHECK(q->macros().amount(0, "cutoff") == 0.25f, "loading a preset keeps the assignments");
+        q->applyPreset(3);   // Neon Swell: its own macros (Bend in, Bloom, Space)
+        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Bend in" && q->macros().amount(0, "env3Amt") < 0,
+              "loading a built-in preset replaces the assignments with its own");
         Json old = Json::parse(saved.toString().toStdString());
         old.set("macros", Json());
         const std::string oldText = old.dump();
@@ -517,7 +531,7 @@ int main() {
     std::printf("Share links\n");
     {
         auto a = makeProcessor();
-        a->applyPreset(8);   // Poly Pluck
+        a->applyPreset(4);   // Bounce Stabs
         a->selectRace("philly");
         const auto link = a->shareLink();
         CHECK(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&activity=philly"), "link: %s", link.toRawUTF8());

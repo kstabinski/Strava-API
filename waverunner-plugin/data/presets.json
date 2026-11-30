@@ -374,12 +374,525 @@
    }
   },
   {
-   "name": "Long Run Pad",
+   "name": "Tape Wobble",
    "patch": {
-    "pos": 0.2,
+    "pos": 0.4,
+    "grain": 0.15,
+    "master": 0.403,
+    "analog": 0.35,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.75,
+     "cut": 0
+    },
+    "sub": {
+     "level": 0,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": true,
+      "drive": 0.45,
+      "tone": 0.75,
+      "mix": 0.55
+     },
+     "chorus": {
+      "on": true,
+      "rate": 0.45,
+      "depth": 0.45,
+      "mix": 0.3
+     },
+     "delay": {
+      "on": false,
+      "sync": true,
+      "div": "1/8D",
+      "time": 0.35,
+      "fb": 0.35,
+      "mix": 0.25,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.55,
+      "damp": 0.4,
+      "mix": 0.2
+     }
+    },
+    "osc": [
+     {
+      "on": true,
+      "level": 0.3,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.12,
+      "spread": 0.7
+     },
+     {
+      "on": true,
+      "level": 0.75,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 4,
+      "detune": 0.1,
+      "spread": 0.85
+     },
+     {
+      "on": false,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.4,
+      "pan": 0,
+      "oct": 1,
+      "semi": 0,
+      "fine": 0,
+      "uni": 2,
+      "detune": 0.08,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "lp12",
+     "cutoff": 5000,
+     "res": 0.15,
+     "drive": 0.6,
+     "keytrack": 0.3
+    },
+    "env1": {
+     "a": 0.012,
+     "d": 1.2,
+     "s": 0.8,
+     "r": 0.5
+    },
+    "env2": {
+     "a": 0.002,
+     "d": 0.5,
+     "s": 0.3,
+     "r": 0.4,
+     "dest": "cutoff",
+     "amt": 0.18
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.14,
+     "s": 0,
+     "r": 0.1,
+     "dest": "pitch",
+     "amt": -0.03
+    },
+    "lfo": [
+     {
+      "shape": "m:hr",
+      "rate": 0.07,
+      "dest": "pitch",
+      "amt": 0.005,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "w0",
+      "rate": 0.55,
+      "dest": "pitch",
+      "amt": 0.002,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:hr",
+      "rate": 0.05,
+      "dest": "vol",
+      "amt": 0.05,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:pace",
+      "rate": 0.05,
+      "dest": "cutoff",
+      "amt": 0.06,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "lfo1Amt",
+        "amt": 0.0279
+       },
+       {
+        "id": "lfo2Amt",
+        "amt": 0.0195
+       },
+       {
+        "id": "chorusDepth",
+        "amt": 0.4
+       },
+       {
+        "id": "env3Amt",
+        "amt": -0.0457
+       }
+      ],
+      [
+       {
+        "id": "cutoff",
+        "amt": 0.1141
+       },
+       {
+        "id": "env2Amt",
+        "amt": 0.0837
+       },
+       {
+        "id": "osc5Level",
+        "amt": 0.3
+       },
+       {
+        "id": "reverbMix",
+        "amt": 0.12
+       }
+      ],
+      [
+       {
+        "id": "distDrive",
+        "amt": 0.35
+       },
+       {
+        "id": "distMix",
+        "amt": 0.3
+       },
+       {
+        "id": "drive",
+        "amt": 0.3
+       }
+      ],
+      [
+       {
+        "id": "reverbMix",
+        "amt": 0.25
+       },
+       {
+        "id": "reverbSize",
+        "amt": 0.3
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Wobble",
+      "Bloom",
+      "Grit",
+      "Space"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Flower Juno",
+   "patch": {
+    "pos": 0.3,
     "grain": 0.08,
-    "master": 0.7,
-    "analog": 0,
+    "master": 0.3,
+    "analog": 0.55,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.75,
+     "cut": 0
+    },
+    "sub": {
+     "level": 0,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
+     "chorus": {
+      "on": true,
+      "rate": 0.55,
+      "depth": 0.7,
+      "mix": 0.55
+     },
+     "delay": {
+      "on": false,
+      "sync": true,
+      "div": "1/8D",
+      "time": 0.35,
+      "fb": 0.35,
+      "mix": 0.25,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.7,
+      "damp": 0.4,
+      "mix": 0.28
+     }
+    },
+    "osc": [
+     {
+      "on": true,
+      "level": 0.45,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 2,
+      "detune": 0.08,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 2,
+      "detune": 0.07,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "lp12",
+     "cutoff": 2800,
+     "res": 0.12,
+     "drive": 0.25,
+     "keytrack": 0.35
+    },
+    "env1": {
+     "a": 0.05,
+     "d": 1.5,
+     "s": 0.75,
+     "r": 1.1
+    },
+    "env2": {
+     "a": 0.04,
+     "d": 1.2,
+     "s": 0.4,
+     "r": 0.8,
+     "dest": "cutoff",
+     "amt": 0.12
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.3,
+     "s": 0,
+     "r": 0.3,
+     "dest": "none",
+     "amt": 0,
+     "retrig": false,
+     "sync": false
+    },
+    "lfo": [
+     {
+      "shape": "m:hr",
+      "rate": 0.04,
+      "dest": "pitch",
+      "amt": 0.0035,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:pace",
+      "rate": 0.06,
+      "dest": "cutoff",
+      "amt": 0.07,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "w4",
+      "rate": 0.03,
+      "dest": "vol",
+      "amt": 0.05,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sine",
+      "rate": 0.15,
+      "dest": "pan",
+      "amt": 0.12,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "cutoff",
+        "amt": -0.1353
+       },
+       {
+        "id": "drive",
+        "amt": 0.35
+       },
+       {
+        "id": "keytrack",
+        "amt": -0.25
+       },
+       {
+        "id": "osc2Level",
+        "amt": -0.3
+       }
+      ],
+      [
+       {
+        "id": "lfo1Amt",
+        "amt": 0.0252
+       },
+       {
+        "id": "analog",
+        "amt": 0.45
+       },
+       {
+        "id": "chorusDepth",
+        "amt": 0.3
+       }
+      ],
+      [],
+      [
+       {
+        "id": "reverbMix",
+        "amt": 0.22
+       },
+       {
+        "id": "reverbSize",
+        "amt": 0.2
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Warmth",
+      "Drift",
+      "",
+      "Space"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Neon Swell",
+   "patch": {
+    "pos": 0.55,
+    "grain": 0.12,
+    "master": 0.241,
+    "analog": 0.3,
     "glide": 0,
     "bpm": 120,
     "voices": "8",
@@ -406,45 +919,296 @@
       "on": true,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.35
+      "mix": 0.3
      },
      "delay": {
-      "on": false,
+      "on": true,
       "sync": true,
       "div": "1/8D",
       "time": 0.35,
       "fb": 0.35,
-      "mix": 0.25,
+      "mix": 0.18,
       "pingpong": true
      },
      "reverb": {
       "on": true,
-      "size": 0.8,
+      "size": 0.85,
       "damp": 0.4,
-      "mix": 0.35
+      "mix": 0.32
      }
     },
     "osc": [
      {
       "on": true,
-      "level": 0.7,
+      "level": 0.16,
       "pan": 0,
       "oct": 0,
       "semi": 0,
       "fine": 0,
-      "uni": 5,
+      "uni": 6,
       "detune": 0.3,
-      "spread": 0.9
+      "spread": 1
      },
      {
       "on": true,
-      "level": 0.35,
+      "level": 0.26,
       "pan": 0,
       "oct": 0,
       "semi": 0,
       "fine": 0,
-      "uni": 3,
+      "uni": 6,
+      "detune": 0.25,
+      "spread": 1
+     },
+     {
+      "on": false,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
       "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.17,
+      "pan": 0,
+      "oct": 1,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.3,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "lp12",
+     "cutoff": 4200,
+     "res": 0.15,
+     "drive": 0.5,
+     "keytrack": 0.3
+    },
+    "env1": {
+     "a": 0.35,
+     "d": 1,
+     "s": 0.95,
+     "r": 0.9
+    },
+    "env2": {
+     "a": 0.6,
+     "d": 1.5,
+     "s": 0.6,
+     "r": 1,
+     "dest": "cutoff",
+     "amt": 0.22
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.45,
+     "s": 0,
+     "r": 0.2,
+     "dest": "pitch",
+     "amt": -0.06
+    },
+    "lfo": [
+     {
+      "shape": "w4",
+      "rate": 0.09,
+      "dest": "cutoff",
+      "amt": 0.08,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:hr",
+      "rate": 0.05,
+      "dest": "pitch",
+      "amt": 0.003,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "w4",
+      "rate": 0.07,
+      "dest": "vol",
+      "amt": 0.06,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sh",
+      "rate": 2,
+      "dest": "none",
+      "amt": 0,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "env3Amt",
+        "amt": -0.1011
+       },
+       {
+        "id": "env3D",
+        "amt": 0.1003
+       },
+       {
+        "id": "env1A",
+        "amt": 0.0633
+       }
+      ],
+      [
+       {
+        "id": "cutoff",
+        "amt": 0.1103
+       },
+       {
+        "id": "env2Amt",
+        "amt": 0.0817
+       },
+       {
+        "id": "osc2Level",
+        "amt": 0.19
+       },
+       {
+        "id": "osc5Level",
+        "amt": 0.18
+       }
+      ],
+      [],
+      [
+       {
+        "id": "reverbMix",
+        "amt": 0.18
+       },
+       {
+        "id": "delayMix",
+        "amt": 0.14
+       },
+       {
+        "id": "delayFb",
+        "amt": 0.2105
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Bend in",
+      "Bloom",
+      "",
+      "Space"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Bounce Stabs",
+   "patch": {
+    "pos": 0.45,
+    "grain": 0.06,
+    "master": 0.332,
+    "analog": 0.4,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.6,
+     "cut": 0.35
+    },
+    "sub": {
+     "level": 0,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
+     "chorus": {
+      "on": true,
+      "rate": 0.5,
+      "depth": 0.5,
+      "mix": 0.2
+     },
+     "delay": {
+      "on": true,
+      "sync": true,
+      "div": "1/8D",
+      "time": 0.35,
+      "fb": 0.25,
+      "mix": 0.12,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.35,
+      "damp": 0.4,
+      "mix": 0.12
+     }
+    },
+    "osc": [
+     {
+      "on": true,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 2,
+      "detune": 0.06,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 2,
+      "detune": 0.05,
       "spread": 0.5
      },
      {
@@ -461,6 +1225,236 @@
      {
       "on": false,
       "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "lp24",
+     "cutoff": 650,
+     "res": 0.38,
+     "drive": 0.4,
+     "keytrack": 0.4
+    },
+    "env1": {
+     "a": 0.002,
+     "d": 0.32,
+     "s": 0.15,
+     "r": 0.18
+    },
+    "env2": {
+     "a": 0.001,
+     "d": 0.2,
+     "s": 0.05,
+     "r": 0.15,
+     "dest": "cutoff",
+     "amt": 0.5
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.3,
+     "s": 0,
+     "r": 0.3,
+     "dest": "none",
+     "amt": 0,
+     "retrig": false,
+     "sync": false
+    },
+    "lfo": [
+     {
+      "shape": "m:hr",
+      "rate": 0.06,
+      "dest": "cutoff",
+      "amt": 0.1,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:pace",
+      "rate": 0.04,
+      "dest": "pitch",
+      "amt": 0.002,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "w1",
+      "rate": 0.25,
+      "dest": "vol",
+      "amt": 0.05,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sh",
+      "rate": 2,
+      "dest": "none",
+      "amt": 0,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "env1D",
+        "amt": 0.1497
+       },
+       {
+        "id": "env2D",
+        "amt": 0.1326
+       },
+       {
+        "id": "env1S",
+        "amt": 0.2
+       }
+      ],
+      [
+       {
+        "id": "cutoff",
+        "amt": 0.1765
+       },
+       {
+        "id": "res",
+        "amt": 0.17
+       }
+      ],
+      [],
+      [
+       {
+        "id": "delayMix",
+        "amt": 0.18
+       },
+       {
+        "id": "reverbMix",
+        "amt": 0.18
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Length",
+      "Filter",
+      "",
+      "Space"
+     ]
+    }
+   }
+  },
+  {
+   "name": "Vowel Stabs",
+   "patch": {
+    "pos": 0.35,
+    "grain": 0.04,
+    "master": 0.766,
+    "analog": 0.2,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.75,
+     "cut": 0
+    },
+    "sub": {
+     "level": 0,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": true,
+      "drive": 0.55,
+      "tone": 0.55,
+      "mix": 0.6
+     },
+     "chorus": {
+      "on": false,
+      "rate": 0.5,
+      "depth": 0.5,
+      "mix": 0.5
+     },
+     "delay": {
+      "on": true,
+      "sync": true,
+      "div": "1/16",
+      "time": 0.35,
+      "fb": 0.2,
+      "mix": 0.1,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.3,
+      "damp": 0.4,
+      "mix": 0.1
+     }
+    },
+    "osc": [
+     {
+      "on": true,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.7,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 2,
+      "detune": 0.05,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.6,
       "pan": 0,
       "oct": 0,
       "semi": 0,
@@ -484,7 +1478,18 @@
       "on": true,
       "level": 0.3,
       "pan": 0,
-      "oct": -1,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
       "semi": 0,
       "fine": 0,
       "uni": 1,
@@ -493,17 +1498,17 @@
      }
     ],
     "filter": {
-     "type": "lp24",
-     "cutoff": 1500,
-     "res": 0.15,
-     "drive": 0,
-     "keytrack": 0.3
+     "type": "formant",
+     "cutoff": 1000,
+     "res": 0.6,
+     "drive": 0.35,
+     "keytrack": 0
     },
     "env1": {
-     "a": 0.9,
-     "d": 1.2,
-     "s": 0.8,
-     "r": 2.5
+     "a": 0.001,
+     "d": 0.18,
+     "s": 0.1,
+     "r": 0.08
     },
     "env2": {
      "a": 0.01,
@@ -511,39 +1516,41 @@
      "s": 0.2,
      "r": 0.5,
      "dest": "none",
-     "amt": 0
+     "amt": 0,
+     "retrig": false,
+     "sync": false
     },
     "env3": {
      "a": 0.001,
-     "d": 0.3,
+     "d": 0.05,
      "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
+     "r": 0.05,
+     "dest": "pitch",
+     "amt": 0.04
     },
     "lfo": [
      {
-      "shape": "tri",
-      "rate": 0.06,
-      "dest": "pos",
-      "amt": 0.3,
-      "sync": false,
-      "div": "1/4",
+      "shape": "w1",
+      "rate": 0.15,
+      "dest": "cutoff",
+      "amt": 0.2,
+      "sync": true,
+      "div": "1/16",
       "retrig": false
      },
      {
-      "shape": "sine",
-      "rate": 0.3,
+      "shape": "sh",
+      "rate": 5,
       "dest": "pan",
-      "amt": 0.2,
-      "sync": false,
-      "div": "1/4",
+      "amt": 0.25,
+      "sync": true,
+      "div": "1/8",
       "retrig": false
      },
      {
       "shape": "sine",
       "rate": 0.4,
-      "dest": "cutoff",
+      "dest": "none",
       "amt": 0,
       "sync": false,
       "div": "1/4",
@@ -552,36 +1559,74 @@
      {
       "shape": "sh",
       "rate": 2,
-      "dest": "pan",
+      "dest": "none",
       "amt": 0,
       "sync": false,
       "div": "1/4",
       "retrig": false
      }
-    ]
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "cutoff",
+        "amt": 0.1383
+       },
+       {
+        "id": "lfo1Amt",
+        "amt": 0.0926
+       }
+      ],
+      [
+       {
+        "id": "distDrive",
+        "amt": 0.35
+       },
+       {
+        "id": "distMix",
+        "amt": 0.3
+       }
+      ],
+      [],
+      []
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Vowel",
+      "Grit",
+      "",
+      ""
+     ]
+    }
    }
   },
   {
-   "name": "Corner Pluck",
+   "name": "Dusty Keys",
    "patch": {
-    "pos": 0.55,
-    "grain": 0.03,
-    "master": 0.7,
-    "analog": 0,
+    "pos": 0.25,
+    "grain": 0.05,
+    "master": 0.386,
+    "analog": 0.6,
     "glide": 0,
     "bpm": 120,
     "voices": "8",
     "vel": {
-     "amp": 0.75,
-     "cut": 0
+     "amp": 0.8,
+     "cut": 0.25
     },
     "sub": {
      "level": 0,
      "oct": -1
     },
     "noise": {
-     "level": 0,
-     "color": 0.5
+     "level": 0.03,
+     "color": 0.2
     },
     "fx": {
      "dist": {
@@ -591,23 +1636,23 @@
       "mix": 1
      },
      "chorus": {
-      "on": false,
-      "rate": 0.5,
-      "depth": 0.5,
-      "mix": 0.5
+      "on": true,
+      "rate": 0.35,
+      "depth": 0.4,
+      "mix": 0.25
      },
      "delay": {
-      "on": true,
+      "on": false,
       "sync": true,
       "div": "1/8D",
       "time": 0.35,
-      "fb": 0.3,
-      "mix": 0.2,
+      "fb": 0.35,
+      "mix": 0.25,
       "pingpong": true
      },
      "reverb": {
       "on": true,
-      "size": 0.5,
+      "size": 0.45,
       "damp": 0.4,
       "mix": 0.18
      }
@@ -615,6 +1660,50 @@
     "osc": [
      {
       "on": true,
+      "level": 0.75,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.45,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.15,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
       "level": 0.5,
       "pan": 0,
       "oct": 0,
@@ -626,13 +1715,210 @@
      },
      {
       "on": true,
-      "level": 0.9,
+      "level": 0.12,
+      "pan": 0,
+      "oct": 2,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "lp12",
+     "cutoff": 2200,
+     "res": 0.08,
+     "drive": 0.35,
+     "keytrack": 0.4
+    },
+    "env1": {
+     "a": 0.003,
+     "d": 1.8,
+     "s": 0.3,
+     "r": 0.7
+    },
+    "env2": {
+     "a": 0.001,
+     "d": 0.7,
+     "s": 0.1,
+     "r": 0.5,
+     "dest": "cutoff",
+     "amt": 0.2
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.3,
+     "s": 0,
+     "r": 0.3,
+     "dest": "none",
+     "amt": 0,
+     "retrig": false,
+     "sync": false
+    },
+    "lfo": [
+     {
+      "shape": "m:hr",
+      "rate": 0.05,
+      "dest": "pitch",
+      "amt": 0.005,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sine",
+      "rate": 4.6,
+      "dest": "vol",
+      "amt": 0.06,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:grade",
+      "rate": 0.07,
+      "dest": "cutoff",
+      "amt": 0.05,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sine",
+      "rate": 4.6,
+      "dest": "pan",
+      "amt": 0.15,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "analog",
+        "amt": 0.4
+       },
+       {
+        "id": "noise",
+        "amt": 0.09
+       },
+       {
+        "id": "lfo1Amt",
+        "amt": 0.0238
+       },
+       {
+        "id": "chorusMix",
+        "amt": 0.25
+       }
+      ],
+      [
+       {
+        "id": "lfo2Amt",
+        "amt": 0.1275
+       },
+       {
+        "id": "lfo4Amt",
+        "amt": 0.1936
+       }
+      ],
+      [
+       {
+        "id": "osc6Level",
+        "amt": 0.33
+       }
+      ],
+      []
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Age",
+      "Tremolo",
+      "Bell",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "name": "Switchback Chords",
+   "patch": {
+    "pos": 0.4,
+    "grain": 0.05,
+    "master": 0.309,
+    "analog": 0.35,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.75,
+     "cut": 0
+    },
+    "sub": {
+     "level": 0,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
+     "chorus": {
+      "on": true,
+      "rate": 0.4,
+      "depth": 0.5,
+      "mix": 0.35
+     },
+     "delay": {
+      "on": false,
+      "sync": true,
+      "div": "1/8D",
+      "time": 0.35,
+      "fb": 0.35,
+      "mix": 0.25,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.6,
+      "damp": 0.4,
+      "mix": 0.24
+     }
+    },
+    "osc": [
+     {
+      "on": true,
+      "level": 0.55,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.1,
+      "spread": 0.8
+     },
+     {
+      "on": true,
+      "level": 0.5,
       "pan": 0,
       "oct": 0,
       "semi": 0,
       "fine": 0,
       "uni": 2,
-      "detune": 0.08,
+      "detune": 0.07,
       "spread": 0.5
      },
      {
@@ -682,24 +1968,24 @@
     ],
     "filter": {
      "type": "lp24",
-     "cutoff": 350,
-     "res": 0.25,
-     "drive": 0,
-     "keytrack": 0.5
+     "cutoff": 1800,
+     "res": 0.22,
+     "drive": 0.35,
+     "keytrack": 0.4
     },
     "env1": {
-     "a": 0.002,
-     "d": 0.6,
-     "s": 0,
-     "r": 0.35
+     "a": 0.03,
+     "d": 1.2,
+     "s": 0.8,
+     "r": 0.9
     },
     "env2": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
+     "a": 0.01,
+     "d": 0.9,
+     "s": 0.3,
+     "r": 0.6,
      "dest": "cutoff",
-     "amt": 0.6
+     "amt": 0.12
     },
     "env3": {
      "a": 0.001,
@@ -707,64 +1993,113 @@
      "s": 0,
      "r": 0.3,
      "dest": "none",
-     "amt": 0
+     "amt": 0,
+     "retrig": false,
+     "sync": false
     },
     "lfo": [
      {
       "shape": "tri",
-      "rate": 0.15,
+      "rate": 0.05,
       "dest": "pos",
-      "amt": 0,
+      "amt": 0.2,
       "sync": false,
       "div": "1/4",
       "retrig": false
      },
      {
-      "shape": "sine",
-      "rate": 5,
-      "dest": "pitch",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 0.4,
+      "shape": "w0",
+      "rate": 0.6,
       "dest": "cutoff",
-      "amt": 0,
+      "amt": 0.1,
       "sync": false,
       "div": "1/4",
       "retrig": false
      },
      {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
+      "shape": "w1",
+      "rate": 0.35,
+      "dest": "pitch",
+      "amt": 0.0025,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "w2",
+      "rate": 0.2,
+      "dest": "vol",
+      "amt": 0.05,
       "sync": false,
       "div": "1/4",
       "retrig": false
      }
-    ]
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "lfo1Amt",
+        "amt": 0.1299
+       },
+       {
+        "id": "lfo1Rate",
+        "amt": 0.1152
+       }
+      ],
+      [
+       {
+        "id": "lfo2Amt",
+        "amt": 0.1157
+       },
+       {
+        "id": "lfo3Amt",
+        "amt": 0.0197
+       },
+       {
+        "id": "lfo4Amt",
+        "amt": 0.0614
+       }
+      ],
+      [],
+      [
+       {
+        "id": "reverbMix",
+        "amt": 0.21
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Travel",
+      "Terrain",
+      "",
+      "Space"
+     ]
+    }
    }
   },
   {
-   "name": "Hill Bass",
+   "name": "Contour Keys",
    "patch": {
-    "pos": 0.4,
+    "pos": 0.5,
     "grain": 0.06,
-    "master": 0.7,
-    "analog": 0,
+    "master": 0.397,
+    "analog": 0.4,
     "glide": 0,
     "bpm": 120,
     "voices": "8",
     "vel": {
-     "amp": 0.75,
-     "cut": 0
+     "amp": 0.8,
+     "cut": 0.3
     },
     "sub": {
-     "level": 0.35,
+     "level": 0,
      "oct": -1
     },
     "noise": {
@@ -779,31 +2114,31 @@
       "mix": 1
      },
      "chorus": {
-      "on": false,
-      "rate": 0.5,
-      "depth": 0.5,
-      "mix": 0.5
+      "on": true,
+      "rate": 0.3,
+      "depth": 0.4,
+      "mix": 0.25
      },
      "delay": {
-      "on": false,
+      "on": true,
       "sync": true,
-      "div": "1/8D",
+      "div": "1/4D",
       "time": 0.35,
-      "fb": 0.35,
-      "mix": 0.25,
+      "fb": 0.3,
+      "mix": 0.12,
       "pingpong": true
      },
      "reverb": {
-      "on": false,
-      "size": 0.6,
+      "on": true,
+      "size": 0.5,
       "damp": 0.4,
-      "mix": 0.25
+      "mix": 0.2
      }
     },
     "osc": [
      {
-      "on": false,
-      "level": 0.8,
+      "on": true,
+      "level": 0.5,
       "pan": 0,
       "oct": 0,
       "semi": 0,
@@ -813,21 +2148,21 @@
       "spread": 0.5
      },
      {
-      "on": false,
-      "level": 0.45,
+      "on": true,
+      "level": 0.35,
       "pan": 0,
       "oct": 0,
       "semi": 0,
       "fine": 0,
-      "uni": 3,
-      "detune": 0.15,
+      "uni": 2,
+      "detune": 0.06,
       "spread": 0.5
      },
      {
       "on": true,
-      "level": 0.9,
+      "level": 0.3,
       "pan": 0,
-      "oct": -1,
+      "oct": 1,
       "semi": 0,
       "fine": 0,
       "uni": 1,
@@ -846,10 +2181,10 @@
       "spread": 0.5
      },
      {
-      "on": true,
+      "on": false,
       "level": 0.5,
       "pan": 0,
-      "oct": -2,
+      "oct": 0,
       "semi": 0,
       "fine": 0,
       "uni": 1,
@@ -870,24 +2205,24 @@
     ],
     "filter": {
      "type": "lp12",
-     "cutoff": 700,
-     "res": 0.3,
-     "drive": 0.4,
-     "keytrack": 0.2
+     "cutoff": 2000,
+     "res": 0.15,
+     "drive": 0.3,
+     "keytrack": 0.45
     },
     "env1": {
      "a": 0.004,
-     "d": 0.35,
-     "s": 0.7,
-     "r": 0.2
+     "d": 2,
+     "s": 0.4,
+     "r": 0.8
     },
     "env2": {
      "a": 0.002,
-     "d": 0.25,
-     "s": 0.1,
-     "r": 0.2,
+     "d": 0.8,
+     "s": 0.15,
+     "r": 0.5,
      "dest": "cutoff",
-     "amt": 0.3
+     "amt": 0.18
     },
     "env3": {
      "a": 0.001,
@@ -895,21 +2230,23 @@
      "s": 0,
      "r": 0.3,
      "dest": "none",
-     "amt": 0
+     "amt": 0,
+     "retrig": false,
+     "sync": false
     },
     "lfo": [
      {
-      "shape": "tri",
-      "rate": 0.15,
+      "shape": "m:pace",
+      "rate": 0.03,
       "dest": "pos",
-      "amt": 0,
+      "amt": 0.25,
       "sync": false,
       "div": "1/4",
       "retrig": false
      },
      {
-      "shape": "sine",
-      "rate": 0.4,
+      "shape": "w2",
+      "rate": 0.25,
       "dest": "cutoff",
       "amt": 0.08,
       "sync": false,
@@ -917,221 +2254,79 @@
       "retrig": false
      },
      {
-      "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
+      "shape": "w2",
+      "rate": 0.25,
+      "dest": "vol",
+      "amt": 0.05,
       "sync": false,
       "div": "1/4",
       "retrig": false
      },
      {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
+      "shape": "m:hr",
+      "rate": 0.04,
+      "dest": "pitch",
+      "amt": 0.003,
       "sync": false,
       "div": "1/4",
       "retrig": false
-     }
-    ]
-   }
-  },
-  {
-   "name": "Map Drone",
-   "patch": {
-    "pos": 0,
-    "grain": 0.05,
-    "master": 0.7,
-    "analog": 0,
-    "glide": 0,
-    "bpm": 120,
-    "voices": "8",
-    "vel": {
-     "amp": 0.75,
-     "cut": 0
-    },
-    "sub": {
-     "level": 0,
-     "oct": -1
-    },
-    "noise": {
-     "level": 0,
-     "color": 0.5
-    },
-    "fx": {
-     "dist": {
-      "on": false,
-      "drive": 0.5,
-      "tone": 0.6,
-      "mix": 1
-     },
-     "chorus": {
-      "on": false,
-      "rate": 0.5,
-      "depth": 0.5,
-      "mix": 0.5
-     },
-     "delay": {
-      "on": true,
-      "sync": true,
-      "div": "1/4D",
-      "time": 0.35,
-      "fb": 0.45,
-      "mix": 0.2,
-      "pingpong": true
-     },
-     "reverb": {
-      "on": true,
-      "size": 0.9,
-      "damp": 0.5,
-      "mix": 0.4
-     }
-    },
-    "osc": [
-     {
-      "on": false,
-      "level": 0.8,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.45,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 3,
-      "detune": 0.15,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 4,
-      "detune": 0.35,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.45,
-      "pan": 0,
-      "oct": -1,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 4,
-      "detune": 0.35,
-      "spread": 0.9
      }
     ],
-    "filter": {
-     "type": "lp12",
-     "cutoff": 3000,
-     "res": 0.1,
-     "drive": 0,
-     "keytrack": 0.3
-    },
-    "env1": {
-     "a": 1.5,
-     "d": 1,
-     "s": 1,
-     "r": 3
-    },
-    "env2": {
-     "a": 0.01,
-     "d": 0.6,
-     "s": 0.2,
-     "r": 0.5,
-     "dest": "none",
-     "amt": 0
-    },
-    "env3": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
-    },
-    "lfo": [
-     {
-      "shape": "saw",
-      "rate": 0.03,
-      "dest": "pos",
-      "amt": 1,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 5,
-      "dest": "pitch",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     }
-    ]
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "lfo2Amt",
+        "amt": 0.1086
+       },
+       {
+        "id": "lfo3Amt",
+        "amt": 0.0753
+       },
+       {
+        "id": "lfo1Amt",
+        "amt": 0.1036
+       }
+      ],
+      [
+       {
+        "id": "cutoff",
+        "amt": 0.1326
+       },
+       {
+        "id": "osc2Level",
+        "amt": 0.3
+       },
+       {
+        "id": "osc3Level",
+        "amt": 0.25
+       }
+      ],
+      [],
+      []
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Terrain",
+      "Tone",
+      "",
+      ""
+     ]
+    }
    }
   },
   {
-   "name": "Warm Poly Pad",
+   "name": "Glass Steps",
    "patch": {
-    "pos": 0.3,
-    "grain": 0.1,
-    "master": 0.7,
-    "analog": 0.65,
+    "pos": 0.5,
+    "grain": 0.04,
+    "master": 0.823,
+    "analog": 0.25,
     "glide": 0,
     "bpm": 120,
     "voices": "8",
@@ -1157,16 +2352,16 @@
      "chorus": {
       "on": true,
       "rate": 0.5,
-      "depth": 0.6,
-      "mix": 0.55
+      "depth": 0.5,
+      "mix": 0.3
      },
      "delay": {
-      "on": false,
+      "on": true,
       "sync": true,
       "div": "1/8D",
       "time": 0.35,
       "fb": 0.35,
-      "mix": 0.25,
+      "mix": 0.16,
       "pingpong": true
      },
      "reverb": {
@@ -1179,25 +2374,509 @@
     "osc": [
      {
       "on": true,
-      "level": 0.7,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 4,
-      "detune": 0.22,
-      "spread": 0.85
-     },
-     {
-      "on": true,
-      "level": 0.28,
+      "level": 0.5,
       "pan": 0,
       "oct": 0,
       "semi": 0,
       "fine": 0,
       "uni": 2,
-      "detune": 0.12,
-      "spread": 0.6
+      "detune": 0.05,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.15,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.25,
+      "pan": 0,
+      "oct": 1,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.5,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "comb",
+     "cutoff": 1200,
+     "res": 0.45,
+     "drive": 0.2,
+     "keytrack": 1
+    },
+    "env1": {
+     "a": 0.002,
+     "d": 1.4,
+     "s": 0.3,
+     "r": 0.9
+    },
+    "env2": {
+     "a": 0.001,
+     "d": 0.6,
+     "s": 0.1,
+     "r": 0.5,
+     "dest": "res",
+     "amt": 0.2
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.08,
+     "s": 0,
+     "r": 0.05,
+     "dest": "pitch",
+     "amt": -0.015
+    },
+    "lfo": [
+     {
+      "shape": "w0",
+      "rate": 0.4,
+      "dest": "cutoff",
+      "amt": 0.06,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:hr",
+      "rate": 0.05,
+      "dest": "pitch",
+      "amt": 0.003,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:hr",
+      "rate": 0.04,
+      "dest": "vol",
+      "amt": 0.05,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sh",
+      "rate": 2,
+      "dest": "none",
+      "amt": 0,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "lfo1Amt",
+        "amt": 0.1011
+       },
+       {
+        "id": "res",
+        "amt": 0.25
+       },
+       {
+        "id": "chorusDepth",
+        "amt": 0.35
+       }
+      ],
+      [
+       {
+        "id": "env1D",
+        "amt": 0.152
+       },
+       {
+        "id": "env1S",
+        "amt": 0.25
+       }
+      ],
+      [],
+      [
+       {
+        "id": "reverbMix",
+        "amt": 0.2
+       },
+       {
+        "id": "delayMix",
+        "amt": 0.14
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Shimmer",
+      "Length",
+      "",
+      "Space"
+     ]
+    }
+   }
+  },
+  {
+   "name": "House Organ",
+   "patch": {
+    "pos": 0.4,
+    "grain": 0.05,
+    "master": 0.29,
+    "analog": 0.3,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.4,
+     "cut": 0.2
+    },
+    "sub": {
+     "level": 0.15,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
+     "chorus": {
+      "on": true,
+      "rate": 0.9,
+      "depth": 0.5,
+      "mix": 0.4
+     },
+     "delay": {
+      "on": false,
+      "sync": true,
+      "div": "1/8D",
+      "time": 0.35,
+      "fb": 0.35,
+      "mix": 0.25,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.3,
+      "damp": 0.4,
+      "mix": 0.12
+     }
+    },
+    "osc": [
+     {
+      "on": false,
+      "level": 0.8,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.45,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.15,
+      "spread": 0.5
+     },
+     {
+      "on": false,
+      "level": 0.6,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.55,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.2,
+      "pan": 0,
+      "oct": 1,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     },
+     {
+      "on": true,
+      "level": 0.45,
+      "pan": 0,
+      "oct": 1,
+      "semi": 0,
+      "fine": 0,
+      "uni": 1,
+      "detune": 0.2,
+      "spread": 0.5
+     }
+    ],
+    "filter": {
+     "type": "lp12",
+     "cutoff": 3500,
+     "res": 0.1,
+     "drive": 0.4,
+     "keytrack": 0.3
+    },
+    "env1": {
+     "a": 0.002,
+     "d": 0.35,
+     "s": 0.5,
+     "r": 0.12
+    },
+    "env2": {
+     "a": 0.001,
+     "d": 0.1,
+     "s": 0,
+     "r": 0.1,
+     "dest": "cutoff",
+     "amt": 0.2
+    },
+    "env3": {
+     "a": 0.001,
+     "d": 0.3,
+     "s": 0,
+     "r": 0.3,
+     "dest": "none",
+     "amt": 0,
+     "retrig": false,
+     "sync": false
+    },
+    "lfo": [
+     {
+      "shape": "sine",
+      "rate": 6,
+      "dest": "vol",
+      "amt": 0.05,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:hr",
+      "rate": 0.05,
+      "dest": "cutoff",
+      "amt": 0.06,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:pace",
+      "rate": 0.04,
+      "dest": "pitch",
+      "amt": 0.002,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "sh",
+      "rate": 2,
+      "dest": "none",
+      "amt": 0,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     }
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "osc5Level",
+        "amt": 0.35
+       },
+       {
+        "id": "osc6Level",
+        "amt": 0.3
+       }
+      ],
+      [
+       {
+        "id": "lfo1Amt",
+        "amt": 0.1003
+       },
+       {
+        "id": "chorusRate",
+        "amt": 0.2218
+       },
+       {
+        "id": "chorusDepth",
+        "amt": 0.3
+       }
+      ],
+      [
+       {
+        "id": "env1D",
+        "amt": 0.152
+       },
+       {
+        "id": "env1S",
+        "amt": 0.3
+       },
+       {
+        "id": "env1R",
+        "amt": 0.1632
+       }
+      ],
+      []
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Drawbar",
+      "Rotary",
+      "Length",
+      ""
+     ]
+    }
+   }
+  },
+  {
+   "name": "Night Pad",
+   "patch": {
+    "pos": 0.2,
+    "grain": 0.1,
+    "master": 0.253,
+    "analog": 0.45,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {
+     "amp": 0.75,
+     "cut": 0
+    },
+    "sub": {
+     "level": 0,
+     "oct": -1
+    },
+    "noise": {
+     "level": 0,
+     "color": 0.5
+    },
+    "fx": {
+     "dist": {
+      "on": false,
+      "drive": 0.5,
+      "tone": 0.6,
+      "mix": 1
+     },
+     "chorus": {
+      "on": true,
+      "rate": 0.5,
+      "depth": 0.5,
+      "mix": 0.4
+     },
+     "delay": {
+      "on": false,
+      "sync": true,
+      "div": "1/8D",
+      "time": 0.35,
+      "fb": 0.35,
+      "mix": 0.25,
+      "pingpong": true
+     },
+     "reverb": {
+      "on": true,
+      "size": 0.85,
+      "damp": 0.4,
+      "mix": 0.38
+     }
+    },
+    "osc": [
+     {
+      "on": true,
+      "level": 0.4,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 5,
+      "detune": 0.25,
+      "spread": 0.9
+     },
+     {
+      "on": true,
+      "level": 0.3,
+      "pan": 0,
+      "oct": 0,
+      "semi": 0,
+      "fine": 0,
+      "uni": 3,
+      "detune": 0.18,
+      "spread": 0.5
      },
      {
       "on": false,
@@ -1233,10 +2912,10 @@
       "spread": 0.5
      },
      {
-      "on": false,
-      "level": 0.5,
+      "on": true,
+      "level": 0.25,
       "pan": 0,
-      "oct": 0,
+      "oct": -1,
       "semi": 0,
       "fine": 0,
       "uni": 1,
@@ -1246,24 +2925,26 @@
     ],
     "filter": {
      "type": "lp24",
-     "cutoff": 1600,
-     "res": 0.18,
-     "drive": 0.25,
-     "keytrack": 0.35
+     "cutoff": 1100,
+     "res": 0.2,
+     "drive": 0.15,
+     "keytrack": 0.3
     },
     "env1": {
-     "a": 0.7,
-     "d": 1.4,
-     "s": 0.85,
-     "r": 1.8
+     "a": 1.2,
+     "d": 1.5,
+     "s": 0.9,
+     "r": 3
     },
     "env2": {
-     "a": 1.2,
-     "d": 2,
-     "s": 0.6,
-     "r": 2,
-     "dest": "cutoff",
-     "amt": 0.18
+     "a": 0.01,
+     "d": 0.6,
+     "s": 0.2,
+     "r": 0.5,
+     "dest": "none",
+     "amt": 0,
+     "retrig": false,
+     "sync": false
     },
     "env3": {
      "a": 0.001,
@@ -1271,22 +2952,33 @@
      "s": 0,
      "r": 0.3,
      "dest": "none",
-     "amt": 0
+     "amt": 0,
+     "retrig": false,
+     "sync": false
     },
     "lfo": [
      {
-      "shape": "tri",
-      "rate": 0.07,
-      "dest": "pos",
-      "amt": 0.18,
+      "shape": "m:hr",
+      "rate": 0.035,
+      "dest": "cutoff",
+      "amt": 0.2,
       "sync": false,
       "div": "1/4",
       "retrig": false
      },
      {
-      "shape": "sine",
-      "rate": 0.21,
-      "dest": "cutoff",
+      "shape": "w5",
+      "rate": 0.05,
+      "dest": "pitch",
+      "amt": 0.003,
+      "sync": false,
+      "div": "1/4",
+      "retrig": false
+     },
+     {
+      "shape": "m:grade",
+      "rate": 0.06,
+      "dest": "vol",
       "amt": 0.06,
       "sync": false,
       "div": "1/4",
@@ -1294,33 +2986,79 @@
      },
      {
       "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
+      "rate": 0.17,
       "dest": "pan",
-      "amt": 0,
+      "amt": 0.15,
       "sync": false,
       "div": "1/4",
       "retrig": false
      }
-    ]
+    ],
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "cutoff",
+        "amt": 0.2039
+       },
+       {
+        "id": "res",
+        "amt": 0.1
+       },
+       {
+        "id": "drive",
+        "amt": 0.45
+       },
+       {
+        "id": "osc2Level",
+        "amt": 0.35
+       }
+      ],
+      [
+       {
+        "id": "lfo2Amt",
+        "amt": 0.0274
+       },
+       {
+        "id": "analog",
+        "amt": 0.45
+       }
+      ],
+      [],
+      [
+       {
+        "id": "reverbMix",
+        "amt": 0.17
+       },
+       {
+        "id": "reverbSize",
+        "amt": 0.1
+       }
+      ]
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Open",
+      "Drift",
+      "",
+      "Space"
+     ]
+    }
    }
   },
   {
-   "name": "Ladder Bass",
+   "name": "Rubber Bass",
    "patch": {
-    "pos": 0.45,
-    "grain": 0.04,
-    "master": 0.75,
-    "analog": 0.4,
-    "glide": 0.04,
+    "pos": 0.55,
+    "grain": 0.05,
+    "master": 1,
+    "analog": 0.3,
+    "glide": 0.05,
     "bpm": 120,
     "voices": "legato",
     "vel": {
@@ -1328,7 +3066,7 @@
      "cut": 0
     },
     "sub": {
-     "level": 0,
+     "level": 0.5,
      "oct": -1
     },
     "noise": {
@@ -1366,10 +3104,10 @@
     },
     "osc": [
      {
-      "on": false,
-      "level": 0.8,
+      "on": true,
+      "level": 1,
       "pan": 0,
-      "oct": 0,
+      "oct": -1,
       "semi": 0,
       "fine": 0,
       "uni": 1,
@@ -1383,15 +3121,15 @@
       "oct": -1,
       "semi": 0,
       "fine": 0,
-      "uni": 1,
-      "detune": 0.15,
+      "uni": 2,
+      "detune": 0.05,
       "spread": 0.5
      },
      {
-      "on": true,
-      "level": 0.65,
+      "on": false,
+      "level": 0.6,
       "pan": 0,
-      "oct": -2,
+      "oct": 0,
       "semi": 0,
       "fine": 0,
       "uni": 1,
@@ -1434,400 +3172,24 @@
     ],
     "filter": {
      "type": "ladder",
-     "cutoff": 240,
-     "res": 0.55,
-     "drive": 0.6,
-     "keytrack": 0.45
-    },
-    "env1": {
-     "a": 0.003,
-     "d": 0.45,
-     "s": 0.65,
-     "r": 0.12
-    },
-    "env2": {
-     "a": 0.002,
-     "d": 0.32,
-     "s": 0.08,
-     "r": 0.2,
-     "dest": "cutoff",
-     "amt": 0.55
-    },
-    "env3": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
-    },
-    "lfo": [
-     {
-      "shape": "tri",
-      "rate": 0.15,
-      "dest": "pos",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 5,
-      "dest": "pitch",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     }
-    ]
-   }
-  },
-  {
-   "name": "Brass Section",
-   "patch": {
-    "pos": 0.6,
-    "grain": 0.05,
-    "master": 0.7,
-    "analog": 0.55,
-    "glide": 0,
-    "bpm": 120,
-    "voices": "8",
-    "vel": {
-     "amp": 0.75,
-     "cut": 0
-    },
-    "sub": {
-     "level": 0,
-     "oct": -1
-    },
-    "noise": {
-     "level": 0,
-     "color": 0.5
-    },
-    "fx": {
-     "dist": {
-      "on": false,
-      "drive": 0.5,
-      "tone": 0.6,
-      "mix": 1
-     },
-     "chorus": {
-      "on": false,
-      "rate": 0.5,
-      "depth": 0.5,
-      "mix": 0.5
-     },
-     "delay": {
-      "on": false,
-      "sync": true,
-      "div": "1/8D",
-      "time": 0.35,
-      "fb": 0.35,
-      "mix": 0.25,
-      "pingpong": true
-     },
-     "reverb": {
-      "on": true,
-      "size": 0.55,
-      "damp": 0.4,
-      "mix": 0.2
-     }
-    },
-    "osc": [
-     {
-      "on": true,
-      "level": 0.45,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 2,
-      "detune": 0.1,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.75,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 3,
-      "detune": 0.16,
-      "spread": 0.6
-     },
-     {
-      "on": false,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     }
-    ],
-    "filter": {
-     "type": "lp12",
-     "cutoff": 520,
-     "res": 0.12,
-     "drive": 0.35,
+     "cutoff": 420,
+     "res": 0.45,
+     "drive": 0.55,
      "keytrack": 0.4
     },
     "env1": {
-     "a": 0.06,
-     "d": 0.6,
-     "s": 0.8,
-     "r": 0.35
-    },
-    "env2": {
-     "a": 0.09,
-     "d": 0.55,
-     "s": 0.35,
-     "r": 0.4,
-     "dest": "cutoff",
-     "amt": 0.5
-    },
-    "env3": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
-    },
-    "lfo": [
-     {
-      "shape": "tri",
-      "rate": 0.15,
-      "dest": "pos",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 5.4,
-      "dest": "pitch",
-      "amt": 0.006,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     }
-    ]
-   }
-  },
-  {
-   "name": "Poly Pluck",
-   "patch": {
-    "pos": 0.5,
-    "grain": 0.03,
-    "master": 0.7,
-    "analog": 0.4,
-    "glide": 0,
-    "bpm": 120,
-    "voices": "8",
-    "vel": {
-     "amp": 0.75,
-     "cut": 0
-    },
-    "sub": {
-     "level": 0,
-     "oct": -1
-    },
-    "noise": {
-     "level": 0,
-     "color": 0.5
-    },
-    "fx": {
-     "dist": {
-      "on": false,
-      "drive": 0.5,
-      "tone": 0.6,
-      "mix": 1
-     },
-     "chorus": {
-      "on": true,
-      "rate": 0.5,
-      "depth": 0.5,
-      "mix": 0.3
-     },
-     "delay": {
-      "on": true,
-      "sync": true,
-      "div": "1/8D",
-      "time": 0.35,
-      "fb": 0.32,
-      "mix": 0.18,
-      "pingpong": true
-     },
-     "reverb": {
-      "on": false,
-      "size": 0.6,
-      "damp": 0.4,
-      "mix": 0.25
-     }
-    },
-    "osc": [
-     {
-      "on": true,
-      "level": 0.55,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 2,
-      "detune": 0.07,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.7,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 3,
-      "detune": 0.15,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     }
-    ],
-    "filter": {
-     "type": "lp24",
-     "cutoff": 420,
-     "res": 0.32,
-     "drive": 0.2,
-     "keytrack": 0.5
-    },
-    "env1": {
      "a": 0.002,
-     "d": 0.5,
-     "s": 0,
-     "r": 0.45
+     "d": 0.3,
+     "s": 0.65,
+     "r": 0.08
     },
     "env2": {
      "a": 0.001,
-     "d": 0.24,
+     "d": 0.18,
      "s": 0,
-     "r": 0.3,
+     "r": 0.1,
      "dest": "cutoff",
-     "amt": 0.62
+     "amt": 0.4
     },
     "env3": {
      "a": 0.001,
@@ -1835,22 +3197,24 @@
      "s": 0,
      "r": 0.3,
      "dest": "none",
-     "amt": 0
+     "amt": 0,
+     "retrig": false,
+     "sync": false
     },
     "lfo": [
      {
-      "shape": "tri",
-      "rate": 0.15,
-      "dest": "pos",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
+      "shape": "w0",
+      "rate": 0.5,
+      "dest": "cutoff",
+      "amt": 0.15,
+      "sync": true,
+      "div": "1 bar",
       "retrig": false
      },
      {
       "shape": "sine",
       "rate": 5,
-      "dest": "pitch",
+      "dest": "none",
       "amt": 0,
       "sync": false,
       "div": "1/4",
@@ -1859,7 +3223,7 @@
      {
       "shape": "sine",
       "rate": 0.4,
-      "dest": "cutoff",
+      "dest": "none",
       "amt": 0,
       "sync": false,
       "div": "1/4",
@@ -1868,577 +3232,51 @@
      {
       "shape": "sh",
       "rate": 2,
-      "dest": "pan",
+      "dest": "none",
       "amt": 0,
       "sync": false,
       "div": "1/4",
       "retrig": false
-     }
-    ]
-   }
-  },
-  {
-   "name": "Glide Lead",
-   "patch": {
-    "pos": 0.7,
-    "grain": 0.04,
-    "master": 0.7,
-    "analog": 0.5,
-    "glide": 0.09,
-    "bpm": 120,
-    "voices": "legato",
-    "vel": {
-     "amp": 0.75,
-     "cut": 0
-    },
-    "sub": {
-     "level": 0,
-     "oct": -1
-    },
-    "noise": {
-     "level": 0,
-     "color": 0.5
-    },
-    "fx": {
-     "dist": {
-      "on": false,
-      "drive": 0.5,
-      "tone": 0.6,
-      "mix": 1
-     },
-     "chorus": {
-      "on": false,
-      "rate": 0.5,
-      "depth": 0.5,
-      "mix": 0.5
-     },
-     "delay": {
-      "on": true,
-      "sync": true,
-      "div": "1/4",
-      "time": 0.35,
-      "fb": 0.35,
-      "mix": 0.18,
-      "pingpong": true
-     },
-     "reverb": {
-      "on": true,
-      "size": 0.5,
-      "damp": 0.4,
-      "mix": 0.15
-     }
-    },
-    "osc": [
-     {
-      "on": false,
-      "level": 0.8,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.8,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 2,
-      "detune": 0.06,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.18,
-      "pan": 0,
-      "oct": 1,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
      }
     ],
-    "filter": {
-     "type": "lp24",
-     "cutoff": 1300,
-     "res": 0.38,
-     "drive": 0.45,
-     "keytrack": 0.5
-    },
-    "env1": {
-     "a": 0.01,
-     "d": 0.3,
-     "s": 0.85,
-     "r": 0.25
-    },
-    "env2": {
-     "a": 0.005,
-     "d": 0.4,
-     "s": 0.3,
-     "r": 0.3,
-     "dest": "cutoff",
-     "amt": 0.3
-    },
-    "env3": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
-    },
-    "lfo": [
-     {
-      "shape": "tri",
-      "rate": 0.15,
-      "dest": "pos",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 5.2,
-      "dest": "pitch",
-      "amt": 0.007,
-      "sync": false,
-      "div": "1/4",
-      "retrig": true
-     },
-     {
-      "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     }
-    ]
-   }
-  },
-  {
-   "name": "Tape Keys",
-   "patch": {
-    "pos": 0.25,
-    "grain": 0.12,
-    "master": 0.7,
-    "analog": 0.75,
-    "glide": 0,
-    "bpm": 120,
-    "voices": "8",
-    "vel": {
-     "amp": 0.75,
-     "cut": 0
-    },
-    "sub": {
-     "level": 0,
-     "oct": -1
-    },
-    "noise": {
-     "level": 0.04,
-     "color": 0.25
-    },
-    "fx": {
-     "dist": {
-      "on": false,
-      "drive": 0.5,
-      "tone": 0.6,
-      "mix": 1
-     },
-     "chorus": {
-      "on": true,
-      "rate": 0.35,
-      "depth": 0.4,
-      "mix": 0.3
-     },
-     "delay": {
-      "on": false,
-      "sync": true,
-      "div": "1/8D",
-      "time": 0.35,
-      "fb": 0.35,
-      "mix": 0.25,
-      "pingpong": true
-     },
-     "reverb": {
-      "on": true,
-      "size": 0.4,
-      "damp": 0.4,
-      "mix": 0.15
-     }
-    },
-    "osc": [
-     {
-      "on": true,
-      "level": 0.75,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.45,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 3,
-      "detune": 0.15,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": true,
-      "level": 0.15,
-      "pan": 0,
-      "oct": 1,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     }
-    ],
-    "filter": {
-     "type": "lp12",
-     "cutoff": 2100,
-     "res": 0.08,
-     "drive": 0.3,
-     "keytrack": 0.3
-    },
-    "env1": {
-     "a": 0.004,
-     "d": 1.6,
-     "s": 0.25,
-     "r": 0.7
-    },
-    "env2": {
-     "a": 0.01,
-     "d": 0.6,
-     "s": 0.2,
-     "r": 0.5,
-     "dest": "none",
-     "amt": 0
-    },
-    "env3": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
-    },
-    "lfo": [
-     {
-      "shape": "tri",
-      "rate": 0.15,
-      "dest": "pos",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 0.6,
-      "dest": "pitch",
-      "amt": 0.004,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 4.5,
-      "dest": "vol",
-      "amt": 0.05,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     }
-    ]
-   }
-  },
-  {
-   "name": "String Machine",
-   "patch": {
-    "pos": 0.15,
-    "grain": 0.2,
-    "master": 0.7,
-    "analog": 0.6,
-    "glide": 0,
-    "bpm": 120,
-    "voices": "8",
-    "vel": {
-     "amp": 0.75,
-     "cut": 0
-    },
-    "sub": {
-     "level": 0,
-     "oct": -1
-    },
-    "noise": {
-     "level": 0,
-     "color": 0.5
-    },
-    "fx": {
-     "dist": {
-      "on": false,
-      "drive": 0.5,
-      "tone": 0.6,
-      "mix": 1
-     },
-     "chorus": {
-      "on": true,
-      "rate": 0.8,
-      "depth": 0.7,
-      "mix": 0.6
-     },
-     "delay": {
-      "on": false,
-      "sync": true,
-      "div": "1/8D",
-      "time": 0.35,
-      "fb": 0.35,
-      "mix": 0.25,
-      "pingpong": true
-     },
-     "reverb": {
-      "on": true,
-      "size": 0.75,
-      "damp": 0.4,
-      "mix": 0.3
-     }
-    },
-    "osc": [
-     {
-      "on": true,
-      "level": 0.65,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 6,
-      "detune": 0.3,
-      "spread": 1
-     },
-     {
-      "on": false,
-      "level": 0.45,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 3,
-      "detune": 0.15,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.6,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     },
-     {
-      "on": false,
-      "level": 0.5,
-      "pan": 0,
-      "oct": 0,
-      "semi": 0,
-      "fine": 0,
-      "uni": 1,
-      "detune": 0.2,
-      "spread": 0.5
-     }
-    ],
-    "filter": {
-     "type": "lp12",
-     "cutoff": 3200,
-     "res": 0.05,
-     "drive": 0.15,
-     "keytrack": 0.3
-    },
-    "env1": {
-     "a": 0.45,
-     "d": 1,
-     "s": 0.9,
-     "r": 1.4
-    },
-    "env2": {
-     "a": 0.01,
-     "d": 0.6,
-     "s": 0.2,
-     "r": 0.5,
-     "dest": "none",
-     "amt": 0
-    },
-    "env3": {
-     "a": 0.001,
-     "d": 0.3,
-     "s": 0,
-     "r": 0.3,
-     "dest": "none",
-     "amt": 0
-    },
-    "lfo": [
-     {
-      "shape": "tri",
-      "rate": 0.05,
-      "dest": "pos",
-      "amt": 0.1,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "tri",
-      "rate": 0.8,
-      "dest": "pitch",
-      "amt": 0.003,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sine",
-      "rate": 0.4,
-      "dest": "cutoff",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     },
-     {
-      "shape": "sh",
-      "rate": 2,
-      "dest": "pan",
-      "amt": 0,
-      "sync": false,
-      "div": "1/4",
-      "retrig": false
-     }
-    ]
+    "macros": {
+     "map": [
+      [
+       {
+        "id": "lfo1Amt",
+        "amt": 0.1226
+       },
+       {
+        "id": "res",
+        "amt": 0.15
+       }
+      ],
+      [
+       {
+        "id": "drive",
+        "amt": 0.35
+       },
+       {
+        "id": "cutoff",
+        "amt": 0.0739
+       }
+      ],
+      [],
+      []
+     ],
+     "values": [
+      0,
+      0,
+      0,
+      0
+     ],
+     "names": [
+      "Wobble",
+      "Grit",
+      "",
+      ""
+     ]
+    }
    }
   }
  ]
