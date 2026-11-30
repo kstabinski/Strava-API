@@ -113,8 +113,8 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - **Wander** is the section oscillator that measures how far the route strays from the straight line (it was called Bend, which Warp's Bend mode now uses). Only its name changed: its parameters, presets and saved projects are the same.
 - **Colors:** the route's hues (Wander teal, Heading rose, Hills green, Latitude gold, Longitude blue, Elevation orchid, and the metrics' own) are kept for route data; the controls are amber and cream, and the macros cyan. An LFO card is cream whatever it drives (its target menu says what), amber on Position, cyan on a macro, gray when off; a shape that is an activity wave or a metric keeps that wave's or metric's color.
 - **LFOs:** Sync and Trig form one switch beside a wide picture of the shape.
-- **An LFO as long as the activity** (on the website too): turn Sync on and the Rate knob all the way down to **Activity**. The LFO then takes one cycle over the activity's moving time, as long as it took you (a heart-rate LFO on Activity plays your heart rate back in real time, by distance). An activity without times keeps the LFO's Hz rate. It's the last choice in the host's LFO division parameter, so automation saved before it means the same.
-- **Effects:** **Distortion → Chorus → Delay → Reverb** to start with, in the order the sound goes through them. Drag an effect by its header to change the order (or press Alt+← / Alt+→ on it); the sound follows and the chevrons between them show it. Each has a small picture that follows its settings: Distortion's wave squares off with Drive and rounds with Tone, Chorus's second voice spreads with Depth, Delay's echoes space out with Time and fade by Feedback (bouncing when Ping-pong is on), and Reverb's tail lengthens with Size and falls faster with Damping. Mix sets how strong each is. Each effect's switch is a light in front of its name (clicking the name works too).
+- **An LFO as long as the activity** (on the website too): turn Sync on and the Rate knob all the way down to **Activity**. The LFO then takes one cycle over the activity's moving time, as long as it took you (a heart-rate LFO on Activity plays your heart rate back in real time, by distance). An activity without times keeps the LFO's Hz rate. It's the last choice in the host's LFO division parameter, so a project saved before it reopens with its divisions (they come from the patch). Host automation of an LFO's division recorded before it may land one step off, as the parameter's list grew.
+- **Effects:** four slots, **Distortion → Chorus → Delay → Reverb** to start with, in the order the sound goes through them. Each slot's name is a menu of ten effects (see **The effects** below); choosing one that's already in another slot swaps the two, and the one chosen switches on. Each effect keeps its own settings wherever it sits, or while it's out of the slots. Drag an effect by its header to change the order (or press Alt+← / Alt+→ on it); the sound follows and the chevrons between them show it. Each has a small picture that follows its settings: Distortion's wave squares off with Drive and rounds with Tone, Chorus's second voice spreads with Depth, Delay's echoes space out with Time and fade by Feedback (bouncing when Ping-pong is on), Reverb's tail lengthens with Size and falls faster with Damping, EQ and Phaser draw their response from 20 Hz to 20 kHz (the phaser at the middle of its sweep), Flanger its comb, Bitcrush a wave stepped by its Bits and Rate, Tape a wave squashed by Drive and wobbled by Wow, and Compressor its level in against level out. Each effect's switch is a light in front of its name. The compressor's Amount reads Amt, as the envelopes' does.
 - **Macros:** four knobs at the end of the bottom row (see below).
 - The piano sits alone at the bottom. Notes you play in Ableton light up on it (sustain-pedal notes included), shaded by how hard you played them. Clicking the on-screen piano plays it too.
 - **Notes come only from Ableton.** The window doesn't turn your computer keyboard into notes (the website does): with Ableton's Computer MIDI Keyboard switched off, typing plays nothing; switched on, the notes reach the synth through Ableton like any MIDI.
@@ -148,7 +148,7 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 **Share links work both ways.**
 - **Share** opens a box with two halves. **Link to this patch** shows a kevinstabinski.com link with the current patch (and the activity, if it's a built-in one), with **Copy**. **Load a shared link** takes a link copied from the website (or a patch's JSON): paste it and press **Load** or Enter. Escape or a click elsewhere closes the box.
 
-**Automation.** All 134 settings can be automated, plus the four macros and the effects' order (139 parameters). They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the amp envelope, the two mod envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros and Effects order.
+**Automation.** Every setting can be automated, with the four macros: 184 parameters. They're grouped as on the website: Global, the six oscillators, Sub and noise, Filter, the amp envelope, the two mod envelopes, four LFOs, Distortion, Chorus, Delay and Reverb, then Macros, the four Effect slots (where the one "Effects order" parameter was), Warp for each oscillator, and last EQ, Phaser, Flanger, Bitcrush, Tape and Compressor. Parameters added later go at the end, so those before them keep their places.
 
 **Warp** (on the website too). Each oscillator's Warp knob bends its wave; the menu where the knob's name would be picks how (it shows the kind: WARP when off, SYNC, BEND, FM...). The amount runs 0 to 100%, and a macro, an LFO or automation can move it. The oscillator's wave picture shows the warp as it plays: its knob plus any macro on it (and an LFO or mod envelope on that macro), redrawn as they move (for FM, ring and AM, with the source's wave at its pitch relative to this one). An LFO whose shape is an oscillator's wave plays that wave warped, in both engines, and its picture shows it. FM, Ring mod and AM list their sources in the order the cards are shown (Wander, Heading, Hills, Latitude, Longitude, Elevation), then the sub.
 - **Sync**: replays the wave up to 8 times a cycle (hard sync), bright and buzzy.
@@ -157,14 +157,28 @@ To use a JUCE checkout you already have instead of downloading one, add `-DFETCH
 - **Quantize**: steps the wave, from 256 steps down to 4, for a stair-stepped, lo-fi edge.
 - **FM from…**, **Ring mod from…**, **AM from…**: another oscillator (or the sub) modulates this one, at its own pitch and full level, even if it's switched off: so an oscillator can be a silent modulator. FM bends where in the wave it reads (it brightens the smooth activity waves the most), ring mod multiplies the two, AM swells this one by the other.
 
-The activity waves are smooth, close to sine waves; Sync and FM are what add the most brightness (at 60%, about 20% and 12% of the energy above 2 kHz, against under 2% without). Both engines warp the same way, and the parity test holds them to it. In the plugin, the Warp parameters come after the macros and the effects order in the host's list, so the parameters before them keep their places.
+The activity waves are smooth, close to sine waves; Sync and FM are what add the most brightness (at 60%, about 20% and 12% of the energy above 2 kHz, against under 2% without). Both engines warp the same way, and the parity test holds them to it. In the plugin, the Warp parameters come after the macros and the effect slots in the host's list, so the parameters before them keep their places.
 
 **Filter types.** Ladder 24, Low-pass 24 and 12, High-pass 12, Band-pass 12, and three more (on the website too):
 - **Notch 12** cuts a narrow band at the cutoff.
 - **Comb**: a delay one period of the cutoff long, fed back by Resonance through a gentle low-pass. With Key track at 100% it follows the note (plucked, metallic, hollow); with an LFO on Cutoff it flanges.
 - **Formant**: two band-passes on a vowel's first two formants. The cutoff picks the vowel, A E I O U from 80 Hz to 4 kHz, so an LFO or envelope on Cutoff makes it talk; Resonance narrows them.
 
-**The effects' order** is the plugin's own setting (the website always runs them Distortion, Chorus, Delay, Reverb). It's saved with the project and kept when a preset loads.
+**The effect slots** are part of the patch (on the website too): which effect each of the four holds, in the order they run. Presets and links carry them; a patch from before them gets the usual four. A project saved before them reopens with its effects in the order it had. Dragging the cards is the plugin's (the website has the menus).
+
+**The effects** (on the website too; both engines, held to each other by the parity test):
+- **Distortion**: soft clipping with a little asymmetry, then a tone low-pass (700 Hz to 18 kHz). Drive, Tone, Mix.
+- **Chorus**: two delay taps (7 ms ± 3.5 ms) swept in opposite directions, Juno-style. Rate, Depth, Mix.
+- **Delay**: stereo or ping-pong, free or synced to the tempo, each repeat a little darker. Time, Feedback, Mix; Sync and Ping-pong.
+- **Reverb**: eight combs and four allpasses per side (Freeverb). Size, Damp, Mix.
+- **EQ**: a low shelf at 120 Hz, a bell at 1 kHz (Q 0.7) and a high shelf at 6 kHz, each ±12 dB. Low, Mid, High. Cut the mids to scoop a chord, lift the highs to open it up.
+- **Phaser**: six first-order allpasses swept together between 150 Hz and about 4 kHz, the right side a quarter cycle on so it moves across the stereo field. Rate, Color (how much it's fed back: more pronounced and whistly), Mix (100% is the classic half dry, half swept).
+- **Flanger**: a delay swept between 0.4 and 4 ms, the right side a quarter cycle on, fed back. Rate, Feedback (a metallic jet as it goes up), Mix.
+- **Bitcrush**: holds each sample at a lower rate (500 Hz to 48 kHz) and rounds it to fewer bits (16 down to 2, in between too). Bits, Rate, Mix.
+- **Tape**: saturation into a 6 ms delay wobbled by wow (0.55 Hz) and flutter (6.3 Hz), then a low-pass from 18 kHz down to 2.5 kHz. Wow, Drive, Tone. Always fully wet: turn it off for the dry sound.
+- **Compressor**: follows the louder side's peaks (at once, so nothing overshoots; Release to let go), 4:1 above a threshold that comes down from 0 to -40 dB as Amount turns up, with the level made up so peaks around -10 dB come out as loud. Amount, Release (20 ms pumps, 1 s holds steady), Mix (parallel compression).
+
+Randomize now and then puts one of the new effects in the first two slots (delay and reverb stay last), and its macro recipes include ones for them (Swirl on a phaser, Jet on a flanger, Crunch, Worn, Squash, Tilt).
 
 **Macros** (the plugin's own; the website has none). Each of the four macros can drive any smooth knob (not steps like octave, unison or note values), with its own amount from -100% to +100% of that knob's travel.
 - Click a macro's name to assign it: the knobs it can drive get a ring, and the status line says what to do. Drag one up or down to set how far the macro moves it, double-click it (or press Delete) to remove it, and press Esc or click the name again to finish. The knob's own setting doesn't change.
@@ -228,7 +242,7 @@ tools/         wr_render (a preset or any patch, on an activity, played as a phr
 `ctest` runs five suites.
 
 **parity:** the C++ engine against the website's own JavaScript engine (the snapshot in `tests/reference/`).
-- It renders 35 scenarios: every preset, plus cases for the run-shape and metric LFOs (warped ones too, and LFOs on Activity), every Warp kind, the filter types (notch, comb following the note, comb with a cutoff LFO and full drive, formant talking), two mod envelopes at once, sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, distortion, and the other effects.
+- It renders 39 scenarios: every preset, plus cases for the run-shape and metric LFOs (warped ones too, and LFOs on Activity), every Warp kind, every effect (EQ, phaser, flanger and bitcrush reordered mid-phrase; tape and compressor before delay and reverb; reverb first and distortion last; a type in two slots), the filter types (notch, comb following the note, comb with a cutoff LFO and full drive, formant talking), two mod envelopes at once, sub/noise/velocity, bend and mod wheel, a table crossfade, voice stealing, the ladder at full resonance, distortion, and the other effects.
 - Both engines use the same seeded random numbers.
 - It also checks the wavetables and the heart rate/pace curves.
 - On x86-64 the output is identical to the last bit.
@@ -251,7 +265,7 @@ tools/         wr_render (a preset or any patch, on an activity, played as a phr
   - A project saved before the filter types and the LFO and mod envelope targets grew reopens with its filter type and targets.
 - Every filter type plays at full resonance and drive, finite and audible.
 - A square LFO on Macro 1 swings it (and, through it, Cutoff) exactly as far as its amount says, the knobs themselves don't move, and the engine modulates nothing else; a held note's mod envelope turns Macro 2 and Resonance up, and mod envelope 2 turns Macro 3 by its amount.
-- The effects' order: all 24 orders can be read back; reverb before distortion sounds different; a drag from the window sets it, a broken order is ignored, the window is told; it reopens with the project and survives a preset.
+- The effect slots: reverb before distortion sounds different, and so does a phaser and tape in place of distortion and chorus; the slots and the new effects survive the patch's JSON, and slots naming an unknown effect fall back to the usual four; the window sets them through the patch; they reopen with the project, and a preset brings its own; an old project's effects order becomes its slots, and its LFO divisions are still what they were.
 - Macros: only smooth knobs can be targets; at 0 they change nothing; Macro 1 at 100% moves Cutoff a quarter of its travel (on its log curve) while the knob stays at 1 kHz; a push past the top stops there; two macros add up; assignments and values reopen with the project, survive loading a preset, and a project without macros clears them.
 - Share links round-trip with the website's format.
 - The bridge to the window, without a web view:
@@ -260,7 +274,7 @@ tools/         wr_render (a preset or any patch, on an activity, played as a phr
   - Keys in the window play notes.
   - Activities, GPX files and saved presets work, and a link typed or pasted into the Share box loads its patch and activity (a bad one says so).
   - Held notes (and sustain-pedal notes) reach the window with their velocities, and the page sending back the plugin's own patch changes nothing.
-  - Turning a macro in the window moves that one host parameter in a gesture; assigning one comes back as the map (only when it changes); the window learns the 72 knobs a macro can drive.
+  - Turning a macro in the window moves that one host parameter in a gesture; assigning one comes back as the map (only when it changes); the window learns the 96 knobs a macro can drive.
   - The spectrum analysis (4096-point FFT, 96 bands from 20 Hz to 20 kHz) puts a 440 Hz sine in the 440 Hz band, the meter reads its level, and silence shows nothing.
   - Junk messages are ignored.
 - The window's files are in the plugin and served as UTF-8, and nothing else is served.
@@ -273,11 +287,12 @@ tools/         wr_render (a preset or any patch, on an activity, played as a phr
 - The title is in the logo face, the activities go by their short names (the activity menu says Blossom, Eugene, Marine, Brotherly…, with the full name as a tooltip), the readout is short, Sub & noise (with Analog) sits beside the oscillators, the effects row is Distortion, Chorus, Delay, Reverb, and the spectrogram and meter draw what the plugin sends.
 - Keys and knobs send the right messages; the computer keyboard plays nothing.
 - The page shows automation (without rebuilding the controls), engine state, activities, GPX and status messages.
-- Macros: each of the 72 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
+- Macros: each of the 96 knobs a macro can drive is found exactly once (a synced rate or delay time isn't one, and an effect out of the slots has no card); turning a macro sends its value; assign mode sets amounts by dragging without moving the knob, shows the reach and the amount, refuses stepped knobs, removes on double-click and ends on Escape; the plugin's assignments and values show; the knobs are found again after the synth rebuilds its controls.
 - The filter menu has Notch, Comb and Formant and the graph draws each; LFOs and the mod envelope can target Macro 1–4, an LFO on a macro takes the macro color, and a macro being moved shows its dot.
 - Amp envelope, Mod envelope 1 and Mod envelope 2 share the filter's row with knobs reading A D S R Vel / Amt (full names for screen readers), and Mod envelope 2's target reaches the plugin.
 - The shape menus are grouped (Basic shapes, Activity waves, Metrics) and the target menus (Synth, Macros), and still set the patch; LFO and mod envelope reach shows on Cutoff and Position with a live dot while a note sounds, and goes when the modulation does.
-- Dragging Reverb to the front moves it there and tells the plugin; a drag from the name doesn't switch the effect; the chevrons follow; Alt+Left moves an effect; the plugin's order places the cards and survives a rebuild.
+- Dragging Reverb to the front moves it there and sends the new slots in the patch; a drag from the header doesn't switch the effect; the chevrons follow; Alt+Left moves an effect and keeps the focus on it; the slots from the plugin place the cards.
+- Each slot's title is a menu of the ten effects; choosing Phaser puts it there, switched on, with its own knobs, and the menu keeps the focus; choosing one that's in another slot swaps the two; EQ, Flanger, Bitcrush, Tape and Compressor each show their knobs and a picture, and each knob is one a macro can drive; Bits reads in bits, and EQ's bands read and type in dB.
 - Lit keys are shaded by velocity, and no computer-keyboard range is marked.
 - Each effect has a picture, and all four redraw when their settings change, by automation or by turning a knob.
 - The title row: the activity menu ends with Load a GPX file… (no separate button) and is as wide as the activity it shows; Preset, Save and Share form one group; Randomize stands apart, then ⓘ.
@@ -302,7 +317,7 @@ tools/         wr_render (a preset or any patch, on an activity, played as a phr
 - There are no errors in the page.
 
 **host-vst3** (plus **host-au** on a Mac): loads the built plugin through JUCE's plugin hosting, as a DAW does.
-- It's an instrument with stereo out and 139 automatable parameters (134, 4 macros and the effects' order), each with a name and readable values.
+- It's an instrument with stereo out and 184 automatable parameters (the patch's, the 4 macros, the 4 effect slots, Warp and the new effects), each with a name and readable values.
 - It plays at 44.1/48/96 kHz with blocks from 1 to 4096 samples: finite, audible, and silent once everything has rung out.
 - Parameters can be changed from another thread while it plays.
 - State restores exactly into a new instance.

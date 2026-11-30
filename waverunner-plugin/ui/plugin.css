@@ -416,7 +416,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    6 px apart like every other card. A small chevron chip sits on each gap between effects. */
 .syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)) 268px; column-gap: 6px; }
 .syn-fx > .syn-card.fx { position: relative; }
-.syn-fx > .syn-card.fx:not([data-slot="0"])::before {
+.syn-fx > .syn-card.fx:not([data-place="0"])::before {
   content: ""; position: absolute; z-index: 1; left: -10px; top: calc(50% - 8px); width: 14px; height: 16px; border-radius: 3px;
   background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M5.5 4.5 9 8l-3.5 3.5' fill='none' stroke='%23937c66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 14px 16px;
 }
@@ -428,7 +428,10 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 body.reordering, body.reordering * { cursor: grabbing !important; user-select: none; }
 .syn-card.fx.dragging::before { display: none; }
 .syn-card.fx > .card-head { gap: 7px; }
-.syn-card.fx > .card-head h3 { cursor: pointer; }
+.syn-card.fx > .card-head h3 { min-width: 0; margin-right: auto; }
+/* The effect's name is its slot's menu (a transparent menu over the name, website markup). */
+#synth .syn-card.fx .card-head .fx-pick .fx-type { height: 100%; padding: 0; border: 0; background: none; }
+#synth .syn-card.fx .card-head .fx-pick:hover { background-color: var(--sunk); }
 .syn-card.fx .fx-pow {
   flex: none; order: -1; width: 13px; height: 13px; padding: 0; font-size: 0; border-radius: 50%;
   background: #120d0a; border: 1.5px solid var(--ink-faint);

@@ -92,7 +92,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
         "Sub & noise sits beside the oscillators, with Analog in it");
   check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
   check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
-  check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
+  check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.querySelector(".fx-type")?.selectedOptions[0].textContent || x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
   check(!(await page.$("#spectrum")) && await page.isVisible(".meter"), "the header has the level meter, and no spectrum");
   const natural = await page.$eval("main", (m) => m.offsetHeight);
   check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1180x900 window shows it unscaled (" + natural + " px)");
@@ -354,7 +354,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("Macros: four knobs, assign mode, and their reach on the knobs they drive");
   await page.evaluate((t) => window.WaverunnerHost.receive({ type: "macroInfo", targets: t }), require("./macro_targets.js"));
   const mapped = await page.$$eval(".k-dial[data-param]", (d) => d.map((x) => x.dataset.param));
-  const wanted = Object.keys(require("./macro_targets.js"));
+  // (The effects not in a slot have no card, so no knobs: each is checked when it's chosen, below.)
+  const inSlots = await page.$$eval("#syn-fx .syn-card.fx", (c) => c.map((x) => x.dataset.fx));
+  const fxOf = (id) => ["dist", "chorus", "delay", "reverb", "eq", "phaser", "flanger", "crush", "tape", "comp"].find((t) => id.startsWith(t) && /^[A-Z]/.test(id.slice(t.length)));
+  const wanted = Object.keys(require("./macro_targets.js")).filter((id) => !fxOf(id) || inSlots.includes(fxOf(id)));
   const missing = wanted.filter((id) => !mapped.includes(id)), twice = mapped.filter((id, i) => mapped.indexOf(id) !== i);
   // A synced LFO rate or delay time is a note value, so it can't be a target while synced.
   const syncedOff = await page.$$eval(".knob", (ks) => ks.filter((k) => /^(Rate|Time)$/.test(k.querySelector(".k-label")?.textContent) && !k.querySelector(".k-dial").dataset.param && (k.closest(".lfo") || k.closest(".fx"))).length);
@@ -490,31 +493,70 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
 
   console.log("Drag the effects into a new order");
-  const fxRow = () => page.$$eval("#syn-fx > .syn-card", (cs) => cs.slice().sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left).map((c) => c.querySelector("h3").textContent));
+  const fxRow = () => page.$$eval("#syn-fx > .syn-card", (cs) => cs.slice().sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+    .map((c) => c.querySelector(".fx-type")?.selectedOptions[0].textContent || c.querySelector("h3").textContent));
   check((await fxRow()).join() === "Distortion,Chorus,Delay,Reverb,Macros", "the effects start in the usual order");
-  const revHead = await page.locator("#syn-fx .syn-card.fx >> nth=3 >> h3").boundingBox(), distHead = await page.locator("#syn-fx .syn-card.fx >> nth=0 >> h3").boundingBox();
+  const revHead = await page.locator("#syn-fx .syn-card.fx >> nth=3 >> .card-head").boundingBox(), distHead = await page.locator("#syn-fx .syn-card.fx >> nth=0 >> .card-head").boundingBox();
   const revOn = await page.getAttribute("#syn-fx .syn-card.fx >> nth=3 >> .fx-pow", "aria-pressed");
   await clearSent();
-  await page.mouse.move(revHead.x + 10, revHead.y + revHead.height / 2); await page.mouse.down();
+  // Grab the header beside the menu (the menu itself opens), and drag it to the front.
+  await page.mouse.move(revHead.x + revHead.width - 6, revHead.y + 4); await page.mouse.down();
   await page.mouse.move(distHead.x - 20, distHead.y + 10, { steps: 12 }); await page.mouse.up();
   await page.waitForTimeout(30);
   check((await fxRow()).join() === "Reverb,Distortion,Chorus,Delay,Macros", "dragging Reverb to the front moves it there: " + (await fxRow()).join(" > "));
   m = await sent();
-  check(JSON.stringify((m.filter((x) => x.type === "fxOrder").pop() || {}).order) === '["reverb","dist","chorus","delay"]', "and tells the plugin the new order");
-  check(await page.getAttribute("#syn-fx .syn-card.fx >> nth=3 >> .fx-pow", "aria-pressed") === revOn, "a drag from the name doesn't switch the effect on or off");
-  check(await page.$eval('#syn-fx .syn-card.fx[data-slot="0"]', (c) => getComputedStyle(c, "::before").content) === "none"
-        && await page.$eval('#syn-fx .syn-card.fx[data-slot="1"]', (c) => getComputedStyle(c, "::before").content) !== "none", "the chevrons follow the order");
-  await page.focus("#syn-fx .syn-card.fx >> nth=0 >> .fx-pow");   // Distortion, now second
+  check(JSON.stringify(JSON.parse((m.filter((x) => x.type === "params").pop() || { json: "{}" }).json).fx?.slots) === '["reverb","dist","chorus","delay"]', "and sends the new slots to the plugin, in the patch");
+  check(await page.getAttribute('#syn-fx .syn-card.fx[data-fx="reverb"] .fx-pow', "aria-pressed") === revOn, "a drag from the header doesn't switch the effect on or off");
+  check(await page.$eval('#syn-fx .syn-card.fx[data-fx="reverb"]', (c) => getComputedStyle(c, "::before").content) === "none"
+        && await page.$eval('#syn-fx .syn-card.fx[data-fx="dist"]', (c) => getComputedStyle(c, "::before").content) !== "none", "the chevrons follow the order");
+  await page.focus('#syn-fx .syn-card.fx[data-fx="dist"] .fx-pow');   // Distortion, now second
   await clearSent();
   await page.keyboard.press("Alt+ArrowLeft");
-  check((await fxRow()).join() === "Distortion,Reverb,Chorus,Delay,Macros" && (await sent()).some((x) => x.type === "fxOrder"), "Alt+Left moves an effect earlier");
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "fxOrder", order: ["delay", "chorus", "dist", "reverb"] }));
-  check((await fxRow()).join() === "Delay,Chorus,Distortion,Reverb,Macros", "the order from the plugin (a reopened project) places the cards");
-  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, lfo: host.lfo.map((l, i) => (i ? l : { ...l, sync: !l.sync })) }));
+  await page.waitForTimeout(30);
+  check((await fxRow()).join() === "Distortion,Reverb,Chorus,Delay,Macros" && (await sent()).some((x) => x.type === "params" && JSON.parse(x.json).fx.slots[0] === "dist"), "Alt+Left moves an effect earlier");
+  check(await page.evaluate(() => document.activeElement.closest(".syn-card")?.dataset.fx) === "dist", "and keeps the focus on it");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, fx: { ...host.fx, slots: ["delay", "chorus", "dist", "reverb"] } }));
   await page.waitForTimeout(40);
-  check((await fxRow()).join() === "Delay,Chorus,Distortion,Reverb,Macros", "and stays after the synth rebuilds its controls");
+  check((await fxRow()).join() === "Delay,Chorus,Distortion,Reverb,Macros", "the slots from the plugin (a reopened project, automation) place the cards");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "fxOrder", order: ["dist", "chorus", "delay", "reverb"] }));
+  await page.waitForTimeout(40);
+
+  console.log("Each slot's title is a menu of the effects");
+  const lastParams = async () => { const p = (await sent()).filter((x) => x.type === "params").pop(); return p && JSON.parse(p.json); };
+  const types = await page.$$eval("#syn-fx .syn-card.fx >> nth=0 >> .fx-type option", (o) => o.map((x) => x.textContent));
+  check(types.join() === "Distortion,Chorus,Delay,Reverb,EQ,Phaser,Flanger,Bitcrush,Tape,Compressor", "ten effects to choose from: " + types.join(", "));
+  await clearSent();
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=1 >> .fx-type", "phaser");
+  await page.waitForTimeout(40);
+  let fp = await lastParams();
+  check(fp.fx.slots.join() === "dist,phaser,delay,reverb" && fp.fx.phaser.on && (await fxRow()).join() === "Distortion,Phaser,Delay,Reverb,Macros",
+        "choosing Phaser in the second slot puts it there, switched on");
+  const phKnobs = await page.$$eval('#syn-fx .syn-card.fx[data-fx="phaser"] .k-label', (l) => l.map((x) => x.textContent));
+  check(phKnobs.join() === "Rate,Color,Mix", "with its own knobs: " + phKnobs.join(", "));
+  check(await page.focus('#syn-fx .syn-card.fx[data-slot="1"] .fx-type').then(() => true) && await page.evaluate(() => document.activeElement.classList.contains("fx-type")), "the menu keeps the focus after the card rebuilds");
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=3 >> .fx-type", "dist");
+  await page.waitForTimeout(40);
+  fp = await lastParams();
+  check(fp.fx.slots.join() === "reverb,phaser,delay,dist", "choosing an effect that's in another slot swaps the two: " + fp.fx.slots.join(" > "));
+  for (const [t, labels] of [["eq", "Low,Mid,High"], ["flanger", "Rate,Feedback,Mix"], ["crush", "Bits,Rate,Mix"], ["tape", "Wow,Drive,Tone"], ["comp", "Amt,Release,Mix"]]) {
+    await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", t);
+    await page.waitForTimeout(30);
+    const got = await page.$$eval(`#syn-fx .syn-card.fx[data-fx="${t}"] .k-label`, (l) => l.map((x) => x.textContent).join());
+    const pic = await page.$eval(`#syn-fx .syn-card.fx[data-fx="${t}"] .fx-pic`, (x) => x.innerHTML).catch(() => "");
+    const ids = await page.$$eval(`#syn-fx .syn-card.fx[data-fx="${t}"] .k-dial`, (d) => d.map((x) => x.dataset.param || "").join());
+    check(got === labels && pic.length > 40 && !/NaN/.test(pic) && ids.split(",").every(Boolean), `${t}: ${got}, a picture, and each knob a macro can drive (${ids})`);
+  }
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "crush");
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=1 >> .fx-type", "eq");
+  await page.waitForTimeout(30);
+  await page.focus('#syn-fx .syn-card.fx[data-fx="crush"] .knob:has(.k-label:text-is("Bits")) .k-dial');
+  await page.keyboard.press("ArrowUp"); await page.waitForTimeout(30);
+  check(/bits$/.test(await page.textContent('#syn-fx .syn-card.fx[data-fx="crush"] .knob:has(.k-label:text-is("Bits")) .k-out')) && (await lastParams()).fx.crush.bits > 8, "Bitcrush's Bits reads in bits and goes to the plugin");
+  const midSel = '#syn-fx .syn-card.fx[data-fx="eq"] .knob:has(.k-label:text-is("Mid"))';
+  await page.dblclick(midSel + " .k-out"); await page.fill(midSel + " .k-edit", "-4.5 dB"); await page.press(midSel + " .k-edit", "Enter");
+  check((await lastParams()).fx.eq.mid === -4.5 && /\u2212?4\.5 ?dB/.test(await page.textContent('#syn-fx .syn-card.fx[data-fx="eq"] .knob:has(.k-label:text-is("Mid")) .k-out')), "EQ's bands read and type in dB");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.waitForTimeout(40);
 
   console.log("The effects' pictures follow their settings");
   const pics = () => page.$$eval("#syn-fx .fx-pic", (p) => p.map((x) => x.innerHTML));
@@ -592,7 +634,6 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(!(await page.isVisible("#explain")) && await page.evaluate(() => document.activeElement.id) === "explain-open", "Escape closes it and returns to the \u24d8");
 
   console.log("Undo and Redo after Randomize, a preset or a link");
-  const lastParams = async () => { const p = (await sent()).filter((x) => x.type === "params").pop(); return p && JSON.parse(p.json); };
   const posOf = () => page.$eval("#syn-global-knobs .k-dial", (d) => +d.getAttribute("aria-valuenow"));
   check(!(await page.isVisible("#undo")) && !(await page.isVisible("#redo")), "no Undo until there's something to undo");
   const pos0 = await posOf();

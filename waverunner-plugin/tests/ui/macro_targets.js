@@ -9,7 +9,10 @@ const t = { pos: lin, grain: [0.01, 1, 1], analog: lin, glide: lin, master: lin,
   env2A: [0.001, 5, 1], env2D: [0.005, 5, 1], env2S: lin, env2R: [0.005, 8, 1], env2Amt: amt,
   env3A: [0.001, 5, 1], env3D: [0.005, 5, 1], env3S: lin, env3R: [0.005, 8, 1], env3Amt: amt,
   distDrive: lin, distTone: lin, distMix: lin, chorusRate: [0.05, 5, 1], chorusDepth: lin, chorusMix: lin,
-  delayTime: [0.02, 2.4, 1], delayFb: [0, 0.95, 0], delayMix: lin, reverbSize: lin, reverbDamp: lin, reverbMix: lin };
+  delayTime: [0.02, 2.4, 1], delayFb: [0, 0.95, 0], delayMix: lin, reverbSize: lin, reverbDamp: lin, reverbMix: lin,
+  eqLow: [-12, 12, 0], eqMid: [-12, 12, 0], eqHigh: [-12, 12, 0], phaserRate: [0.02, 5, 1], phaserColor: lin, phaserMix: lin,
+  flangerRate: [0.02, 5, 1], flangerFb: [0, 0.9, 0], flangerMix: lin, crushBits: [2, 16, 0], crushRate: [500, 48000, 1], crushMix: lin,
+  tapeWow: lin, tapeDrive: lin, tapeTone: lin, compAmount: lin, compRelease: [0.02, 1, 1], compMix: lin };
 for (let k = 1; k <= 6; k++) Object.assign(t, { [`osc${k}Level`]: lin, [`osc${k}Pan`]: [-1, 1, 0], [`osc${k}Detune`]: lin, [`osc${k}Width`]: lin, [`osc${k}WarpAmt`]: lin });
 for (let i = 1; i <= 4; i++) Object.assign(t, { [`lfo${i}Rate`]: [0.01, 20, 1], [`lfo${i}Amt`]: amt });
 module.exports = t;

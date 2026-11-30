@@ -50,10 +50,17 @@
     "Mod envelope 1": { Attack: "env2A", Decay: "env2D", Sustain: "env2S", Release: "env2R", Amount: "env2Amt", A: "env2A", D: "env2D", S: "env2S", R: "env2R", Amt: "env2Amt" },
     "Mod envelope 2": { Attack: "env3A", Decay: "env3D", Sustain: "env3S", Release: "env3R", Amount: "env3Amt", A: "env3A", D: "env3D", S: "env3S", R: "env3R", Amt: "env3Amt" },
     lfo: { Rate: "Rate", Amount: "Amt" },
-    Distortion: { Drive: "distDrive", Tone: "distTone", Mix: "distMix" },
-    Chorus: { Rate: "chorusRate", Depth: "chorusDepth", Mix: "chorusMix" },
-    Delay: { Time: "delayTime", Feedback: "delayFb", Mix: "delayMix" },
-    Reverb: { Size: "reverbSize", Damp: "reverbDamp", Mix: "reverbMix" },
+    // The effects, by the effect a card holds (its data-fx).
+    "fx:dist": { Drive: "distDrive", Tone: "distTone", Mix: "distMix" },
+    "fx:chorus": { Rate: "chorusRate", Depth: "chorusDepth", Mix: "chorusMix" },
+    "fx:delay": { Time: "delayTime", Feedback: "delayFb", Mix: "delayMix" },
+    "fx:reverb": { Size: "reverbSize", Damp: "reverbDamp", Mix: "reverbMix" },
+    "fx:eq": { Low: "eqLow", Mid: "eqMid", High: "eqHigh" },
+    "fx:phaser": { Rate: "phaserRate", Color: "phaserColor", Mix: "phaserMix" },
+    "fx:flanger": { Rate: "flangerRate", Feedback: "flangerFb", Mix: "flangerMix" },
+    "fx:crush": { Bits: "crushBits", Rate: "crushRate", Mix: "crushMix" },
+    "fx:tape": { Wow: "tapeWow", Drive: "tapeDrive", Tone: "tapeTone" },
+    "fx:comp": { Amount: "compAmount", Amt: "compAmount", Release: "compRelease", Mix: "compMix" },
   };
   const isMacroKnob = (k) => !!k.closest(".macros");
   function knobId(k) {
@@ -77,6 +84,7 @@
       const i = [...document.querySelectorAll("#syn-mods .syn-card.lfo, #syn-lfos .syn-card.lfo")].indexOf(card);
       return i >= 0 && SIMPLE.lfo[label] ? "lfo" + (i + 1) + SIMPLE.lfo[label] : null;
     }
+    if (card.dataset.fx) return (SIMPLE["fx:" + card.dataset.fx] || {})[label] || null;
     return (SIMPLE[title] && SIMPLE[title][label]) || null;
   }
   function mapKnobs() {

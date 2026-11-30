@@ -83,6 +83,21 @@ class Allpass {
   constructor(n) { this.b = new Float32Array(n); this.i = 0; }
   run(x) { const y = this.b[this.i]; this.b[this.i] = x + y * 0.5; this.i = (this.i + 1) % this.b.length; return y - x; }
 }
+// The four effect slots, in the order they run, when a patch doesn't say.
+const FX_SLOTS = ["dist", "chorus", "delay", "reverb"];
+// EQ's bands as RBJ biquads (b0 b1 b2 a1 a2, over a0): 0 a low shelf, 1 a bell (Q 0.7), 2 a high shelf.
+function eqCoeffs(out, kind, f0, gain, sr) {
+  const A = Math.pow(10, gain / 40), w = 2 * Math.PI * f0 / sr, cs = Math.cos(w), sn = Math.sin(w);
+  let b0, b1, b2, a0, a1, a2;
+  if (kind === 1) { const al = sn / 1.4; b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
+  else {
+    const al = sn / Math.SQRT2, sq = 2 * Math.sqrt(A) * al, ap = A + 1, am = A - 1;
+    if (kind === 0) { b0 = A * (ap - am * cs + sq); b1 = 2 * A * (am - ap * cs); b2 = A * (ap - am * cs - sq); a0 = ap + am * cs + sq; a1 = -2 * (am + ap * cs); a2 = ap + am * cs - sq; }
+    else { b0 = A * (ap + am * cs + sq); b1 = -2 * A * (am + ap * cs); b2 = A * (ap + am * cs - sq); a0 = ap - am * cs + sq; a1 = 2 * (am - ap * cs); a2 = ap - am * cs - sq; }
+  }
+  out[0] = b0 / a0; out[1] = b1 / a0; out[2] = b2 / a0; out[3] = a1 / a0; out[4] = a2 / a0;
+}
+const EQ_BANDS = [["low", 0, 120], ["mid", 1, 1000], ["high", 2, 6000]];
 
 class WaverunnerSynth extends AudioWorkletProcessor {
   constructor() {
@@ -106,6 +121,12 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617], aps = [556, 441, 341, 225];
     this.rvL = combs.map((n) => new Comb(Math.round(n * s))); this.rvR = combs.map((n) => new Comb(Math.round((n + 23) * s)));
     this.apL = aps.map((n) => new Allpass(Math.round(n * s))); this.apR = aps.map((n) => new Allpass(Math.round((n + 23) * s)));
+    this.eqC = new Float64Array(5); this.eqZ = [new Float64Array(4), new Float64Array(4), new Float64Array(4)];
+    this.phPh = 0; this.phZL = new Float64Array(6); this.phZR = new Float64Array(6); this.phYL = 0; this.phYR = 0;
+    this.flPh = 0; this.flL = new Ring(Math.ceil(sr * 0.01)); this.flR = new Ring(Math.ceil(sr * 0.01));
+    this.crPh = 0; this.crL = 0; this.crR = 0;
+    this.tpW = 0; this.tpF = 0; this.tpL = new Ring(Math.ceil(sr * 0.02)); this.tpR = new Ring(Math.ceil(sr * 0.02)); this.tzL = 0; this.tzR = 0;
+    this.cmE = 0;
     this.port.onmessage = ({ data }) => this.onMessage(data);
   }
 
@@ -547,15 +568,36 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     return true;
   }
 
-  // Distortion (soft clipping with a little asymmetry, then a tone low-pass), chorus (Juno-style:
-  // two taps swept in opposite directions), delay (stereo or ping-pong, free or tempo-synced,
-  // darkening repeats), reverb (Freeverb-style combs and allpasses).
-  effects(L, R, N, p, bpm, blockSec) {
+  // The effects, in the patch's four slots in order (each effect once: a type in two slots runs
+  // in the first). Distortion (soft clipping with a little asymmetry, then a tone low-pass), chorus
+  // (Juno-style: two taps swept in opposite directions), delay (stereo or ping-pong, free or
+  // tempo-synced, darkening repeats), reverb (Freeverb-style combs and allpasses), EQ (three
+  // bands), phaser (six allpass stages swept together), flanger (a short swept delay fed back),
+  // bitcrush (fewer bits, a lower sample rate), tape (wow and flutter, saturation, a duller top)
+  // and compressor (peak, 4:1, with makeup).
+  effects(L, R, N, p, bpm) {
     const fx = p.fx;
     if (!fx) return;
+    const slots = Array.isArray(fx.slots) && fx.slots.length === 4 ? fx.slots : FX_SLOTS;
+    for (let n = 0; n < 4; n++) {
+      const t = slots[n], F = fx[t];
+      if (!F || !F.on || slots.indexOf(t) !== n) continue;
+      if (t === "dist") this.fxDist(L, R, N, F);
+      else if (t === "chorus") this.fxChorus(L, R, N, F);
+      else if (t === "delay") this.fxDelay(L, R, N, F, bpm);
+      else if (t === "reverb") this.fxReverb(L, R, N, F);
+      else if (t === "eq") this.fxEq(L, R, N, F);
+      else if (t === "phaser") this.fxPhaser(L, R, N, F);
+      else if (t === "flanger") this.fxFlanger(L, R, N, F);
+      else if (t === "crush") this.fxCrush(L, R, N, F);
+      else if (t === "tape") this.fxTape(L, R, N, F);
+      else if (t === "comp") this.fxComp(L, R, N, F);
+    }
+  }
+  fxDist(L, R, N, d) {
     const sr = sampleRate;
-    if (fx.dist && fx.dist.on && fx.dist.mix > 0) {
-      const d = fx.dist, g = 1 + d.drive * 24, b = 0.15 * d.drive, tb = Math.tanh(b), mk = 1 / (1 + d.drive * 2.5);
+    if (d.mix > 0) {
+      const g = 1 + d.drive * 24, b = 0.15 * d.drive, tb = Math.tanh(b), mk = 1 / (1 + d.drive * 2.5);
       const fc = Math.min(sr * 0.45, 700 * Math.pow(18000 / 700, d.tone)), a = 1 - Math.exp(-2 * Math.PI * fc / sr), mix = d.mix;
       for (let i = 0; i < N; i++) {
         this.dsL += a * ((Math.tanh(L[i] * g + b) - tb) * mk - this.dsL);
@@ -563,8 +605,11 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         L[i] += mix * (this.dsL - L[i]); R[i] += mix * (this.dsR - R[i]);
       }
     }
-    if (fx.chorus && fx.chorus.on && fx.chorus.mix > 0) {
-      const c = fx.chorus, inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;
+  }
+  fxChorus(L, R, N, c) {
+    const sr = sampleRate;
+    if (c.mix > 0) {
+      const inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;
       for (let i = 0; i < N; i++) {
         this.chL.push((L[i] + R[i]) * 0.5);
         this.chPh += inc; if (this.chPh >= 1) this.chPh -= 1;
@@ -573,8 +618,11 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         L[i] = (L[i] + mix * wl) / (1 + mix * 0.5); R[i] = (R[i] + mix * wr) / (1 + mix * 0.5);
       }
     }
-    if (fx.delay && fx.delay.on && fx.delay.mix > 0) {
-      const d = fx.delay, want = Math.min(2.5, Math.max(0.01, d.sync ? (DIV_BEATS[d.div] || 0.5) * 60 / bpm : d.time));
+  }
+  fxDelay(L, R, N, d, bpm) {
+    const sr = sampleRate;
+    if (d.mix > 0) {
+      const want = Math.min(2.5, Math.max(0.01, d.sync ? (DIV_BEATS[d.div] || 0.5) * 60 / bpm : d.time));
       const fb = Math.min(0.95, d.fb), mix = d.mix, damp = 0.35;
       for (let i = 0; i < N; i++) {
         this.dTime += (want - this.dTime) * 0.0005;
@@ -585,8 +633,10 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         L[i] += rl * mix; R[i] += rr * mix;
       }
     }
-    if (fx.reverb && fx.reverb.on && fx.reverb.mix > 0) {
-      const rv = fx.reverb, fb = 0.7 + rv.size * 0.28, damp = rv.damp * 0.4, wet = rv.mix * 3, dry = 1 - rv.mix * 0.4;
+  }
+  fxReverb(L, R, N, rv) {
+    if (rv.mix > 0) {
+      const fb = 0.7 + rv.size * 0.28, damp = rv.damp * 0.4, wet = rv.mix * 3, dry = 1 - rv.mix * 0.4;
       for (let i = 0; i < N; i++) {
         const x = (L[i] + R[i]) * 0.015;
         let a = 0, b = 0;
@@ -594,6 +644,86 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         for (let k = 0; k < 4; k++) { a = this.apL[k].run(a); b = this.apR[k].run(b); }
         L[i] = L[i] * dry + a * wet; R[i] = R[i] * dry + b * wet;
       }
+    }
+  }
+
+  // EQ: a low shelf at 120 Hz, a bell at 1 kHz and a high shelf at 6 kHz, each ±12 dB.
+  fxEq(L, R, N, F) {
+    for (const [key, kind, f0] of EQ_BANDS) {
+      const gain = F[key];
+      if (!gain) continue;
+      const c = this.eqC, z = this.eqZ[kind];
+      eqCoeffs(c, kind, f0, gain, sampleRate);
+      for (let i = 0; i < N; i++) {
+        let x = L[i], y = c[0] * x + z[0];
+        z[0] = c[1] * x - c[3] * y + z[1]; z[1] = c[2] * x - c[4] * y; L[i] = y;
+        x = R[i]; y = c[0] * x + z[2];
+        z[2] = c[1] * x - c[3] * y + z[3]; z[3] = c[2] * x - c[4] * y; R[i] = y;
+      }
+    }
+  }
+  // Phaser: six first-order allpasses swept together from 150 Hz to about 4 kHz (the right side a
+  // quarter cycle on), Color feeding the output back; at 100% Mix, half dry and half wet.
+  fxPhaser(L, R, N, F) {
+    const sr = sampleRate, inc = F.rate / sr, fb = F.color * 0.85, mix = F.mix * 0.5;
+    for (let i = 0; i < N; i++) {
+      this.phPh += inc; if (this.phPh >= 1) this.phPh -= 1;
+      for (let c = 0; c < 2; c++) {
+        const m = 0.5 - 0.5 * Math.cos(2 * Math.PI * (c ? this.phPh + 0.25 : this.phPh));
+        const t = Math.tan(Math.PI * Math.min(sr * 0.45, 150 * Math.pow(2, 4.7 * m)) / sr), a = (t - 1) / (t + 1);
+        const z = c ? this.phZR : this.phZL, x = c ? R[i] : L[i];
+        let y = x + fb * (c ? this.phYR : this.phYL);
+        for (let k = 0; k < 6; k++) { const o = a * y + z[k]; z[k] = y - a * o; y = o; }
+        if (c) { this.phYR = y; R[i] = x + mix * (y - x); } else { this.phYL = y; L[i] = x + mix * (y - x); }
+      }
+    }
+  }
+  // Flanger: a delay swept between 0.4 and 4 ms (the right side a quarter cycle on), fed back.
+  fxFlanger(L, R, N, F) {
+    const sr = sampleRate, inc = F.rate / sr, fb = F.fb, mix = F.mix * 0.5;
+    for (let i = 0; i < N; i++) {
+      this.flPh += inc; if (this.flPh >= 1) this.flPh -= 1;
+      const mL = 0.5 - 0.5 * Math.cos(2 * Math.PI * this.flPh), mR = 0.5 - 0.5 * Math.cos(2 * Math.PI * (this.flPh + 0.25));
+      const wl = this.flL.read((0.0004 + 0.0036 * mL) * sr), wr = this.flR.read((0.0004 + 0.0036 * mR) * sr);
+      const xl = L[i], xr = R[i];
+      this.flL.push(xl + fb * wl); this.flR.push(xr + fb * wr);
+      L[i] = xl + mix * (wl - xl); R[i] = xr + mix * (wr - xr);
+    }
+  }
+  // Bitcrush: held at a lower sample rate, rounded to fewer bits.
+  fxCrush(L, R, N, F) {
+    const inc = Math.min(1, F.rate / sampleRate), lv = Math.pow(2, F.bits - 1), mix = F.mix;
+    for (let i = 0; i < N; i++) {
+      this.crPh += inc;
+      if (this.crPh >= 1) { this.crPh -= 1; this.crL = Math.floor(L[i] * lv + 0.5) / lv; this.crR = Math.floor(R[i] * lv + 0.5) / lv; }
+      L[i] += mix * (this.crL - L[i]); R[i] += mix * (this.crR - R[i]);
+    }
+  }
+  // Tape: saturation, then a short delay wobbled by wow (0.55 Hz) and flutter (6.3 Hz), then a
+  // low-pass from 18 kHz (Tone up) down to 2.5 kHz.
+  fxTape(L, R, N, F) {
+    const sr = sampleRate, g = 1 + 3 * F.drive, mk = (1 + 0.5 * F.drive) / g, w = F.wow;
+    const fc = Math.min(sr * 0.45, 2500 * Math.pow(18000 / 2500, F.tone)), a = 1 - Math.exp(-2 * Math.PI * fc / sr);
+    for (let i = 0; i < N; i++) {
+      this.tpW += 0.55 / sr; if (this.tpW >= 1) this.tpW -= 1;
+      this.tpF += 6.3 / sr; if (this.tpF >= 1) this.tpF -= 1;
+      const d = (0.006 + w * (0.0025 * Math.sin(2 * Math.PI * this.tpW) + 0.0003 * Math.sin(2 * Math.PI * this.tpF))) * sr;
+      this.tpL.push(Math.tanh(L[i] * g) * mk); this.tpR.push(Math.tanh(R[i] * g) * mk);
+      this.tzL += a * (this.tpL.read(d) - this.tzL); this.tzR += a * (this.tpR.read(d) - this.tzR);
+      L[i] = this.tzL; R[i] = this.tzR;
+    }
+  }
+  // Compressor: follows the louder side's peaks (at once, so nothing overshoots; Release to let go); above the
+  // threshold (0 to -40 dB as Amount turns up) it's 4:1, made up so peaks around -10 dB come out as loud.
+  fxComp(L, R, N, F) {
+    const sr = sampleRate, thr = -40 * F.amount, slope = 0.75, make = Math.max(0, -10 - thr) * slope, mix = F.mix;
+    const rl = Math.exp(-1 / (Math.max(0.01, F.release) * sr));
+    for (let i = 0; i < N; i++) {
+      const xl = L[i], xr = R[i], pk = Math.max(Math.abs(xl), Math.abs(xr));
+      this.cmE = pk > this.cmE ? pk : rl * this.cmE + (1 - rl) * pk;
+      const over = 20 * Math.log10(Math.max(this.cmE, 1e-6)) - thr;
+      const gn = Math.pow(10, (make - (over > 0 ? over * slope : 0)) / 20);
+      L[i] = xl + mix * (xl * gn - xl); R[i] = xr + mix * (xr * gn - xr);
     }
   }
 }

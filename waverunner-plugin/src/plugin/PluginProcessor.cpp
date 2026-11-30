@@ -159,7 +159,6 @@ void WaverunnerProcessor::prepareToPlay(double sampleRate, int) {
         engineRaceVersion_ = -1;
         engineGrain_ = -1;
         reader_.read(knobs_);
-        knobs_.fx.order = fxOrder();
         params_ = knobs_;
         macros_.apply(params_);
         grainNow_.store(float(params_.grain));
@@ -197,7 +196,6 @@ void WaverunnerProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce::M
     if (!engine_) { buffer.clear(); return; }
 
     reader_.read(knobs_);
-    knobs_.fx.order = fxOrder();
     knobs_.cap = 8;
     // Synced LFOs and the delay follow the project's tempo (120 if the host doesn't say).
     knobs_.bpm = 120;
@@ -490,7 +488,8 @@ juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
 void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     Json s = Json::object();
     s.set("plugin", "Waverunner");
-    s.set("version", 3);   // 2: Grain's range is 1% to 100% (it was 1% to 40%). 3: more filter types, and LFO/mod envelope targets for the macros
+    s.set("version", 4);   // 2: Grain's range is 1% to 100% (it was 1% to 40%). 3: more filter types, and LFO/mod envelope targets for the macros.
+                           // 4: effect slots (instead of one effects order), and LFO divisions end with Activity
     s.set("patch", paramsFrom(state_).toJson());   // readable, and what the website understands
     // The parameters exactly as the host holds them (0..1), so reopening a project is exact.
     Json exact = Json::object();
@@ -531,12 +530,20 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     const double version = s["version"].isNumber() ? s["version"].asNumber() : 1;
     const auto fromPatch = [version](const std::string& id) {
         if (version < 2 && id == "grain") return true;
+        if (version < 4 && id.rfind("lfo", 0) == 0 && id.size() == 7 && id.compare(4, 3, "Div") == 0) return true;   // the list grew (Activity)
         return version < 3 && (id == "filterType" || id == "env2Dest" || (id.rfind("lfo", 0) == 0 && id.size() == 8 && id.compare(4, 4, "Dest") == 0));
     };
     for (const auto& [id, v] : s["params"].members())
         if (fromPatch(id)) continue;
         else if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
             p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
+    // Before the slots, the four effects ran in the order of one "fxOrder" parameter: the same effects
+    // in the same order, as slots.
+    if (version < 4 && s["params"]["fxOrder"].isNumber()) {
+        Params p = paramsFrom(state_);
+        p.fx.slots = slotsFromOldOrder(s["params"]["fxOrder"].asNumber());
+        writeParams(state_, p);
+    }
     macros_.fromJson(s["macros"]);
     macros_.namesFromJson(s["macroNames"]);
     if (s["uiScale"].isNumber()) setUiScale(s["uiScale"].asNumber());

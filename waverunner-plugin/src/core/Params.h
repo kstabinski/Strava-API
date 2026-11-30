@@ -17,6 +17,9 @@ constexpr int kNumDests = 6;   // excluding None; index = int(dest) - 1
 enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace, Power, Grade };
 enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off, Notch, Comb, Formant };   // new types go last, so saved indices keep their meaning
 enum class VoiceMode { Poly8, Poly6, Poly4, Mono, Legato };
+// The effects a slot can hold (new ones go last, so saved indices keep their meaning).
+enum class FxType { Dist, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Crush, Tape, Comp };
+constexpr int kNumFxTypes = 10;
 constexpr int kNumDivs = 12;            // the tempo's note values
 constexpr int kDivActivity = kNumDivs;  // LFOs only: one cycle over the activity's moving time
 
@@ -26,6 +29,8 @@ const char* shapeName(Shape s);
 const char* filterName(FilterType f);
 const char* voicesName(VoiceMode v);
 const char* divName(int div);
+const char* fxKey(FxType t);    // "dist", "chorus", ... as in the patch
+const char* fxTitle(FxType t);  // "Distortion", "Chorus", ...
 double divBeats(int div);   // in quarter notes
 
 // Warp: how an oscillator's wave is bent before it plays. Sync, Bend, Mirror and Quantize reshape
@@ -65,9 +70,15 @@ struct Params {
         struct { bool on = false; double rate = 0.5, depth = 0.5, mix = 0.5; } chorus;
         struct { bool on = false, sync = true; int div = 7; double time = 0.35, fb = 0.35, mix = 0.25; bool pingpong = true; } delay;
         struct { bool on = false; double size = 0.6, damp = 0.4, mix = 0.25; } reverb;
-        // The order the effects run in (0 distortion, 1 chorus, 2 delay, 3 reverb). The plugin sets
-        // it (its own setting, kept out of the patch); the website always runs them in this order.
-        std::array<int, 4> order{{0, 1, 2, 3}};
+        struct { bool on = false; double low = 0, mid = 0, high = 0; } eq;                         // dB
+        struct { bool on = false; double rate = 0.3, color = 0.5, mix = 1; } phaser;
+        struct { bool on = false; double rate = 0.15, fb = 0.5, mix = 1; } flanger;
+        struct { bool on = false; double bits = 8, rate = 12000, mix = 1; } crush;
+        struct { bool on = false; double wow = 0.3, drive = 0.3, tone = 0.6; } tape;
+        struct { bool on = false; double amount = 0.5, release = 0.15, mix = 1; } comp;
+        // The four slots, in the order they run: which effect each holds. An effect in two slots
+        // runs in the first.
+        std::array<FxType, 4> slots{{FxType::Dist, FxType::Chorus, FxType::Delay, FxType::Reverb}};
     } fx;
     std::array<OscParams, 6> osc;
     struct { FilterType type = FilterType::LP24; double cutoff = 2400, res = 0.2, drive = 0, keytrack = 0.3; } filter;

@@ -17,7 +17,9 @@ juce::String hz(float v) { return v >= 1000 ? juce::String(v / 1000, 2) + " kHz"
 juce::String sec(float v) { return v < 1 ? juce::String(juce::roundToInt(v * 1000)) + " ms" : juce::String(v, 2) + " s"; }
 juce::String signedInt(float v) { const int i = juce::roundToInt(v); return (i > 0 ? "+" : "") + juce::String(i); }
 juce::String plain(float v) { return juce::String(juce::roundToInt(v)); }
+juce::String dB(float v) { return (v > 0.05f ? "+" : "") + juce::String(v, 1) + " dB"; }
 
+const juce::StringArray kFxTypes{"Distortion", "Chorus", "Delay", "Reverb", "EQ", "Phaser", "Flanger", "Bitcrush", "Tape", "Compressor"};
 const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Legato"};
 const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM", "Ring mod", "AM"};
 const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
@@ -56,10 +58,12 @@ juce::NormalisableRange<float> rangeOf(const ParamDef& d) {
 
 ParamTable::ParamTable() {
     juce::String group;
+    int tier = 0;
     auto add = [&](juce::String id, juce::String name, Kind kind, float mn, float mx, Curve c,
                    std::function<double(const Params&)> g, std::function<void(Params&, double)> s,
                    std::function<juce::String(float)> text = {}, juce::StringArray choices = {}) {
         ParamDef d;
+        d.tier = tier;
         d.id = std::move(id); d.name = std::move(name); d.group = group; d.kind = kind; d.min = mn; d.max = mx; d.curve = c;
         d.get = std::move(g); d.set = std::move(s); d.text = std::move(text); d.choices = std::move(choices);
         defs_.push_back(std::move(d));
@@ -183,8 +187,16 @@ ParamTable::ParamTable() {
     num("reverbDamp", "Reverb damping", 0, 1, Curve::Linear, FIELD(fx.reverb.damp), pct);
     num("reverbMix", "Reverb mix", 0, 1, Curve::Linear, FIELD(fx.reverb.mix), pct);
 
-    // Warp (added later: after the macros and the effects order in the host's list, so the
-    // parameters before them keep their places).
+    // The effect slots: which effect each of the four holds, in the order they run (just after the
+    // macros in the host's list, where the one "Effects order" parameter was).
+    tier = 1;
+    group = "Effect slots";
+    for (size_t n = 0; n < 4; ++n)
+        choice("fxSlot" + juce::String(int(n) + 1), "Effect slot " + juce::String(int(n) + 1), kFxTypes, EFIELD(fx.slots[n], FxType));
+
+    // Warp, then the effects added with the slots (added later: at the end of the host's list, so
+    // the parameters before them keep their places).
+    tier = 2;
     for (size_t k = 0; k < 6; ++k) {
         const juce::String id = "osc" + juce::String(int(k) + 1), nm = juce::String(kOscNames[k]) + " ";
         group = "Warp " + juce::String(kOscNames[k]);
@@ -192,6 +204,37 @@ ParamTable::ParamTable() {
         num(id + "WarpAmt", nm + "warp amount", 0, 1, Curve::Linear, FIELD(osc[k].warpAmt), pct);
         choice(id + "WarpSrc", nm + "warp source", kWarpSources, IFIELD(osc[k].warpSrc));
     }
+    group = "EQ";
+    toggle("eqOn", "EQ on", BFIELD(fx.eq.on));
+    num("eqLow", "EQ low", -12, 12, Curve::Linear, FIELD(fx.eq.low), dB);
+    num("eqMid", "EQ mid", -12, 12, Curve::Linear, FIELD(fx.eq.mid), dB);
+    num("eqHigh", "EQ high", -12, 12, Curve::Linear, FIELD(fx.eq.high), dB);
+    group = "Phaser";
+    toggle("phaserOn", "Phaser on", BFIELD(fx.phaser.on));
+    num("phaserRate", "Phaser rate", 0.02f, 5, Curve::Log, FIELD(fx.phaser.rate), hz);
+    num("phaserColor", "Phaser color", 0, 1, Curve::Linear, FIELD(fx.phaser.color), pct);
+    num("phaserMix", "Phaser mix", 0, 1, Curve::Linear, FIELD(fx.phaser.mix), pct);
+    group = "Flanger";
+    toggle("flangerOn", "Flanger on", BFIELD(fx.flanger.on));
+    num("flangerRate", "Flanger rate", 0.02f, 5, Curve::Log, FIELD(fx.flanger.rate), hz);
+    num("flangerFb", "Flanger feedback", 0, 0.9f, Curve::Linear, FIELD(fx.flanger.fb), pct);
+    num("flangerMix", "Flanger mix", 0, 1, Curve::Linear, FIELD(fx.flanger.mix), pct);
+    group = "Bitcrush";
+    toggle("crushOn", "Bitcrush on", BFIELD(fx.crush.on));
+    num("crushBits", "Bitcrush bits", 2, 16, Curve::Linear, FIELD(fx.crush.bits), [](float v) { return juce::String(v, std::abs(v - std::round(v)) < 0.05f ? 0 : 1) + " bits"; });
+    num("crushRate", "Bitcrush rate", 500, 48000, Curve::Log, FIELD(fx.crush.rate), hz);
+    num("crushMix", "Bitcrush mix", 0, 1, Curve::Linear, FIELD(fx.crush.mix), pct);
+    group = "Tape";
+    toggle("tapeOn", "Tape on", BFIELD(fx.tape.on));
+    num("tapeWow", "Tape wow", 0, 1, Curve::Linear, FIELD(fx.tape.wow), pct);
+    num("tapeDrive", "Tape drive", 0, 1, Curve::Linear, FIELD(fx.tape.drive), pct);
+    num("tapeTone", "Tape tone", 0, 1, Curve::Linear, FIELD(fx.tape.tone),
+        [](float v) { return hz(float(2500 * std::pow(18000.0 / 2500, double(v)))); });
+    group = "Compressor";
+    toggle("compOn", "Compressor on", BFIELD(fx.comp.on));
+    num("compAmount", "Compressor amount", 0, 1, Curve::Linear, FIELD(fx.comp.amount), pct);
+    num("compRelease", "Compressor release", 0.02f, 1, Curve::Log, FIELD(fx.comp.release), sec);
+    num("compMix", "Compressor mix", 0, 1, Curve::Linear, FIELD(fx.comp.mix), pct);
 
     for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }
@@ -228,56 +271,30 @@ juce::AudioProcessorValueTreeState::ParameterLayout ParamTable::layout() const {
         return {};
     };
     juce::AudioProcessorValueTreeState::ParameterLayout layout;
-    // Consecutive parameters with the same group go in one section.
-    // The Warp groups come after the macros and the effects order (added later, so the others keep
-    // their places in the host's list).
-    auto groups = [&](bool warp) {
+    // Consecutive parameters with the same group go in one section: those before the macros, the
+    // macros, the effect slots, then those added since (see ParamDef::tier).
+    auto groups = [&](int tier) {
         for (size_t i = 0; i < defs_.size();) {
             const juce::String g = defs_[i].group;
-            const bool isWarp = g.startsWith("Warp ");
-            if (isWarp != warp) { ++i; continue; }
+            if (defs_[i].tier != tier) { ++i; continue; }
             auto group = std::make_unique<juce::AudioProcessorParameterGroup>(g.removeCharacters(" ").toLowerCase(), g, " | ");
             for (; i < defs_.size() && defs_[i].group == g; ++i) group->addChild(make(defs_[i]));
             layout.add(std::move(group));
         }
     };
-    groups(false);
+    groups(0);
     Macros::addParameters(layout);
-    fxorder::addParameter(layout);
-    groups(true);
+    groups(1);
+    groups(2);
     return layout;
 }
 
-namespace fxorder {
-namespace {
-const std::vector<std::array<int, 4>>& all() {
-    static const std::vector<std::array<int, 4>> orders = [] {
-        std::vector<std::array<int, 4>> v;
-        std::array<int, 4> o{{0, 1, 2, 3}};
-        do v.push_back(o); while (std::next_permutation(o.begin(), o.end()));   // 0 1 2 3 first
-        return v;
-    }();
-    return orders;
+std::array<FxType, 4> slotsFromOldOrder(double normalized) {
+    std::array<int, 4> o{{0, 1, 2, 3}};
+    const int index = juce::jlimit(0, 23, juce::roundToInt(normalized * 23));
+    for (int i = 0; i < index; ++i) std::next_permutation(o.begin(), o.end());   // 0 1 2 3 first, as it listed them
+    return {FxType(o[0]), FxType(o[1]), FxType(o[2]), FxType(o[3])};
 }
-}  // namespace
-std::array<int, 4> at(int index) { return all()[size_t(juce::jlimit(0, kCount - 1, index))]; }
-int indexOf(const std::array<int, 4>& order) {
-    for (size_t i = 0; i < all().size(); ++i) if (all()[i] == order) return int(i);
-    return -1;
-}
-const char* key(int effect) {
-    static const char* const keys[] = {"dist", "chorus", "delay", "reverb"};
-    return keys[juce::jlimit(0, 3, effect)];
-}
-void addParameter(juce::AudioProcessorValueTreeState::ParameterLayout& layout) {
-    static const char* const names[] = {"Distortion", "Chorus", "Delay", "Reverb"};
-    juce::StringArray choices;
-    for (const auto& o : all()) choices.add(juce::String(names[o[0]]) + " > " + names[o[1]] + " > " + names[o[2]] + " > " + names[o[3]]);
-    auto group = std::make_unique<juce::AudioProcessorParameterGroup>("effectsorder", "Effects order", " | ");
-    group->addChild(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID{kId, 1}, "Effects order", choices, 0));
-    layout.add(std::move(group));
-}
-}  // namespace fxorder
 
 ParamReader::ParamReader(const juce::AudioProcessorValueTreeState& state) {
     for (const auto& d : ParamTable::get().defs()) raw_.push_back(state.getRawParameterValue(d.id));

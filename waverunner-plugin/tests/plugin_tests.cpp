@@ -124,14 +124,19 @@ int main() {
             CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
         }
         // Every patch field except BPM: the project's tempo sets that.
-        CHECK(ParamTable::get().defs().size() == 152, "expected 152 patch parameters (134, and Warp's 18), got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 157, "expected 157 host parameters (the patch's 134, 4 macros, the effects' order, then Warp's 18), got %d", p->getParameters().size());
-        CHECK(p->getParameters()[138]->getName(30) == "Effects order" && p->getParameters()[138]->getCurrentValueAsText() == "Distortion > Chorus > Delay > Reverb",
-              "the effects' order comes after the macros, where it always was: %s", p->getParameters()[138]->getCurrentValueAsText().toRawUTF8());
+        CHECK(ParamTable::get().defs().size() == 180, "expected 180 patch parameters (134, 4 effect slots, Warp's 18, the new effects' 24), got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 184, "expected 184 host parameters (the patch's 134, 4 macros, 4 effect slots, Warp's 18, the new effects' 24), got %d", p->getParameters().size());
+        CHECK(p->getParameters()[138]->getName(30) == "Effect slot 1" && p->getParameters()[138]->getCurrentValueAsText() == "Distortion"
+              && p->getParameters()[141]->getName(30) == "Effect slot 4" && p->getParameters()[141]->getCurrentValueAsText() == "Reverb"
+              && p->getParameters()[138]->getNumSteps() == 10,
+              "the effect slots come after the macros, where the effects order was, and offer the ten effects: %s", p->getParameters()[138]->getCurrentValueAsText().toRawUTF8());
+        auto* comp = p->state().getParameter("compMix");
+        CHECK(comp && comp->getParameterIndex() == 183 && p->state().getParameter("eqOn")->getParameterIndex() > p->state().getParameter("osc6WarpSrc")->getParameterIndex(),
+              "the new effects' parameters come last, after Warp's");
         CHECK(p->getParameters()[134]->getName(20) == "Macro 1" && p->getParameters()[137]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
         // Warp came later: its parameters come after the macros and the effects order, so nothing before moved.
         auto* warp1 = p->state().getParameter("osc1Warp");
-        CHECK(warp1 && warp1->getParameterIndex() > 138 && warp1->getNumSteps() == 8 && p->state().getParameter("osc6WarpSrc") && p->state().getParameter("osc3WarpAmt"),
+        CHECK(warp1 && warp1->getParameterIndex() > 141 && warp1->getNumSteps() == 8 && p->state().getParameter("osc6WarpSrc") && p->state().getParameter("osc3WarpAmt"),
               "the Warp parameters come last (osc1Warp at %d)", warp1 ? warp1->getParameterIndex() : -1);
         Params w = Params::init();
         w.osc[2].warp = Warp::Ring; w.osc[2].warpAmt = 0.4; w.osc[2].warpSrc = 6;
@@ -466,17 +471,18 @@ int main() {
         CHECK(std::abs(p->macroNow(2) - 0.5f) < 0.02f, "mod envelope 2 turns Macro 3 by its amount (%.3f)", p->macroNow(2));
     }
 
-    std::printf("The effects' order\n");
+    std::printf("The effect slots\n");
     {
-        // Straight into the engine with a fixed seed, so only the order differs.
+        // Straight into the engine with a fixed seed, so only the slots differ.
         TableBuilder tb;
         const auto owner = makeProcessor();
         const Track& race = owner->builtInRaces().front();
         const auto tables = tb.build(race, race.id, 0.05);
-        auto render = [&](std::array<int, 4> order) {
+        auto render = [&](std::array<FxType, 4> slots) {
             Engine e(48000, 7);
             Params x = Params::init();
-            x.cap = 8; x.fx.dist.on = true; x.fx.dist.drive = 0.9; x.fx.reverb.on = true; x.fx.reverb.mix = 0.6; x.fx.order = order;
+            x.cap = 8; x.fx.dist.on = true; x.fx.dist.drive = 0.9; x.fx.reverb.on = true; x.fx.reverb.mix = 0.6; x.fx.slots = slots;
+            x.fx.phaser.on = true; x.fx.tape.on = true;
             e.setParams(x);
             e.setTables(tables);
             std::vector<float> out, L(128), R(128);
@@ -488,33 +494,64 @@ int main() {
             }
             return out;
         };
-        const int reverbFirst = fxorder::indexOf({{3, 0, 1, 2}});
-        CHECK(reverbFirst > 0 && fxorder::at(reverbFirst) == (std::array<int, 4>{{3, 0, 1, 2}}), "the 24 orders can be found and read back");
-        const auto a = render({{0, 1, 2, 3}}), b = render({{0, 1, 2, 3}}), c = render({{3, 0, 1, 2}});
-        double same = 0, diff = 0;
-        for (size_t i = 0; i < a.size(); ++i) { same = std::max(same, double(std::abs(a[i] - b[i]))); diff = std::max(diff, double(std::abs(a[i] - c[i]))); }
-        CHECK(same == 0 && diff > 0.05, "reverb before distortion sounds different (by %.3f; the same order repeats exactly)", diff);
+        using T = FxType;
+        const auto a = render({{T::Dist, T::Chorus, T::Delay, T::Reverb}}), b = render({{T::Dist, T::Chorus, T::Delay, T::Reverb}});
+        const auto c = render({{T::Reverb, T::Chorus, T::Delay, T::Dist}}), d = render({{T::Phaser, T::Tape, T::Delay, T::Reverb}});
+        double same = 0, diff = 0, other = 0;
+        for (size_t i = 0; i < a.size(); ++i) {
+            same = std::max(same, double(std::abs(a[i] - b[i])));
+            diff = std::max(diff, double(std::abs(a[i] - c[i])));
+            other = std::max(other, double(std::abs(a[i] - d[i])));
+        }
+        CHECK(same == 0 && diff > 0.05, "reverb before distortion sounds different (by %.3f; the same slots repeat exactly)", diff);
+        CHECK(other > 0.05, "a phaser and tape in place of distortion and chorus sound different (by %.3f)", other);
+        Params j = Params::init();
+        j.fx.slots = {{T::Comp, T::EQ, T::Crush, T::Flanger}};
+        j.fx.crush.bits = 5.5; j.fx.eq.mid = -3;
+        const Params back = Params::fromJson(j.toJson(), Params::init());
+        CHECK(back.fx.slots == j.fx.slots && back.fx.crush.bits == 5.5 && back.fx.eq.mid == -3, "the slots and the new effects survive the patch's JSON");
+        Json bad = j.toJson();
+        Json fx = bad["fx"];
+        Json wrong = Json::array();
+        for (const char* k : {"eq", "nope", "dist", "reverb"}) wrong.push(Json(std::string(k)));
+        fx.set("slots", wrong);
+        bad.set("fx", fx);
+        CHECK(Params::fromJson(bad, Params::init()).fx.slots == Params::init().fx.slots, "slots naming an unknown effect fall back to the default four");
 
         auto p = makeProcessor();
-        std::vector<juce::var> sent;
-        UiBridge bridge(*p, [&](const juce::var& m) { sent.push_back(m); }, [] {});
+        UiBridge bridge(*p, [](const juce::var&) {}, [] {});
         auto msg = [](std::initializer_list<std::pair<const char*, juce::var>> f) { auto* o = new juce::DynamicObject(); for (auto& [k, v] : f) o->setProperty(k, v); return juce::var(o); };
-        bridge.handle(msg({{"type", "fxOrder"}, {"order", juce::Array<juce::var>{"reverb", "dist", "chorus", "delay"}}}));
-        CHECK(p->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "a drag in the window sets the order");
-        bridge.handle(msg({{"type", "fxOrder"}, {"order", juce::Array<juce::var>{"reverb", "reverb", "chorus", "delay"}}}));
-        CHECK(p->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "a broken order is ignored");
-        sent.clear();
-        bridge.tick();
-        bool told = false;
-        for (auto& m : sent) told = told || (m["type"].toString() == "fxOrder" && m["order"][0].toString() == "reverb");
-        CHECK(told, "and the window is told the order");
+        Params fromPage = paramsFrom(p->state());
+        fromPage.fx.slots = {{T::Reverb, T::Tape, T::Chorus, T::Delay}};
+        fromPage.fx.tape.on = true; fromPage.fx.tape.wow = 0.7;
+        bridge.handle(msg({{"type", "params"}, {"json", juce::String(fromPage.toJson().dump())}}));
+        CHECK(paramsFrom(p->state()).fx.slots == fromPage.fx.slots && p->state().getParameter("fxSlot2")->getCurrentValueAsText() == "Tape",
+              "the window sets the slots (a drag, or a slot's menu) through the patch");
         juce::MemoryBlock saved;
         p->getStateInformation(saved);
         auto q = makeProcessor();
         q->setStateInformation(saved.getData(), int(saved.getSize()));
-        CHECK(q->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "it reopens with the project");
+        CHECK(paramsFrom(q->state()).fx.slots == fromPage.fx.slots && std::abs(paramsFrom(q->state()).fx.tape.wow - 0.7) < 1e-4, "they reopen with the project");
         q->applyPreset(2);
-        CHECK(q->fxOrder() == (std::array<int, 4>{{3, 0, 1, 2}}), "and a preset keeps it");
+        CHECK(paramsFrom(q->state()).fx.slots == Params::init().fx.slots, "and a preset brings its own (the default four, for one that doesn't name them)");
+
+        // A project from before the slots: its "fxOrder" parameter (reverb first, choice 18 of 24,
+        // 3 0 1 2) becomes the slots, and its LFO divisions come from the patch.
+        Json old = Json::object();
+        old.set("plugin", "Waverunner");
+        old.set("version", 3);
+        Params oldPatch = Params::init();
+        oldPatch.lfo[1].sync = true; oldPatch.lfo[1].div = 11;   // 1/16T, the last of the 12 then
+        old.set("patch", oldPatch.toJson());
+        Json params = Json::object();
+        params.set("fxOrder", 18.0 / 23);
+        params.set("lfo2Div", 1.0);   // the end of the list then: 1/16T (now Activity follows it)
+        old.set("params", params);
+        const std::string text = old.dump();
+        auto r = makeProcessor();
+        r->setStateInformation(text.data(), int(text.size()));
+        CHECK(paramsFrom(r->state()).fx.slots == (std::array<FxType, 4>{{T::Reverb, T::Dist, T::Chorus, T::Delay}}), "an old project's effects order becomes its slots");
+        CHECK(paramsFrom(r->state()).lfo[1].div == 11, "and its LFO division is still 1/16T (%d)", paramsFrom(r->state()).lfo[1].div);
     }
 
     std::printf("Projects from before the lists grew\n");
@@ -684,8 +721,8 @@ int main() {
         sent.clear();
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
-              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 78 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
-              "ready: the 78 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 96 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
+              "ready: the 96 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
         const int m3 = p->state().getParameter("macro3")->getParameterIndex();
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));

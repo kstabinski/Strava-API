@@ -46,7 +46,49 @@
     "size": 0.6,
     "damp": 0.4,
     "mix": 0.25
-   }
+   },
+   "eq": {
+    "on": false,
+    "low": 0,
+    "mid": 0,
+    "high": 0
+   },
+   "phaser": {
+    "on": false,
+    "rate": 0.3,
+    "color": 0.5,
+    "mix": 1
+   },
+   "flanger": {
+    "on": false,
+    "rate": 0.15,
+    "fb": 0.5,
+    "mix": 1
+   },
+   "crush": {
+    "on": false,
+    "bits": 8,
+    "rate": 12000,
+    "mix": 1
+   },
+   "tape": {
+    "on": false,
+    "wow": 0.3,
+    "drive": 0.3,
+    "tone": 0.6
+   },
+   "comp": {
+    "on": false,
+    "amount": 0.5,
+    "release": 0.15,
+    "mix": 1
+   },
+   "slots": [
+    "dist",
+    "chorus",
+    "delay",
+    "reverb"
+   ]
   },
   "osc": [
    {
@@ -252,7 +294,49 @@
       "size": 0.6,
       "damp": 0.4,
       "mix": 0.25
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -458,7 +542,49 @@
       "size": 0.55,
       "damp": 0.4,
       "mix": 0.2
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -742,7 +868,49 @@
       "size": 0.7,
       "damp": 0.4,
       "mix": 0.28
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -1011,7 +1179,49 @@
       "size": 0.85,
       "damp": 0.4,
       "mix": 0.32
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -1282,7 +1492,49 @@
       "size": 0.35,
       "damp": 0.4,
       "mix": 0.12
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -1543,7 +1795,49 @@
       "size": 0.3,
       "damp": 0.4,
       "mix": 0.1
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -1791,7 +2085,49 @@
       "size": 0.45,
       "damp": 0.4,
       "mix": 0.18
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -2052,7 +2388,49 @@
       "size": 0.6,
       "damp": 0.4,
       "mix": 0.24
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -2309,7 +2687,49 @@
       "size": 0.5,
       "damp": 0.4,
       "mix": 0.2
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -2565,7 +2985,49 @@
       "size": 0.65,
       "damp": 0.4,
       "mix": 0.25
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -2824,7 +3286,49 @@
       "size": 0.3,
       "damp": 0.4,
       "mix": 0.12
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -3089,7 +3593,49 @@
       "size": 0.85,
       "damp": 0.4,
       "mix": 0.38
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {
@@ -3356,7 +3902,49 @@
       "size": 0.6,
       "damp": 0.4,
       "mix": 0.25
-     }
+     },
+     "eq": {
+      "on": false,
+      "low": 0,
+      "mid": 0,
+      "high": 0
+     },
+     "phaser": {
+      "on": false,
+      "rate": 0.3,
+      "color": 0.5,
+      "mix": 1
+     },
+     "flanger": {
+      "on": false,
+      "rate": 0.15,
+      "fb": 0.5,
+      "mix": 1
+     },
+     "crush": {
+      "on": false,
+      "bits": 8,
+      "rate": 12000,
+      "mix": 1
+     },
+     "tape": {
+      "on": false,
+      "wow": 0.3,
+      "drive": 0.3,
+      "tone": 0.6
+     },
+     "comp": {
+      "on": false,
+      "amount": 0.5,
+      "release": 0.15,
+      "mix": 1
+     },
+     "slots": [
+      "dist",
+      "chorus",
+      "delay",
+      "reverb"
+     ]
     },
     "osc": [
      {

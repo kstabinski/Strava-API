@@ -60,22 +60,41 @@
     "l.Sync": "Locks the rate to the project's tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
     // The effects
-    "x.Distortion.Drive": "How hard the sound is pushed, from warm to nearly square.",
-    "x.Distortion.Tone": "How bright the distorted sound is.",
-    "x.Distortion.Mix": MIX,
-    "x.Chorus.Rate": "How fast the chorus voices sway.",
-    "x.Chorus.Depth": "How far they sway, from a subtle shimmer to a warble.",
-    "x.Chorus.Mix": MIX,
-    "x.Delay.Time": "The time between echoes. Turn Sync on to set it as a note length.",
-    "x.Delay.TimeSync": "The time between echoes, as a note length at the project's tempo.",
-    "x.Delay.Feedback": "How many echoes you hear: low gives one or two, high keeps them repeating.",
-    "x.Delay.Mix": MIX,
-    "x.Delay.Sync": "Sets the delay time as a note length at the project's tempo.",
-    "x.Delay.Ping-pong": "Bounces the echoes between left and right.",
-    "x.Reverb.Size": "How big the space is: larger rooms have longer tails.",
-    "x.Reverb.Damp": "How quickly the high frequencies die away in the tail.",
-    "x.Reverb.Mix": MIX,
-    "x.pow": "Switches this effect on or off. Drag the card by its name to change where it sits in the chain.",
+    "x.dist.Drive": "How hard the sound is pushed, from warm to nearly square.",
+    "x.dist.Tone": "How bright the distorted sound is.",
+    "x.dist.Mix": MIX,
+    "x.chorus.Rate": "How fast the chorus voices sway.",
+    "x.chorus.Depth": "How far they sway, from a subtle shimmer to a warble.",
+    "x.chorus.Mix": MIX,
+    "x.delay.Time": "The time between echoes. Turn Sync on to set it as a note length.",
+    "x.delay.TimeSync": "The time between echoes, as a note length at the project's tempo.",
+    "x.delay.Feedback": "How many echoes you hear: low gives one or two, high keeps them repeating.",
+    "x.delay.Mix": MIX,
+    "x.delay.Sync": "Sets the delay time as a note length at the project's tempo.",
+    "x.delay.Ping-pong": "Bounces the echoes between left and right.",
+    "x.reverb.Size": "How big the space is: larger rooms have longer tails.",
+    "x.reverb.Damp": "How quickly the high frequencies die away in the tail.",
+    "x.reverb.Mix": MIX,
+    "x.eq.Low": "Boosts or cuts the lows, below about 120 Hz.",
+    "x.eq.Mid": "Boosts or cuts the middle, around 1 kHz: cut it to scoop chords, boost it to push them forward.",
+    "x.eq.High": "Boosts or cuts the highs, above about 6 kHz.",
+    "x.phaser.Rate": "How fast the phaser sweeps.",
+    "x.phaser.Color": "Feeds the phaser back on itself: higher is more pronounced and whistly.",
+    "x.phaser.Mix": "How much phaser: at 100% it's the classic half-and-half sweep.",
+    "x.flanger.Rate": "How fast the flanger sweeps.",
+    "x.flanger.Feedback": "Feeds the flanger back on itself: higher is a metallic jet.",
+    "x.flanger.Mix": "How much flanger: at 100% it's the classic half-and-half sweep.",
+    "x.crush.Bits": "How many bits each sample keeps: fewer is grittier, 2 is a buzz.",
+    "x.crush.Rate": "The sample rate it holds the sound at: lower sounds older and aliased.",
+    "x.crush.Mix": MIX,
+    "x.tape.Wow": "How much the tape's speed wavers: slow wow and a faster flutter, bending the pitch.",
+    "x.tape.Drive": "How hard the tape is driven: rounder and more squashed as it goes up.",
+    "x.tape.Tone": "How bright the tape is: lower is duller and older.",
+    "x.comp.Amount": "How much it evens out the level: the threshold comes down as it turns up, and the level is made up.",
+    "x.comp.Release": "How quickly it lets go after a peak: short pumps, long holds steady.",
+    "x.comp.Mix": "Blends the compressed sound with the dry one (parallel compression).",
+    "x.type": "Which effect this slot holds. Choosing one that's in another slot swaps the two; each effect keeps its own settings.",
+    "x.pow": "Switches this effect on or off. Drag the card by its header to change where it sits in the chain.",
     // The header
     route3d: "The activity in 3D, at its real elevation (flat ones raised up to 10x), with the section Position and Grain pick lit. Like a map: drag to move over it, scroll or pinch to zoom toward a spot, right-drag or Shift-drag to turn and tilt it, double-click to fly in. The Home button (or the Home key) puts it back.",
     // Macros
@@ -113,7 +132,7 @@
     // A synced rate or delay time steps through note values (its knob tops out elsewhere).
     const top = dial && dial.getAttribute("aria-valuemax");
     if (card.classList.contains("lfo")) return "l." + label + (label === "Rate" && top !== "20" ? "Sync" : "");
-    if (card.classList.contains("fx")) return "x." + title + "." + label + (label === "Time" && top !== "2.4" ? "Sync" : "");
+    if (card.classList.contains("fx")) return "x." + card.dataset.fx + "." + label + (label === "Time" && top !== "2.4" ? "Sync" : "");
     return null;
   }
   function controlKey(el) {
@@ -123,13 +142,14 @@
       if (card && card.classList.contains("filter")) return "f.type";
       if (card && card.classList.contains("lfo")) return [...el.options].some((o) => o.value === "sine") ? "l.shape" : "l.target";
       if (card && card.classList.contains("env")) return "m.target";
+      if (el.matches(".fx-type")) return "x.type";
       return null;
     }
     const text = el.textContent.trim();
     if (el.matches(".osc .pow")) return "o.name";
     if (el.matches(".fx-pow")) return "x.pow";
     if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig")) return "l." + text;
-    if (card && card.classList.contains("fx") && (text === "Sync" || text === "Ping-pong")) return "x." + (card.querySelector("h3")?.textContent.trim() || "") + "." + text;
+    if (card && card.classList.contains("fx") && (text === "Sync" || text === "Ping-pong")) return "x." + card.dataset.fx + "." + text;
     return null;
   }
   function textOf(key, el) {
@@ -143,7 +163,7 @@
     if (key === "g.Voices") return "Voices";
     if (key === "l.shape") return "LFO shape";
     if (key.endsWith(".target")) return "Target";
-    if (key === "x.pow") return el.closest(".syn-card")?.querySelector("h3")?.textContent.trim() || "Effect";
+    if (key === "x.pow") { const sel = el.closest(".syn-card")?.querySelector(".fx-type"); return (sel && sel.selectedOptions[0]?.textContent) || "Effect"; }
     if (key === "route3d") return "The activity";
     const lab = el.closest(".knob")?.querySelector(".k-label");
     return lab ? nameOf(lab) : el.textContent.trim();

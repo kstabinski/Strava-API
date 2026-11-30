@@ -33,6 +33,9 @@
     ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
   // Warp: how an oscillator's wave is bent (the engine's comments say how each works).
   const WARPS = [["off", "No warp"], ["sync", "Sync"], ["bend", "Bend"], ["mirror", "Mirror"], ["quantize", "Quantize"], ["fm", "FM"], ["ring", "Ring mod"], ["am", "AM"]];
+  // The effects: four slots, each holding one of these, in the order the sound goes through them.
+  const FX_TYPES = [["dist", "Distortion"], ["chorus", "Chorus"], ["delay", "Delay"], ["reverb", "Reverb"], ["eq", "EQ"], ["phaser", "Phaser"],
+    ["flanger", "Flanger"], ["crush", "Bitcrush"], ["tape", "Tape"], ["comp", "Compressor"]];
   const WARP_FROM = (w) => w === "fm" || w === "ring" || w === "am";   // these use another oscillator
   const FILTERS = [["ladder", "Ladder 24"], ["lp24", "Low-pass 24"], ["lp12", "Low-pass 12"], ["hp12", "High-pass 12"], ["bp12", "Band-pass 12"],
     ["notch", "Notch 12"], ["comb", "Comb"], ["formant", "Formant"], ["off", "Off"]];
@@ -56,7 +59,10 @@
     pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, voices: "8", vel: { amp: 0.75, cut: 0 },
     sub: { level: 0, oct: -1 }, noise: { level: 0, color: 0.5 },
     fx: { dist: { on: false, drive: 0.5, tone: 0.6, mix: 1 }, chorus: { on: false, rate: 0.5, depth: 0.5, mix: 0.5 }, delay: { on: false, sync: true, div: "1/8D", time: 0.35, fb: 0.35, mix: 0.25, pingpong: true },
-      reverb: { on: false, size: 0.6, damp: 0.4, mix: 0.25 } },
+      reverb: { on: false, size: 0.6, damp: 0.4, mix: 0.25 }, eq: { on: false, low: 0, mid: 0, high: 0 },
+      phaser: { on: false, rate: 0.3, color: 0.5, mix: 1 }, flanger: { on: false, rate: 0.15, fb: 0.5, mix: 1 },
+      crush: { on: false, bits: 8, rate: 12000, mix: 1 }, tape: { on: false, wow: 0.3, drive: 0.3, tone: 0.6 },
+      comp: { on: false, amount: 0.5, release: 0.15, mix: 1 }, slots: ["dist", "chorus", "delay", "reverb"] },
     osc: [osc(true, 0.8), osc(true, 0.45, { uni: 3, detune: 0.15 }), osc(false, 0.6), osc(false, 0.5), osc(false, 0.5), osc(false, 0.5)],
     filter: { type: "lp24", cutoff: 2400, res: 0.2, drive: 0, keytrack: 0.3 },
     env1: { a: 0.01, d: 0.4, s: 0.75, r: 0.5 },
@@ -220,6 +226,14 @@
       c.warpSrc = Math.min(6, Math.max(0, Math.round(c.warpSrc)));
     });
     if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
+    // Four known effects, each once: an unknown one, or one already in an earlier slot, is replaced
+    // by the first effect not in a slot.
+    const fxKeys = FX_TYPES.map((d) => d[0]);
+    o.fx.slots = o.fx.slots.map((t, n, all) => (fxKeys.includes(t) && all.indexOf(t) === n ? t : null));
+    o.fx.slots = o.fx.slots.map((t) => t || fxKeys.find((k) => !o.fx.slots.includes(k) && (o.fx.slots.push(k), true)));
+    o.fx.slots.length = 4;
+    o.fx.crush.bits = Math.min(16, Math.max(2, o.fx.crush.bits));
+    o.fx.crush.rate = Math.min(48000, Math.max(500, o.fx.crush.rate));
     fix(o, "voices", ENUMS.voices);
     o.osc.forEach((c) => { c.uni = Math.max(1, Math.min(8, Math.round(c.uni))); });
     o.pos = Math.min(1, Math.max(0, o.pos)); o.grain = Math.min(GRAIN_MAX, Math.max(0.01, o.grain)); o.bpm = Math.min(240, Math.max(40, o.bpm));
@@ -441,6 +455,8 @@
   const lfoHz = reads((x) => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " Hz", (t) => (only(t, "", "hz") ? [t.n] : []));
   const signed = reads((x) => (x > 0 ? "+" : "") + x, (t) => (only(t, "") ? [t.n] : []));
   const int = reads((x) => String(x), (t) => (only(t, "") ? [t.n] : []));
+  const dB = reads((x) => (x > 0.05 ? "+" : x < -0.05 ? "\u2212" : "") + Math.abs(x).toFixed(1) + " dB", (t) => (only(t, "", "db") ? [t.n] : []));
+  const bitsFmt = reads((x) => (Math.abs(x - Math.round(x)) < 0.05 ? Math.round(x) : x.toFixed(1)) + " bits", (t) => (only(t, "", "bits") ? [t.n] : []));
   const amtFmt = (dest) => reads((x) => {
     if (dest() === "pitch") { const st = x * 12; return (st > 0 ? "+" : st < 0 ? "\u2212" : "") + (Math.abs(st) < 1 ? Math.round(Math.abs(st) * 100) + "\u00a2" : Math.abs(st).toFixed(1) + " st"); }
     if (dest() === "cutoff") { const oc = x * 6; if (Math.abs(oc) < 0.005) return "0 oct"; return (oc > 0 ? "+" : "\u2212") + Math.abs(oc).toFixed(Math.abs(oc) < 1 ? 2 : 1) + " oct"; }
@@ -458,7 +474,7 @@
   // own units: "800", "800 Hz" or "0.8k" on Cutoff, "250", "250 ms" or "1.5 s" on a time,
   // "L30" on Pan. Enter or leaving the field sets it; Esc keeps the knob as it was.
   const TYPED = !!(HOST && HOST.typedValues);
-  const UNITS = { "": "", "%": "%", hz: "hz", k: "khz", khz: "khz", ms: "ms", s: "s", sec: "s", secs: "s", second: "s", seconds: "s",
+  const UNITS = { "": "", "%": "%", db: "db", bit: "bits", bits: "bits", hz: "hz", k: "khz", khz: "khz", ms: "ms", s: "s", sec: "s", secs: "s", second: "s", seconds: "s",
     "\u00a2": "c", c: "c", ct: "c", cent: "c", cents: "c", st: "st", semi: "st", semis: "st", semitone: "st", semitones: "st",
     oct: "oct", octave: "oct", octaves: "oct" };
   // "+1,5 kHz" -> { n: 1.5, unit: "khz", side: "" }; "L 30" -> { n: 30, unit: "", side: "l" }.
@@ -512,7 +528,13 @@
     input.addEventListener("blur", () => finish("blur"));
   }
   if (HOST) HOST.editValue = editValue;
-  if (HOST) HOST.redraw = () => scheduleDraw();   // something the pictures show moved (a macro on Warp)
+  if (HOST) HOST.redraw = () => scheduleDraw();
+  // The plugin's cards can be dragged into another order: the slots, as the sound goes through them.
+  if (HOST) HOST.moveFx = (slots) => {
+    if (!Array.isArray(slots) || slots.length !== 4 || [...slots].sort().join() !== [...P.fx.slots].sort().join() || slots.join() === P.fx.slots.join()) return false;
+    P.fx.slots = slots.slice(); build(); changed();
+    return true;
+  };   // something the pictures show moved (a macro on Warp)
 
   // ---- build -------------------------------------------------------------------------
   let onChange = null;
@@ -670,37 +692,69 @@
 
 
 
-    // Effects
-    const fxCard = (title, F, extra, knobs) => {
-      const head = document.createElement("div"); head.className = "picks";
-      const c0 = card("fx" + (F.on ? "" : " off"), title, head);
-      head.append(toggle("On", () => F.on, (v) => { F.on = v; c0[0].classList.toggle("off", !v); }, title + " on"), ...extra);
-      c0[1].append(...knobs);
-      return c0[0];
-    };
-    const Ds = P.fx.dist, C = P.fx.chorus, D = P.fx.delay, Rv = P.fx.reverb;
+    // Effects: four slots in the order the sound goes through them. Each card's title is a menu of
+    // the effects; choosing one already in another slot swaps the two. Each effect keeps its own
+    // settings, wherever it sits.
+    const fx = P.fx;
     // Distortion: soft clipping with a little asymmetry (so it growls rather than buzzes), then a
-    // tone control (a low-pass from 700 Hz to 18 kHz).
-    const distTone = (x) => 700 * Math.pow(18000 / 700, x);
-    fxBox.append(sc,
-      fxCard("Distortion", Ds, [], [
-        knob({ label: "Drive", min: 0, max: 1, def: 0.5, get: () => Ds.drive, set: (v) => { Ds.drive = v; }, fmt: pct }),
-        knob({ label: "Tone", min: 0, max: 1, def: 0.6, get: () => Ds.tone, set: (v) => { Ds.tone = v; }, fmt: reads((x) => hz(distTone(x)), (t, shown) => hz.read(t, shown).map((f) => (f > 0 ? Math.log(f / 700) / Math.log(18000 / 700) : NaN))) }),
-        knob({ label: "Mix", min: 0, max: 1, def: 1, get: () => Ds.mix, set: (v) => { Ds.mix = v; }, fmt: pct })]),
-      fxCard("Chorus", C, [], [
-        knob({ label: "Rate", min: 0.05, max: 5, log: true, def: 0.5, get: () => C.rate, set: (v) => { C.rate = v; }, fmt: lfoHz }),
-        knob({ label: "Depth", min: 0, max: 1, def: 0.5, get: () => C.depth, set: (v) => { C.depth = v; }, fmt: pct }),
-        knob({ label: "Mix", min: 0, max: 1, def: 0.5, get: () => C.mix, set: (v) => { C.mix = v; }, fmt: pct })]),
-      fxCard("Delay", D, [toggle("Sync", () => D.sync, (v) => { D.sync = v; build(); }, "Sync the delay to BPM"), toggle("Ping-pong", () => D.pingpong, (v) => { D.pingpong = v; }, "Bounce repeats left and right")], [
-        D.sync ? divKnob("Time", () => D.div, (v) => { D.div = v; }, "1/8D")
-          : knob({ label: "Time", min: 0.02, max: 2.4, log: true, def: 0.35, get: () => D.time, set: (v) => { D.time = v; }, fmt: sec }),
-        knob({ label: "Feedback", min: 0, max: 0.95, def: 0.35, get: () => D.fb, set: (v) => { D.fb = v; }, fmt: pct }),
-        knob({ label: "Mix", min: 0, max: 1, def: 0.25, get: () => D.mix, set: (v) => { D.mix = v; }, fmt: pct })]),
-      fxCard("Reverb", Rv, [], [
-        knob({ label: "Size", min: 0, max: 1, def: 0.6, get: () => Rv.size, set: (v) => { Rv.size = v; }, fmt: pct }),
-        knob({ label: "Damp", min: 0, max: 1, def: 0.4, get: () => Rv.damp, set: (v) => { Rv.damp = v; }, fmt: pct }),
-        knob({ label: "Mix", min: 0, max: 1, def: 0.25, get: () => Rv.mix, set: (v) => { Rv.mix = v; }, fmt: pct })]),
-    );
+    // tone control (a low-pass from 700 Hz to 18 kHz). Tape's Tone runs from 2.5 to 18 kHz.
+    const distTone = (x) => 700 * Math.pow(18000 / 700, x), tapeTone = (x) => 2500 * Math.pow(18000 / 2500, x);
+    const toneFmt = (f, lo) => reads((x) => hz(f(x)), (t, shown) => hz.read(t, shown).map((v) => (v > 0 ? Math.log(v / lo) / Math.log(18000 / lo) : NaN)));
+    const mixKnob = (F, def) => knob({ label: "Mix", min: 0, max: 1, def, get: () => F.mix, set: (v) => { F.mix = v; }, fmt: pct });
+    const FX_KNOBS = {
+      dist: (F) => [knob({ label: "Drive", min: 0, max: 1, def: 0.5, get: () => F.drive, set: (v) => { F.drive = v; }, fmt: pct }),
+        knob({ label: "Tone", min: 0, max: 1, def: 0.6, get: () => F.tone, set: (v) => { F.tone = v; }, fmt: toneFmt(distTone, 700) }), mixKnob(F, 1)],
+      chorus: (F) => [knob({ label: "Rate", min: 0.05, max: 5, log: true, def: 0.5, get: () => F.rate, set: (v) => { F.rate = v; }, fmt: lfoHz }),
+        knob({ label: "Depth", min: 0, max: 1, def: 0.5, get: () => F.depth, set: (v) => { F.depth = v; }, fmt: pct }), mixKnob(F, 0.5)],
+      delay: (F) => [F.sync ? divKnob("Time", () => F.div, (v) => { F.div = v; }, "1/8D")
+          : knob({ label: "Time", min: 0.02, max: 2.4, log: true, def: 0.35, get: () => F.time, set: (v) => { F.time = v; }, fmt: sec }),
+        knob({ label: "Feedback", min: 0, max: 0.95, def: 0.35, get: () => F.fb, set: (v) => { F.fb = v; }, fmt: pct }), mixKnob(F, 0.25)],
+      reverb: (F) => [knob({ label: "Size", min: 0, max: 1, def: 0.6, get: () => F.size, set: (v) => { F.size = v; }, fmt: pct }),
+        knob({ label: "Damp", min: 0, max: 1, def: 0.4, get: () => F.damp, set: (v) => { F.damp = v; }, fmt: pct }), mixKnob(F, 0.25)],
+      eq: (F) => [["Low", "low"], ["Mid", "mid"], ["High", "high"]].map(([label, key]) =>
+        knob({ label, min: -12, max: 12, def: 0, get: () => F[key], set: (v) => { F[key] = v; }, fmt: dB })),
+      phaser: (F) => [knob({ label: "Rate", min: 0.02, max: 5, log: true, def: 0.3, get: () => F.rate, set: (v) => { F.rate = v; }, fmt: lfoHz }),
+        knob({ label: "Color", min: 0, max: 1, def: 0.5, get: () => F.color, set: (v) => { F.color = v; }, fmt: pct }), mixKnob(F, 1)],
+      flanger: (F) => [knob({ label: "Rate", min: 0.02, max: 5, log: true, def: 0.15, get: () => F.rate, set: (v) => { F.rate = v; }, fmt: lfoHz }),
+        knob({ label: "Feedback", min: 0, max: 0.9, def: 0.5, get: () => F.fb, set: (v) => { F.fb = v; }, fmt: pct }), mixKnob(F, 1)],
+      crush: (F) => [knob({ label: "Bits", min: 2, max: 16, def: 8, get: () => F.bits, set: (v) => { F.bits = v; }, fmt: bitsFmt }),
+        knob({ label: "Rate", min: 500, max: 48000, log: true, def: 12000, get: () => F.rate, set: (v) => { F.rate = v; }, fmt: hz }), mixKnob(F, 1)],
+      tape: (F) => [knob({ label: "Wow", min: 0, max: 1, def: 0.3, get: () => F.wow, set: (v) => { F.wow = v; }, fmt: pct }),
+        knob({ label: "Drive", min: 0, max: 1, def: 0.3, get: () => F.drive, set: (v) => { F.drive = v; }, fmt: pct }),
+        knob({ label: "Tone", min: 0, max: 1, def: 0.6, get: () => F.tone, set: (v) => { F.tone = v; }, fmt: toneFmt(tapeTone, 2500) })],
+      comp: (F) => [knob({ label: "Amount", min: 0, max: 1, def: 0.5, get: () => F.amount, set: (v) => { F.amount = v; }, fmt: pct }),
+        knob({ label: "Release", min: 0.02, max: 1, log: true, def: 0.15, get: () => F.release, set: (v) => { F.release = v; }, fmt: sec }), mixKnob(F, 1)],
+    };
+    const FX_EXTRA = {
+      delay: (F) => [toggle("Sync", () => F.sync, (v) => { F.sync = v; build(); }, "Sync the delay to BPM"), toggle("Ping-pong", () => F.pingpong, (v) => { F.pingpong = v; }, "Bounce repeats left and right")],
+    };
+    const fxCard = (n) => {
+      const t = fx.slots[n], F = fx[t], name = FX_TYPES.find((d) => d[0] === t)[1];
+      const head = document.createElement("div"); head.className = "picks";
+      const [c, k] = card("fx" + (F.on ? "" : " off"), name, head);
+      c.dataset.fx = t; c.dataset.slot = String(n);
+      // The title is the slot's menu.
+      const h = c.querySelector("h3"), sel = document.createElement("select");
+      sel.className = "fx-type"; sel.setAttribute("aria-label", `Effect ${n + 1} of 4`);
+      FX_TYPES.forEach(([v, text]) => { const o = document.createElement("option"); o.value = v; o.textContent = text; sel.appendChild(o); });
+      sel.value = t;
+      sel.addEventListener("change", () => {
+        const to = sel.value, m = fx.slots.indexOf(to);
+        if (m >= 0) fx.slots[m] = t;   // already in another slot: the two swap
+        fx.slots[n] = to; fx[to].on = true;
+        build(); changed();
+        document.querySelector(`#syn-fx .syn-card.fx[data-slot="${n}"] .fx-type`)?.focus();
+      });
+      // (A transparent menu over the name, so the title is as wide as the name, not the longest choice.)
+      const pick = document.createElement("span"), face = document.createElement("span");
+      pick.className = "fx-pick"; face.className = "fx-name"; face.textContent = name; face.setAttribute("aria-hidden", "true");
+      pick.append(face, sel);
+      h.textContent = ""; h.append(pick);
+      head.append(toggle("On", () => F.on, (v) => { F.on = v; c.classList.toggle("off", !v); }, name + " on"), ...(FX_EXTRA[t] ? FX_EXTRA[t](F) : []));
+      k.append(...FX_KNOBS[t](F));
+      return c;
+    };
+    fxBox.append(sc, ...[0, 1, 2, 3].map(fxCard));
     metricLabels();
     scheduleDraw();
   }
@@ -1179,7 +1233,17 @@
     R.bpm = P.bpm;
     R.sub = { level: chance(0.3) ? rnd(0.2, 0.6) : 0, oct: pick([-1, -1, -2]) };
     R.noise = { level: chance(0.2) ? rnd(0.03, 0.15) : 0, color: rnd(0.2, 0.8) };
-    R.fx = {
+    // The effects: usually distortion and chorus before delay and reverb; now and then one or both
+    // of the first two slots hold another effect instead (time effects stay at the end).
+    const colour = ["eq", "phaser", "flanger", "crush", "tape", "comp"], firstTwo = ["dist", "chorus"];
+    for (let n = 0; n < 2; n++) if (chance(0.35)) { const t = pick(colour.filter((c) => !firstTwo.includes(c))); firstTwo[n] = t; }
+    R.fx = { ...R.fx, slots: [...firstTwo, "delay", "reverb"],
+      eq: { on: chance(0.6), low: rnd(-3, 5), mid: rnd(-4, 2), high: rnd(-3, 4) },
+      phaser: { on: chance(0.6), rate: rlog(0.08, 0.8), color: rnd(0.2, 0.8), mix: rnd(0.5, 1) },
+      flanger: { on: chance(0.6), rate: rlog(0.05, 0.5), fb: rnd(0.2, 0.75), mix: rnd(0.4, 1) },
+      crush: { on: chance(0.6), bits: rnd(5, 12), rate: Math.round(rlog(4000, 24000)), mix: rnd(0.3, 0.8) },
+      tape: { on: chance(0.6), wow: rnd(0.1, 0.6), drive: rnd(0.1, 0.6), tone: rnd(0.3, 0.8) },
+      comp: { on: chance(0.6), amount: rnd(0.2, 0.6), release: rlog(0.05, 0.4), mix: rnd(0.5, 1) },
       dist: { on: chance(0.2), drive: rnd(0.15, 0.7), tone: rnd(0.3, 0.8), mix: rnd(0.5, 1) },
       chorus: { on: chance(0.4), rate: rlog(0.2, 1.2), depth: rnd(0.3, 0.8), mix: rnd(0.25, 0.6) },
       delay: { on: chance(0.3), sync: true, div: pick(["1/8D", "1/8", "1/4", "1/4D", "1/16"]), time: 0.35, fb: rnd(0.2, 0.5), mix: rnd(0.12, 0.3), pingpong: chance(0.6) },

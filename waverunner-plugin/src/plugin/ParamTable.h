@@ -23,6 +23,10 @@ struct ParamDef {
     std::function<double(const Params&)> get;
     std::function<void(Params&, double)> set;
     std::function<juce::String(float)> text;   // value shown by the host
+    // Where it goes in the host's list: 0 before the macros, 1 just after them (the effect slots,
+    // where the effects order was), 2 at the end (Warp and the effects added since), so
+    // parameters added later don't move the ones before them.
+    int tier = 0;
 };
 
 class ParamTable {
@@ -50,17 +54,10 @@ private:
     std::vector<std::atomic<float>*> raw_;
 };
 
-// The order of the effects: one host parameter (after the macros), choosing one of the 24 orders
-// of distortion (0), chorus (1), delay (2) and reverb (3); choice 0 is the website's 0 1 2 3. It's
-// the plugin's own setting, kept with the project but out of the patch, like the macros.
-namespace fxorder {
-constexpr int kCount = 24;
-inline const char* kId = "fxOrder";
-std::array<int, 4> at(int index);
-int indexOf(const std::array<int, 4>& order);   // -1 if it isn't an order of 0..3
-const char* key(int effect);                    // "dist", "chorus", "delay", "reverb"
-void addParameter(juce::AudioProcessorValueTreeState::ParameterLayout& layout);
-}  // namespace fxorder
+// Projects saved before the effect slots had one "fxOrder" parameter instead: one of the 24 orders
+// of distortion (0), chorus (1), delay (2) and reverb (3), 0 1 2 3 first. This reads its saved
+// 0..1 value as the slots it means.
+std::array<FxType, 4> slotsFromOldOrder(double normalized);
 
 // Message thread: sets every parameter to the patch's values (and tells the host).
 void writeParams(juce::AudioProcessorValueTreeState& state, const Params& p);

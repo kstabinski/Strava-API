@@ -354,12 +354,80 @@
   // first with Depth, drifts with Rate and strengthens with Mix; Delay's echoes are spaced by Time
   // (or the synced note value, at 120 BPM), fade by Feedback and start at Mix, bouncing above and
   // below the line when Ping-pong is on; Reverb's tail lengthens with Size, falls faster with
-  // Damping and rises with Mix.
+  // Damping and rises with Mix. EQ and Phaser draw their response across 20 Hz to 20 kHz, Flanger its comb to 5 kHz
+  // (Phaser at the middle of its sweep, Flanger at 1 ms); Bitcrush steps a wave by its Bits and Rate;
+  // Tape wobbles and squashes one; Compressor draws level in against level out.
   const line = (pts) => pts.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join("");
   const N = 64, X = (i) => 2 + (40 * i) / (N - 1), clamp01 = (v) => Math.min(1, Math.max(0, +v || 0));
   const DIV_BEATS = (d) => { const m = /^1\/(\d+)([DT]?)$/.exec(d || ""); if (!m) return 0.5; return (4 / +m[1]) * (m[2] === "D" ? 1.5 : m[2] === "T" ? 2 / 3 : 1); };
+  // A response in dB from 20 Hz up (to 20 kHz unless said), from a function of the frequency giving [re, im].
+  const response = (H, top = 12, bottom = -24, hiHz = 20000, linear = false, n = 160) => {
+    const pts = Array.from({ length: n }, (_, i) => {
+      const [re, im] = H(linear ? 20 + ((hiHz - 20) * i) / (n - 1) : 20 * Math.pow(hiHz / 20, i / (n - 1))), db = 20 * Math.log10(Math.max(1e-6, Math.hypot(re, im)));
+      return [2 + (40 * i) / (n - 1), 16 - (Math.max(bottom, Math.min(top, db)) / Math.max(top, -bottom)) * 12];
+    });
+    return `<path class="fx-faint" d="M2 16H42"/><path d="${line(pts)}"/>`;
+  };
+  const cdiv = ([a, b], [c, d]) => { const q = c * c + d * d; return [(a * c + b * d) / q, (b * c - a * d) / q]; };
+  const cmul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
+  // Mixed as the engine does: dry plus Mix x half the way to the wet (wet = G), so 100% is half and half.
+  const halfWet = (G, mix) => [1 + mix * 0.5 * (G[0] - 1), mix * 0.5 * G[1]];
+  const eqBand = (kind, f0, gain, f) => {   // the engine's biquads (Engine.cpp eqCoeffs), at 48 kHz
+    const A = Math.pow(10, gain / 40), w = (2 * Math.PI * f0) / 48000, cs = Math.cos(w), sn = Math.sin(w);
+    let b0, b1, b2, a0, a1, a2;
+    if (kind === 1) { const al = sn / 1.4; b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
+    else {
+      const al = sn / Math.SQRT2, sq = 2 * Math.sqrt(A) * al, ap = A + 1, am = A - 1;
+      if (kind === 0) { b0 = A * (ap - am * cs + sq); b1 = 2 * A * (am - ap * cs); b2 = A * (ap - am * cs - sq); a0 = ap + am * cs + sq; a1 = -2 * (am + ap * cs); a2 = ap + am * cs - sq; }
+      else { b0 = A * (ap + am * cs + sq); b1 = -2 * A * (am + ap * cs); b2 = A * (ap + am * cs - sq); a0 = ap - am * cs + sq; a1 = 2 * (am - ap * cs); a2 = ap - am * cs - sq; }
+    }
+    const om = (2 * Math.PI * f) / 48000, z1 = [Math.cos(om), -Math.sin(om)], z2 = [Math.cos(2 * om), -Math.sin(2 * om)];
+    const num = [b0 + b1 * z1[0] + b2 * z2[0], b1 * z1[1] + b2 * z2[1]], den = [a0 + a1 * z1[0] + a2 * z2[0], a1 * z1[1] + a2 * z2[1]];
+    return cdiv(num, den);
+  };
   const FX_PICTURES = {
-    Distortion: (f) => {
+    eq: (f) => response((fr) => [[0, 120, +f.low || 0], [1, 1000, +f.mid || 0], [2, 6000, +f.high || 0]]
+      .reduce((h, [k, f0, g]) => (g ? cmul(h, eqBand(k, f0, g, fr)) : h), [1, 0])),
+    phaser: (f) => response((fr) => {
+      // Six allpasses at the middle of the sweep (about 775 Hz), fed back by Color.
+      const fc = 150 * Math.pow(2, 2.35), t = Math.tan((Math.PI * fc) / 48000), a = (t - 1) / (t + 1), om = (2 * Math.PI * fr) / 48000;
+      const z = [Math.cos(om), -Math.sin(om)], one = cdiv([a + z[0], z[1]], [1 + a * z[0], a * z[1]]);
+      let A = [1, 0];
+      for (let k = 0; k < 6; k++) A = cmul(A, one);
+      const fb = clamp01(f.color) * 0.85;
+      return halfWet(cdiv(A, [1 - fb * A[0], -fb * A[1]]), clamp01(f.mix));
+    }),
+    flanger: (f) => response((fr) => {
+      const om = 2 * Math.PI * fr * 0.001, E = [Math.cos(om), -Math.sin(om)], fb = Math.min(0.9, Math.max(0, +f.fb || 0));   // 2.2 ms
+      return halfWet(cdiv(E, [1 - fb * E[0], -fb * E[1]]), clamp01(f.mix));
+    }, 12, -24, 5000, true),   // (a 1 ms delay, to 5 kHz on an even scale: a comb of five teeth)
+    crush: (f) => {
+      // One cycle of a 440 Hz sine, held at the Rate and rounded to the Bits.
+      const holds = Math.max(1, (+f.rate || 12000) / 440), lv = Math.pow(2, (+f.bits || 8) - 1), mix = clamp01(f.mix);
+      const at = (u) => { const h = Math.floor(u * holds) / holds, s = Math.sin(2 * Math.PI * h) * 0.9; return Math.floor(s * lv + 0.5) / lv; };
+      const dry = [], out = [];
+      for (let i = 0; i <= 2 * N; i++) { const u = i / (2 * N), x = Math.sin(2 * Math.PI * u) * 0.9; dry.push([2 + 40 * u, 16 - 12 * x]); out.push([2 + 40 * u, 16 - 12 * (x + mix * (at(u) - x))]); }
+      return `<path class="fx-faint" d="${line(dry)}"/><path d="${line(out)}"/>`;
+    },
+    tape: (f) => {
+      // Two cycles, squashed by Drive (as the engine's tanh, made up) and wobbled in time by Wow.
+      const g = 1 + 3 * clamp01(f.drive), mk = (1 + 0.5 * clamp01(f.drive)) / g, w = clamp01(f.wow);
+      const pts = Array.from({ length: N }, (_, i) => { const u = i / (N - 1), ph = 2 * u + w * 0.18 * Math.sin(2 * Math.PI * u * 1.5); return [X(i), 16 - 12 * Math.tanh(0.95 * Math.sin(2 * Math.PI * ph) * g) * mk]; });
+      const dry = Array.from({ length: N }, (_, i) => [X(i), 16 - 12 * 0.95 * Math.sin((4 * Math.PI * i) / (N - 1))]);
+      return `<path class="fx-faint" d="${line(dry)}"/><path d="${line(pts)}" style="opacity:${(0.45 + 0.55 * clamp01(f.tone)).toFixed(2)}"/>`;
+    },
+    comp: (f) => {
+      // Level in (-48 to 0 dB, across) against level out (up): 1:1 below the threshold, 4:1 above,
+      // with the makeup; Mix blends it with the dry line.
+      const thr = -40 * clamp01(f.amount), make = Math.max(0, -10 - thr) * 0.75, mix = clamp01(f.mix);
+      const y = (db) => 28 - ((Math.max(-48, Math.min(6, db)) + 48) / 54) * 24;
+      const pts = Array.from({ length: N }, (_, i) => {
+        const x = -48 + (48 * i) / (N - 1), wet = (x > thr ? thr + (x - thr) / 4 : x) + make;
+        return [X(i), y(20 * Math.log10((1 - mix) * Math.pow(10, x / 20) + mix * Math.pow(10, wet / 20)))];
+      });
+      return `<path class="fx-faint" d="M2 ${y(-48).toFixed(1)}L42 ${y(0).toFixed(1)}"/><path d="${line(pts)}"/>`;
+    },
+    dist: (f) => {
       // The engine's own distortion (src/core/Engine.cpp effects()), run on a 220 Hz sine at a
       // typical level for a few cycles and drawn once it has settled: the drive into a tanh with a
       // small bias (0.15 x Drive, so it growls; the bottom clips a little later than the top), level
@@ -378,13 +446,13 @@
       const pts = (v) => Array.from({ length: N }, (_, i) => { const j = Math.round((i / (N - 1)) * (per - 1)); return [X(i), 16 - (v[j] / peak) * 12]; });
       return `<path class="fx-faint" d="${line(pts(dry))}"/><path d="${line(pts(out))}"/>`;
     },
-    Chorus: (f) => {
+    chorus: (f) => {
       const ph = 0.25 + clamp01(f.depth) * 1.6, drift = 1 + Math.log(Math.max(0.05, +f.rate || 0.5) / 0.05) / Math.log(100) * 0.35, mix = clamp01(f.mix);
       const a = Array.from({ length: N }, (_, i) => [X(i), 16 - 11 * Math.sin((2 * Math.PI * i) / (N - 1))]);
       const b = Array.from({ length: N }, (_, i) => [X(i), 16 - 11 * Math.sin((2 * Math.PI * i * drift) / (N - 1) + ph)]);
       return `<path class="fx-faint" d="${line(a)}"/><path d="${line(b)}" style="opacity:${(0.3 + 0.7 * mix).toFixed(2)}"/><path d="${line(a)}" style="opacity:.55"/>`;
     },
-    Delay: (f) => {
+    delay: (f) => {
       const sec = f.sync ? DIV_BEATS(f.div) * 0.5 : Math.max(0.02, +f.time || 0.35);
       const gap = 3 + 11 * clamp01(Math.log(sec / 0.02) / Math.log(2.4 / 0.02)), fb = Math.min(0.95, Math.max(0, +f.fb || 0)), mix = clamp01(f.mix);
       const pp = !!f.pingpong, mid = pp ? 16 : 28, full = pp ? 12 : 23;
@@ -396,36 +464,31 @@
       }
       return d + `<path class="fx-faint" d="M2 ${mid}H42"/>`;
     },
-    Reverb: (f) => {
+    reverb: (f) => {
       const len = 8 + clamp01(f.size) * 30, fall = 1.6 + clamp01(f.damp) * 4, top = 3 + clamp01(f.mix) * 17;
       let tail = "";
       for (let x = 7; x <= Math.min(42, 6 + len); x += 2) tail += `M${x} 28V${(28 - top * Math.exp((-fall * (x - 7)) / len)).toFixed(1)}`;
       return `<path d="M4 28V5"/>${tail ? `<path class="fx-faint" d="${tail}"/>` : ""}<path class="fx-faint" d="M2 28H42"/>`;
     },
   };
-  const FX_KEYS = { Distortion: "dist", Chorus: "chorus", Delay: "delay", Reverb: "reverb" };
 
   // ---- the effects' order: drag a card by its header (or Alt+Left/Right) --------------------------
-  // The plugin runs the effects in this order (its own setting, saved with the project). Cards are
-  // placed with CSS order; the chevrons between them follow.
-  let fxOrder = ["dist", "chorus", "delay", "reverb"];
+  // The cards are the patch's four slots, in the order the sound goes through them. While a card is
+  // dragged the others make room (CSS order); letting go sets the slots in the patch (the website's
+  // hook rebuilds the cards in that order). The chevrons between them follow.
   const fxCards = () => [...document.querySelectorAll("#syn-fx > .syn-card.fx[data-fx]")];
+  let fxOrder = [];
   function placeFx() {
-    fxCards().forEach((c) => { const slot = fxOrder.indexOf(FX_KEYS[c.dataset.fx]); c.style.order = String(slot); c.dataset.slot = String(slot); });
+    fxCards().forEach((c) => { const place = fxOrder.indexOf(c.dataset.fx); c.style.order = String(place); c.dataset.place = String(place); });
   }
-  function setFxOrder(order, tell) {
-    if (!Array.isArray(order) || order.length !== 4 || [...order].sort().join() !== "chorus,delay,dist,reverb") return;
-    const changed = order.join() !== fxOrder.join();
-    fxOrder = order.slice();
-    placeFx();
-    if (tell && changed) toPlugin({ type: "fxOrder", order: fxOrder });
-  }
+  const slotsNow = () => fxCards().sort((a, b) => +a.dataset.slot - +b.dataset.slot).map((c) => c.dataset.fx);
   let fxDrag = null, swallowClick = false;
   document.addEventListener("pointerdown", (e) => {
     const head = e.target.closest && e.target.closest("#syn-fx > .syn-card.fx > .card-head");
-    if (!head || e.target.closest("button, select, input")) return;   // the switches still just switch
+    if (!head || e.target.closest("button, select, input")) return;   // the switches still just switch, the menu opens
     const card = head.parentElement;
     fxDrag = { card, x: e.clientX, id: e.pointerId, moving: false };
+    fxOrder = slotsNow();
   });
   document.addEventListener("pointermove", (e) => {
     if (!fxDrag || e.pointerId !== fxDrag.id) return;
@@ -438,11 +501,11 @@
       document.body.classList.add("reordering");
     }
     // Where the pointer is among the other cards decides the slot; the card follows the pointer.
-    const key = FX_KEYS[fxDrag.card.dataset.fx];
-    const others = fxCards().filter((c) => c !== fxDrag.card).sort((a, b) => +a.dataset.slot - +b.dataset.slot);
+    const key = fxDrag.card.dataset.fx;
+    const others = fxCards().filter((c) => c !== fxDrag.card).sort((a, b) => fxOrder.indexOf(a.dataset.fx) - fxOrder.indexOf(b.dataset.fx));
     let slot = others.findIndex((c) => { const r = c.getBoundingClientRect(); return e.clientX < r.left + r.width / 2; });
     if (slot < 0) slot = others.length;
-    const order = others.map((c) => FX_KEYS[c.dataset.fx]);
+    const order = others.map((c) => c.dataset.fx);
     order.splice(slot, 0, key);
     if (order.join() !== fxOrder.join()) { fxOrder = order; placeFx(); }
     fxDrag.card.style.transform = "";
@@ -457,7 +520,7 @@
       document.body.classList.remove("reordering");
       swallowClick = true;
       setTimeout(() => { swallowClick = false; }, 0);
-      toPlugin({ type: "fxOrder", order: fxOrder });
+      if (!(host.moveFx && host.moveFx(fxOrder))) { fxOrder = slotsNow(); placeFx(); }
     }
     fxDrag = null;
   };
@@ -469,10 +532,14 @@
     const card = document.activeElement && document.activeElement.closest && document.activeElement.closest("#syn-fx > .syn-card.fx[data-fx]");
     if (!card) return;
     e.preventDefault(); e.stopPropagation();
-    const key = FX_KEYS[card.dataset.fx], i = fxOrder.indexOf(key), j = i + (e.key === "ArrowLeft" ? -1 : 1);
+    const order = slotsNow(), key = card.dataset.fx, i = order.indexOf(key), j = i + (e.key === "ArrowLeft" ? -1 : 1);
     if (j < 0 || j > 3) return;
-    const order = fxOrder.slice(); order.splice(i, 1); order.splice(j, 0, key);
-    setFxOrder(order, true);
+    const onMenu = document.activeElement.classList.contains("fx-type");
+    order.splice(i, 1); order.splice(j, 0, key);
+    if (host.moveFx && host.moveFx(order)) {
+      // Back to the same control on the rebuilt card (its switch is restyled a moment after it's built).
+      setTimeout(() => document.querySelector(`#syn-fx > .syn-card.fx[data-fx="${key}"]`)?.querySelector(onMenu ? ".fx-type" : ".fx-pow")?.focus(), 0);
+    }
   }, true);
   let picsQueued = false;
   function drawFxPictures() {
@@ -480,7 +547,7 @@
     const fx = lastPatch && lastPatch.fx;
     if (!fx) return;
     document.querySelectorAll("#syn-fx > .syn-card.fx[data-fx]").forEach((c) => {
-      const svg = c.querySelector(".fx-pic"), draw = FX_PICTURES[c.dataset.fx], f = fx[FX_KEYS[c.dataset.fx]];
+      const svg = c.querySelector(".fx-pic"), draw = FX_PICTURES[c.dataset.fx], f = fx[c.dataset.fx];
       if (svg && draw && f) svg.innerHTML = draw(f);
     });
   }
@@ -550,16 +617,15 @@
     // knobs. (Chevrons between the cards, in plugin.css, show the chain.)
     document.querySelectorAll("#syn-fx > .syn-card.fx").forEach((c) => {
       const head = c.querySelector(".card-head"), h = head && head.querySelector("h3"), on = head && head.querySelector(".picks .tog");
-      if (!h || !on || c.dataset.fx) return;
-      c.dataset.fx = h.textContent.trim();
+      if (!h || !on || c.dataset.hosted) return;
+      c.dataset.hosted = "1";
+      c.dataset.place = c.dataset.slot;   // where it shows (while a card is dragged, the others make room)
       on.classList.add("fx-pow");
       h.before(on);
-      h.addEventListener("click", () => on.click());
       head.title = "Drag to change the order of the effects (or Alt+Left/Right)";
       if (FX_PICTURES[c.dataset.fx]) c.querySelector(".knobs").insertAdjacentHTML("afterbegin", `<svg class="fx-pic" viewBox="0 0 44 32" aria-hidden="true"></svg>`);
     });
     queuePictures();
-    placeFx();
     // The envelopes and LFO shapes stretch to their card's width: the dot is scaled back to a circle.
     const stretch = (sel, vw, vh) => document.querySelectorAll(sel).forEach((g) => {
       g.setAttribute("preserveAspectRatio", "none");
@@ -595,6 +661,13 @@
         dial.removeAttribute("aria-labelledby");
         dial.setAttribute("aria-label", `${title}: ${full === "Vel" ? "velocity" : full.toLowerCase()}`);
       });
+    });
+    // The compressor's Amount reads Amt too (beside Release it wouldn't fit), its full name kept.
+    document.querySelectorAll('#synth .syn-card.fx[data-fx="comp"] .knob').forEach((k) => {
+      const lab = k.querySelector(".k-label"), dial = k.querySelector(".k-dial");
+      if (!lab || !dial || lab.textContent.trim() !== "Amount") return;
+      lab.dataset.full = "Amount"; lab.textContent = "Amt";
+      dial.removeAttribute("aria-labelledby"); dial.setAttribute("aria-label", "Compressor: amount");
     });
     // The LFO shape and target menus, in labeled groups: shapes as Basic shapes, Run waves (in
     // the cards' order) and Metrics; targets as Synth and Macros, after Off.
@@ -714,7 +787,6 @@
       presetMacros.mapIs(m.map, names);
       if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(m.map); if (names) window.WaverunnerMacros.names(names); }
     }
-    else if (m.type === "fxOrder") setFxOrder(m.order, false);
     else if (m.type === "presetImported") {
       try { presetFiles[m.name] = JSON.parse(m.preset); } catch (e) { return; }
       if (host.refreshPresets) host.refreshPresets("u:" + m.name);
@@ -806,14 +878,21 @@
       if (!p) return NONE;
       const on = (p.osc || []).map((o, i) => (o && o.on ? i + 1 : 0)).filter(Boolean);
       const lfoOn = (dest) => (p.lfo || []).map((l, i) => (l && l.dest === dest ? i + 1 : 0)).filter(Boolean);
-      const fx = p.fx || {};
+      const fx = p.fx || {}, slots = Array.isArray(fx.slots) ? fx.slots : ["dist", "chorus", "delay", "reverb"];
+      const live = (t) => slots.includes(t) && fx[t] && fx[t].on;   // an effect in a slot, switched on
       const RECIPES = [
         ["Bloom", { cutoff: 0.25, env2Amt: 0.12, drive: 0.2 }],
         ["Dark", { cutoff: -0.3, res: 0.1 }],
-        ["Space", { reverbMix: 0.35, reverbSize: 0.25 }, fx.reverb && fx.reverb.on],
-        ["Echo", { delayMix: 0.3, delayFb: 0.25 }, fx.delay && fx.delay.on],
-        ["Grit", { distDrive: 0.4, distMix: 0.35, drive: 0.25 }, fx.dist && fx.dist.on],
-        ["Chorus", { chorusMix: 0.35, chorusDepth: 0.3 }, fx.chorus && fx.chorus.on],
+        ["Space", { reverbMix: 0.35, reverbSize: 0.25 }, live("reverb")],
+        ["Echo", { delayMix: 0.3, delayFb: 0.25 }, live("delay")],
+        ["Grit", { distDrive: 0.4, distMix: 0.35, drive: 0.25 }, live("dist")],
+        ["Chorus", { chorusMix: 0.35, chorusDepth: 0.3 }, live("chorus")],
+        ["Swirl", { phaserMix: 0.3, phaserColor: 0.3 }, live("phaser")],
+        ["Jet", { flangerFb: 0.3, flangerMix: 0.3 }, live("flanger")],
+        ["Crunch", { crushBits: -0.25, crushMix: 0.3 }, live("crush")],
+        ["Worn", { tapeWow: 0.35, tapeTone: -0.25 }, live("tape")],
+        ["Squash", { compAmount: 0.35 }, live("comp")],
+        ["Tilt", { eqLow: -0.2, eqHigh: 0.2 }, live("eq")],
         ["Drift", Object.assign({ analog: 0.5 }, ...on.slice(0, 3).map((k) => ({ [`osc${k}Detune`]: 0.2 })))],
         ["Width", Object.assign({}, ...on.slice(0, 3).map((k) => ({ [`osc${k}Width`]: 0.4 }))), on.length > 0],
         ["Travel", { pos: 0.35 }],

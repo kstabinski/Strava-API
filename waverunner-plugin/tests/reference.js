@@ -133,6 +133,18 @@ custom("warped oscillator waves as LFOs (mirror, quantize, sync, bend)", "hiei",
 custom("LFOs over the activity's length (one free, one key-synced)", "cherry-blossom", {
   lfo: [{ shape: "m:hr", sync: true, div: "Activity", dest: "cutoff", amt: 0.6 }, { shape: "w4", sync: true, div: "Activity", dest: "pitch", amt: 0.05, retrig: true },
     { shape: "saw", sync: true, div: "1/8", dest: "pan", amt: 0.5 }, {}], osc: [{ on: true }, {}, {}, { on: true, level: 0.4 }, {}, {}] }, phrase);
+custom("effects: EQ, phaser, flanger, bitcrush (then reordered mid-phrase)", "philly", {
+  osc: [{}, {}, { on: true, level: 0.5 }, {}, {}, {}],
+  fx: { slots: ["eq", "phaser", "flanger", "crush"], eq: { on: true, low: 6, mid: -4.5, high: 9 }, phaser: { on: true, rate: 0.8, color: 0.7, mix: 1 },
+    flanger: { on: true, rate: 0.35, fb: 0.6, mix: 0.8 }, crush: { on: true, bits: 5.5, rate: 7000, mix: 0.7 } } },
+  [...phrase, { block: 200, type: "params", patch: { fx: { slots: ["crush", "flanger", "eq", "phaser"] } } }]);
+custom("effects: tape and compressor before delay and reverb", "eugene", {
+  fx: { slots: ["tape", "comp", "delay", "reverb"], tape: { on: true, wow: 0.8, drive: 0.7, tone: 0.3 }, comp: { on: true, amount: 0.8, release: 0.08, mix: 0.75 },
+    delay: { on: true, mix: 0.3 }, reverb: { on: true, mix: 0.3 } } }, phrase);
+custom("effects: reverb first, distortion last", "cherry-blossom", {
+  fx: { slots: ["reverb", "chorus", "delay", "dist"], reverb: { on: true, size: 0.8, mix: 0.4 }, chorus: { on: true }, dist: { on: true, drive: 0.8, mix: 0.7 } } }, phrase);
+custom("effects: a type in two slots runs once; EQ cuts, bitcrush at full rate", "hiei", {
+  fx: { slots: ["eq", "eq", "crush", "comp"], eq: { on: true, low: -12, mid: 12, high: -7 }, crush: { on: true, bits: 12, rate: 48000, mix: 1 }, comp: { on: true, amount: 0.3, release: 0.6, mix: 1 } } }, phrase);
 custom("power and grade as LFOs", "eugene", {
   lfo: [{ shape: "m:pwr", rate: 1.2, dest: "cutoff", amt: 0.35 }, { shape: "m:grade", rate: 0.8, dest: "pos", amt: 0.3, retrig: true }, {}, {}],
   osc: [{ on: true }, { on: true, level: 0.4 }, {}, {}, {}, {}] }, phrase);
