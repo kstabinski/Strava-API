@@ -417,6 +417,20 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 .k-mod { fill: none; stroke: var(--macro); stroke-width: 2; stroke-linecap: round; opacity: .9; }
 .k-moddot { fill: var(--macro); }
 /* The LFOs' and mod envelope's reach on Position, Cutoff and Resonance: an outer cream arc and dot. */
+/* What drives a knob, outside assign mode: M1 (a macro), L2 (an LFO), E1 (a mod envelope). */
+.knob.driven { position: relative; }
+.k-by { position: absolute; top: -5px; right: -3px; display: flex; gap: 1px; pointer-events: none;
+  font: 600 9px/12px var(--mono); letter-spacing: 0; }
+.k-by > span { padding: 0 2px; border-radius: 3px; background: var(--bg, #14110f); }
+.k-by-macro { color: var(--macro); }
+.k-by-src { color: var(--ink); }
+main.assigning .k-by { display: none; }
+/* A macro's knobs, while the pointer rests on the macro. */
+.knob.lit .k-dial { border-radius: 50%; box-shadow: 0 0 0 2px var(--macro); }
+.knob.lit .k-mod { stroke-width: 3; opacity: 1; }
+.knob.lit .k-by-macro { color: #08191c; background: var(--macro); }
+.tip-by { display: block; margin-top: 4px; color: var(--macro); }
+.tip-by[hidden] { display: none; }
 .k-src { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linecap: round; opacity: .7; }
 .k-srcdot { fill: var(--ink); }
 main.assigning .k-dial[data-param] { box-shadow: 0 0 0 2px color-mix(in oklab, var(--macro) 45%, transparent); }

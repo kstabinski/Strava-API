@@ -10,6 +10,10 @@
        removes it, and Esc or Assign again finishes. Knobs keep their own settings meanwhile.
      - A knob a macro drives shows the macro's reach as a thin arc outside its own, and a dot
        where the macros have taken it right now.
+     - Outside assign mode, a knob that something drives says what, in a small tag by its dial
+       (M1 for Macro 1, L2 for LFO 2, E1 for Mod envelope 1), and its tooltip spells it out with
+       the amounts. Resting the pointer on a macro (or moving to it with the keyboard) lights up
+       the knobs it drives.
 
    To know which parameter a knob is, it's found by its card and its label (knobId below); the
    page test checks every parameter a macro can drive is found exactly once. */
@@ -112,7 +116,54 @@
     const t = A0 + SPAN * (assigning >= 0 ? clamp(n0 + a[assigning], 0, 1) : at);
     dot.setAttribute("cx", (24 + 23 * Math.cos(t)).toFixed(2)); dot.setAttribute("cy", (24 + 23 * Math.sin(t)).toFixed(2));
   }
-  function redrawAll() { document.querySelectorAll(".k-dial[data-param], .k-dial.modded").forEach(redraw); updateCounts(); }
+  function redrawAll() { document.querySelectorAll(".k-dial[data-param], .k-dial.modded").forEach(redraw); updateCounts(); updateTags(); }
+
+  // ---- what drives a knob ----------------------------------------------------------------------
+  const pct = (x) => Math.round(Math.abs(x) * 100) + "%";
+  const signed = (x) => (x > 0 ? "+" : "\u2212") + pct(x);
+  // Everything driving the parameter id: the macros (by their amounts), the LFOs (either way by
+  // theirs) and the mod envelopes (one way), each with a short tag and a phrase for the tooltip.
+  function drivers(id) {
+    const out = [], a = amounts[id];
+    if (a) for (let m = 0; m < COUNT; m++) if (a[m]) out.push({ kind: "macro", tag: "M" + (m + 1), text: `Macro ${m + 1} (${signed(a[m])})` });
+    if (srcPatch && PER_UNIT[id] !== undefined) {
+      (srcPatch.lfo || []).forEach((L, i) => { if (L && L.dest === id && L.amt) out.push({ kind: "src", tag: "L" + (i + 1), text: `LFO ${i + 1} (\u00b1${pct(L.amt * PER_UNIT[id])})` }); });
+      [srcPatch.env2, srcPatch.env3].forEach((E, i) => { if (E && E.dest === id && E.amt) out.push({ kind: "src", tag: "E" + (i + 1), text: `Mod envelope ${i + 1} (${signed(E.amt * PER_UNIT[id])})` }); });
+    }
+    return out;
+  }
+  const list = (xs) => (xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1]);
+  // "Driven by Macro 1 (+35%) and LFO 2 (±40%)." for the tooltip and screen readers; "" if nothing.
+  function drivenBy(id) { const d = id ? drivers(id) : []; return d.length ? `Driven by ${list(d.map((x) => x.text))}.` : ""; }
+  function updateTags() {
+    document.querySelectorAll("#synth .knob, #master-slot .knob").forEach((k) => {
+      if (k.classList.contains("macro")) return;
+      const dial = k.querySelector(".k-dial"), id = dial && dial.dataset.param, d = id ? drivers(id) : [];
+      const key = d.map((x) => x.text).join(" ");
+      let tag = k.querySelector(".k-by");
+      if ((tag ? tag.dataset.key : "") === key) return;
+      if (!d.length) { tag.remove(); k.classList.remove("driven"); }
+      else {
+        if (!tag) { tag = document.createElement("span"); tag.className = "k-by"; tag.setAttribute("aria-hidden", "true"); k.appendChild(tag); }
+        tag.dataset.key = key;
+        tag.replaceChildren(...d.map((x) => { const s = document.createElement("span"); s.className = "k-by-" + x.kind; s.textContent = x.tag; return s; }));
+        k.classList.add("driven");
+      }
+      // Screen readers hear it with the knob's description.
+      const tips = window.WaverunnerTips, base = (tips && dial.dataset.tip && tips.TIPS[dial.dataset.tip]) || "";
+      const desc = [base, drivenBy(id)].filter(Boolean).join(" ");
+      if (desc) dial.setAttribute("aria-description", desc); else dial.removeAttribute("aria-description");
+    });
+  }
+  // A macro's knobs light up while the pointer rests on the macro, or it has the keyboard focus.
+  let lit = -1;
+  function light(m) {
+    if (m === lit) return;
+    lit = m;
+    document.querySelectorAll(".knob.lit").forEach((k) => k.classList.remove("lit"));
+    if (m < 0) return;
+    for (const [id, a] of Object.entries(amounts)) if (a[m]) document.querySelectorAll(`.k-dial[data-param="${id}"]`).forEach((d) => d.closest(".knob")?.classList.add("lit"));
+  }
 
   // ---- the LFOs and the mod envelope on Position, Cutoff and Resonance -------------------------
   // Their reach is a second, outer cream arc (the macros' is the cyan one inside it), and a dot
@@ -199,6 +250,10 @@
       else if (e.key === "Home" || e.key === "End") { put(e.key === "End" ? 1 : 0); e.preventDefault(); e.stopPropagation(); }
       else if (e.key === "Enter") { typeIn(); e.preventDefault(); e.stopPropagation(); }
     });
+    wrap.addEventListener("pointerenter", () => { if (assigning < 0) light(m); });
+    wrap.addEventListener("pointerleave", () => light(-1));
+    wrap.addEventListener("focusin", () => { if (assigning < 0) light(m); });
+    wrap.addEventListener("focusout", () => light(-1));
     knobs.push({ wrap, dial, show, assign, count, dragging: () => !!drag });
     show();
   }
@@ -215,6 +270,7 @@
   function setAssigning(m) {
     if (assigning >= 0) document.querySelectorAll(".k-dial[data-param]").forEach((d) => d.closest(".knob")?.refresh?.());
     assigning = m;
+    light(-1);
     const main = document.querySelector("main");
     main.classList.toggle("assigning", m >= 0);
     knobs.forEach((k, i) => { k.assign.setAttribute("aria-pressed", String(i === m)); k.wrap.classList.toggle("active", i === m); });
@@ -297,7 +353,8 @@
     mount(where) { if (card.parentElement !== where) where.appendChild(card); },
     map() { mapKnobs(); drawSources(); },
     // The patch (for the LFOs' and the mod envelope's targets and amounts) and the engine's state.
-    live(patch, state) { if (patch) srcPatch = patch; if (state) srcState = state; drawSources(); },
+    live(patch, state) { if (patch) srcPatch = patch; if (state) srcState = state; drawSources(); if (patch) updateTags(); },
+    drivenBy,
     info(t) { targets = t || {}; mapKnobs(); },
     assignments(json) {
       amounts = {};

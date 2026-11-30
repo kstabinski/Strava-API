@@ -156,7 +156,9 @@
         if (text) { el.dataset.tip = key; el.removeAttribute("title"); } else delete el.dataset.tip;
       }
       const dial = k.querySelector(".k-dial");
-      if (dial) { if (text) dial.setAttribute("aria-description", text); else dial.removeAttribute("aria-description"); }
+      const by = dial && window.WaverunnerMacros && window.WaverunnerMacros.drivenBy ? window.WaverunnerMacros.drivenBy(dial.dataset.param) : "";
+      const desc = [text, by].filter(Boolean).join(" ");
+      if (dial) { if (desc) dial.setAttribute("aria-description", desc); else dial.removeAttribute("aria-description"); }
     });
     document.querySelectorAll("#synth select, #synth .syn-card button.tog, #synth .osc button.pow").forEach((el) => {
       const key = controlKey(el), text = key && textOf(key, el);
@@ -168,7 +170,7 @@
   // ---- the tooltip ------------------------------------------------------------------------------
   const tip = document.createElement("div");
   tip.className = "tip"; tip.id = "tip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
-  tip.innerHTML = '<b class="tip-name"></b><span class="tip-text"></span>';
+  tip.innerHTML = '<b class="tip-name"></b><span class="tip-text"></span><span class="tip-by"></span>';
   let timer = 0, shownAt = 0, current = null;
   const quiet = () => {
     const main = document.querySelector("main");
@@ -181,6 +183,10 @@
     if (tip.parentElement !== main) main.appendChild(tip);
     tip.querySelector(".tip-name").textContent = titleOf(key, el);
     tip.querySelector(".tip-text").textContent = text;
+    // What drives it (a macro, an LFO, a mod envelope), from macros.js.
+    const M = window.WaverunnerMacros, id = el.closest(".knob")?.querySelector(".k-dial")?.dataset.param;
+    const by = tip.querySelector(".tip-by");
+    by.textContent = M && M.drivenBy && id ? M.drivenBy(id) : ""; by.hidden = !by.textContent;
     // The window is scaled to fit (host.js): place it in the synth's own pixels.
     const anchor = el.closest(".knob")?.querySelector(".k-dial") || el;
     const m = main.getBoundingClientRect(), scale = m.width / main.offsetWidth || 1, r = anchor.getBoundingClientRect();

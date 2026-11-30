@@ -339,6 +339,30 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.textContent(".knob.macro >> nth=0 >> .m-count") === "1" && await page.textContent(".knob.macro >> nth=1 >> .m-count") === ""
         && /drives 1 knob\)/.test(await page.getAttribute(".knob.macro >> nth=0 >> .m-assign", "title")), "each macro shows how many knobs it drives");
   check(await page.$('.k-dial[data-param="res"] .k-moddot') && !(await page.$('.k-dial[data-param="cutoff"] .k-mod')), "the plugin's assignments show on the knobs");
+  // What drives a knob, outside assign mode: a tag by its dial, its tooltip and its description.
+  const byOf = (id) => page.evaluate((id) => { const d = document.querySelector(`.k-dial[data-param="${id}"]`), k = d.closest(".knob"), t = k.querySelector(".k-by");
+    return { tag: t ? [...t.children].map((c) => c.textContent).join(" ") : "", shown: !!t && getComputedStyle(t).display !== "none", desc: d.getAttribute("aria-description") || "", lit: k.classList.contains("lit") }; }, id);
+  let by = await byOf("res");
+  check(by.tag === "M1 M3" && by.shown && by.desc.endsWith("Driven by Macro 1 (+50%) and Macro 3 (\u221220%)."), "a knob a macro drives says which, by its dial and in its description (" + by.tag + ")");
+  check((await byOf("drive")).tag === "" && (await byOf("cutoff")).tag === "E1", "a knob nothing drives has no tag (Cutoff: E1, the test patch's Mod envelope 1)");
+  await page.hover('.k-dial[data-param="res"]'); await page.waitForTimeout(700);
+  check(/Driven by Macro 1 \(\+50%\) and Macro 3/.test(await page.textContent("#tip .tip-by")) && await page.isVisible("#tip .tip-by"), "and its tooltip says so too");
+  await page.hover("#macro-1");
+  check((await byOf("res")).lit && !(await byOf("cutoff")).lit, "resting on Macro 1 lights up the knobs it drives");
+  await page.hover("#macro-2");
+  check(!(await byOf("res")).lit, "and Macro 2 (which drives nothing) doesn't");
+  await page.mouse.move(5, 890);
+  await page.click(".knob.macro >> nth=0 >> .m-assign");
+  check(!(await byOf("res")).shown, "assign mode hides the tags (it shows the amounts instead)");
+  await page.keyboard.press("Escape");
+  // An LFO or a mod envelope on Position, Cutoff or Resonance shows too.
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, lfo: host.lfo.map((l, i) => (i ? l : { ...l, dest: "cutoff", amt: 0.5 })) }));
+  await page.waitForTimeout(50);
+  by = await byOf("cutoff");
+  check(by.tag === "L1 E1" && /Driven by LFO 1 \(\u00b1\d+%\) and Mod envelope 1 \(\+\d+%\)\.$/.test(by.desc), "an LFO on Cutoff adds L1, and says how far: " + by.desc.slice(-52));
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.waitForTimeout(50);
+  check((await byOf("cutoff")).tag === "E1", "and L1 goes when the LFO moves elsewhere");
   // The synth rebuilds its controls when the layout changes (here, LFO 1 synced): the knobs are found again.
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, lfo: host.lfo.map((l, i) => (i ? l : { ...l, sync: true })) }));
   await page.waitForTimeout(50);
@@ -346,6 +370,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
         "after a rebuild the knobs are found again (and a synced LFO rate isn't a target)");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
+  check((await page.$$eval(".k-by", (t) => t.map((x) => x.textContent).join("|"))) === "E1", "with no macros assigned, only the mod envelope's tag is left");
 
   console.log("Filter types, and LFOs and the mod envelope on the macros");
   const ftypes = await page.$$eval("#syn-mods .syn-card.filter select option", (o) => o.map((x) => x.value));
