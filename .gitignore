@@ -1,7 +1,12 @@
-# Strava credentials (refresh token is rewritten by generate_wavetables.py)
+# Strava credentials (waverunner/tools/make_waverunner_data.py, archive/) and activity history: never committed
 strava_credentials.json
-# Personal activity history
 strava_activities.csv
-*.log
+
+# Build output
+build/
+
+# Tools
 __pycache__/
 .ipynb_checkpoints/
+.impeccable/
+*.log

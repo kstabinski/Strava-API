@@ -1,0 +1,28 @@
+{
+  "format": "waverunner-preset",
+  "version": 1,
+  "name": "Flower Juno",
+  "author": "Kev's Kitchen",
+  "category": "Keys",
+  "activity": {"id": "philly"},
+  "macros": {"map": [[{"id": "cutoff", "amt": -0.1353}, {"id": "drive", "amt": 0.35}, {"id": "keytrack", "amt": -0.25}, {"id": "osc2Level", "amt": -0.3}], [{"id": "lfo1Amt", "amt": 0.0252}, {"id": "analog", "amt": 0.45}, {"id": "chorusDepth", "amt": 0.3}], [], [{"id": "reverbMix", "amt": 0.22}, {"id": "reverbSize", "amt": 0.2}]], "values": [0, 0.35, 0, 0.2], "names": ["Warmth", "Drift", "", "Space"]},
+  "patch": {
+    "pos": 0.3,
+    "grain": 0.08,
+    "master": 0.3,
+    "analog": 0.55,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {"amp": 0.75, "cut": 0},
+    "sub": {"level": 0, "oct": -1},
+    "noise": {"level": 0, "color": 0.5},
+    "fx": {"dist": {"on": false, "drive": 0.5, "tone": 0.6, "mix": 1, "type": "soft"}, "chorus": {"on": true, "rate": 0.55, "depth": 0.7, "mix": 0.55, "voices": 2}, "delay": {"on": false, "sync": true, "div": "1/8D", "time": 0.35, "fb": 0.35, "mix": 0.25, "pingpong": true}, "reverb": {"on": true, "size": 0.7, "damp": 0.4, "mix": 0.28, "pre": 0}, "eq": {"on": false, "low": 0, "mid": 0, "high": 0, "lowFreq": 120, "midFreq": 1000, "highFreq": 6000, "midQ": 0.7}, "phaser": {"on": false, "rate": 0.3, "color": 0.5, "mix": 1, "sync": false, "div": "1/4", "stages": 6}, "flanger": {"on": false, "rate": 0.15, "fb": 0.5, "mix": 1, "sync": false, "div": "1/2"}, "crush": {"on": false, "bits": 8, "rate": 12000, "mix": 1}, "tape": {"on": false, "wow": 0.3, "drive": 0.3, "tone": 0.6, "mix": 1}, "comp": {"on": false, "amount": 0.5, "attack": 0.01, "release": 0.15, "ratio": 4, "auto": true, "mix": 1}, "slots": ["dist", "chorus", "delay", "reverb"]},
+    "osc": [{"on": true, "level": 0.45, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 2, "detune": 0.08, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": true, "level": 0.6, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 2, "detune": 0.07, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.6, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}],
+    "filter": {"type": "lp12", "cutoff": 2800, "res": 0.12, "drive": 0.25, "keytrack": 0.35},
+    "env1": {"a": 0.05, "d": 1.5, "s": 0.75, "r": 1.1},
+    "env2": {"a": 0.04, "d": 1.2, "s": 0.4, "r": 0.8, "dest": "cutoff", "amt": 0.12},
+    "env3": {"a": 0.001, "d": 0.3, "s": 0, "r": 0.3, "dest": "none", "amt": 0, "retrig": false, "sync": false},
+    "lfo": [{"shape": "m:hr", "rate": 0.04, "dest": "pitch", "amt": 0.0035, "sync": false, "div": "1/4", "retrig": false}, {"shape": "m:pace", "rate": 0.06, "dest": "cutoff", "amt": 0.07, "sync": false, "div": "1/4", "retrig": false}, {"shape": "w4", "rate": 0.03, "dest": "vol", "amt": 0.05, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 0.15, "dest": "pan", "amt": 0.12, "sync": false, "div": "1/4", "retrig": false}]
+  }
+}
