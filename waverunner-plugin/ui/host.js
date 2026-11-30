@@ -496,9 +496,12 @@
   const slotsNow = () => fxCards().sort((a, b) => +a.dataset.slot - +b.dataset.slot).map((c) => c.dataset.fx);
   let fxDrag = null, swallowClick = false;
   document.addEventListener("pointerdown", (e) => {
-    const head = e.target.closest && e.target.closest("#syn-fx > .syn-card.fx > .card-head");
-    if (!head || e.target.closest("button, select, input")) return;   // the switches still just switch, the menu opens
-    const card = head.parentElement;
+    // A card is dragged by its header or its picture.
+    const head = e.target.closest && e.target.closest("#syn-fx > .syn-card.fx > .card-head, #syn-fx > .syn-card.fx .fx-pic");
+    // The switches still just switch, the menus open, and a chip turns: none of them drags the card,
+    // however the pointer wanders.
+    if (!head || e.target.closest("button, select, input, .knob, .fx-menu")) return;
+    const card = head.closest(".syn-card.fx");
     fxDrag = { card, x: e.clientX, id: e.pointerId, moving: false };
     fxOrder = slotsNow();
   });
@@ -584,8 +587,21 @@
       const t = c.querySelector("h3")?.textContent.trim();
       mark(c, t === "Mod envelope 1" ? idle(p.env2) : t === "Mod envelope 2" ? idle(p.env3) : false);
     });
-    // Warp's amount dims while there's no warp (its menu stays bright: it's what brings it in).
-    document.querySelectorAll("#synth .osc .knob.warp").forEach((k, i) => k.classList.toggle("inert", !(p.osc && p.osc[i] && p.osc[i].warp && p.osc[i].warp !== "off")));
+    // Each oscillator card by its oscillator (the cards aren't in the patch's order here).
+    document.querySelectorAll("#synth .osc[data-osc]").forEach((card) => {
+      const i = +card.dataset.osc, o = p.osc && p.osc[i];
+      if (!o) return;
+      // Warp's amount dims while there's no warp (its menu stays readable: it's what brings it in);
+      // its name lights in the oscillator's color only while it warps: the oscillator on, a kind
+      // chosen and the amount as it plays (with any macro) above 0.
+      const wk = card.querySelector(".knob.warp"), chosen = !!o.warp && o.warp !== "off";
+      const amt = host.modulated ? host.modulated(`osc${i + 1}WarpAmt`, +o.warpAmt || 0) : +o.warpAmt || 0;
+      if (wk) { wk.classList.toggle("inert", !chosen); wk.dataset.live = o.on && chosen && amt > 1e-4 ? "1" : "0"; }
+      // Detune and Width spread the unison voices: with one voice they do nothing.
+      card.querySelectorAll(".knob").forEach((k) => { const l = nameOf(k); if (l === "Detune" || l === "Width") k.classList.toggle("inert", (+o.uni || 1) <= 1); });
+    });
+    // A filter set to Off: its knobs do nothing (its menu brings it back).
+    document.querySelectorAll("#synth .syn-card.filter").forEach((c) => mark(c, !!(p.filter && p.filter.type === "off")));
     document.querySelectorAll("#synth .syn-card.subnoise .knob").forEach((k) => {
       const l = nameOf(k);
       k.classList.toggle("inert", (l === "Sub oct" && !(p.sub && p.sub.level > 0)) || (l === "Color" && !(p.noise && p.noise.level > 0)));
@@ -1198,7 +1214,7 @@
       await load("macros.js");
       await load("tooltips.js");
       window.WaverunnerMacros.setSend(toPlugin);
-      window.WaverunnerMacros.onChange = () => { if (host.redraw) host.redraw(); };
+      window.WaverunnerMacros.onChange = () => { if (host.redraw) host.redraw(); queuePictures(); };   // (and the lighting: a macro may bring a warp in)
       view3d.start();
       presetMacros.watch();   // before Undo's own listeners, so a save with new macros counts as a change
       undo.watch();

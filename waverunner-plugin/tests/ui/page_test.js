@@ -494,8 +494,12 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const revHead = await page.locator("#syn-fx .syn-card.fx >> nth=3 >> .card-head").boundingBox(), distHead = await page.locator("#syn-fx .syn-card.fx >> nth=0 >> .card-head").boundingBox();
   const revOn = await page.getAttribute("#syn-fx .syn-card.fx >> nth=3 >> .fx-pow", "aria-pressed");
   await clearSent();
-  // Grab the header beside the menu (the menu itself opens), and drag it to the front.
-  await page.mouse.move(revHead.x + revHead.width - 6, revHead.y + 4); await page.mouse.down();
+  // Grab the header between its name and its settings (the menu opens, a chip turns), and drag it to the front.
+  const grabX = await page.evaluate(() => {
+    const c = document.querySelectorAll("#syn-fx .syn-card.fx")[3], a = c.querySelector(".fx-pick").getBoundingClientRect(), b = c.querySelector(".card-head .picks").getBoundingClientRect();
+    return (a.right + b.left) / 2;
+  });
+  await page.mouse.move(grabX, revHead.y + revHead.height / 2); await page.mouse.down();
   await page.mouse.move(distHead.x - 20, distHead.y + 10, { steps: 12 }); await page.mouse.up();
   await page.waitForTimeout(30);
   check((await fxRow()).join() === "Reverb,Distortion,Chorus,Delay,Macros", "dragging Reverb to the front moves it there: " + (await fxRow()).join(" > "));
@@ -510,6 +514,17 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.waitForTimeout(30);
   check((await fxRow()).join() === "Distortion,Reverb,Chorus,Delay,Macros" && (await sent()).some((x) => x.type === "params" && JSON.parse(x.json).fx.slots[0] === "dist"), "Alt+Left moves an effect earlier");
   check(await page.evaluate(() => document.activeElement.closest(".syn-card")?.dataset.fx) === "dist", "and keeps the focus on it");
+  // The picture drags the card too: Distortion's picture, dropped past the last card, sends it to the end.
+  const distPic = await page.locator('#syn-fx .syn-card.fx[data-fx="dist"] .fx-pic').boundingBox(), lastCard = await page.locator("#syn-fx .syn-card.fx >> nth=3").boundingBox();
+  await clearSent();
+  await page.mouse.move(distPic.x + distPic.width / 2, distPic.y + distPic.height / 2); await page.mouse.down();
+  await page.mouse.move(lastCard.x + lastCard.width - 10, distPic.y + distPic.height / 2, { steps: 12 }); await page.mouse.up();
+  await page.waitForTimeout(40);
+  check((await fxRow()).join() === "Reverb,Chorus,Delay,Distortion,Macros", "dragging an effect by its picture moves it too: " + (await fxRow()).join(" > "));
+  await page.keyboard.press("Escape");
+  await page.focus('#syn-fx .syn-card.fx[data-fx="dist"] .fx-pow');
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("Alt+ArrowLeft"); await page.waitForTimeout(30); await page.focus('#syn-fx .syn-card.fx[data-fx="dist"] .fx-pow'); }
+  check((await fxRow()).join() === "Distortion,Reverb,Chorus,Delay,Macros", "(and Alt+Left three times brings it back: " + (await fxRow()).join(" > ") + ")");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, fx: { ...host.fx, slots: ["delay", "chorus", "dist", "reverb"] } }));
   await page.waitForTimeout(40);
   check((await fxRow()).join() === "Delay,Chorus,Distortion,Reverb,Macros", "the slots from the plugin (a reopened project, automation) place the cards");
@@ -562,6 +577,14 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const rcb = await page.locator(relChip).boundingBox();
   await page.mouse.move(rcb.x + rcb.width / 2, rcb.y + rcb.height / 2); await page.mouse.down(); await page.mouse.move(rcb.x + rcb.width / 2, rcb.y - 30, { steps: 3 }); await page.mouse.up();
   check((await lastFx()).comp.release > 0.45, "and dragging it up turns it up (" + (await lastFx()).comp.release.toFixed(3) + " s)");
+  // A chip dragged up with the pointer wandering sideways keeps turning: the card doesn't start to move.
+  const slotsBefore = (await lastFx()).slots.join(), relBefore = (await lastFx()).comp.release;
+  const wcb = await page.locator(relChip).boundingBox(), wx = wcb.x + wcb.width / 2, wy = wcb.y + wcb.height / 2;
+  await page.mouse.move(wx, wy); await page.mouse.down();
+  for (let i = 1; i <= 8; i++) await page.mouse.move(wx + (i % 2 ? 40 : -35), wy - i * 6);
+  await page.mouse.up(); await page.waitForTimeout(40);
+  check((await lastFx()).slots.join() === slotsBefore && (await lastFx()).comp.release > relBefore && !(await page.$(".syn-card.fx.dragging")),
+        "dragging a chip up with the pointer wandering sideways turns it, and doesn't move the card");
   // EQ: clicking a band shows its frequency (and Mid its Q) in the title row.
   await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "eq"); await page.waitForTimeout(30);
   const eqHead = () => page.$$eval('#syn-fx .syn-card.fx[data-fx="eq"] .card-head .knob.chip:not([hidden])', (c) => c.map((x) => x.dataset.band + ":" + x.querySelector(".k-label").textContent + "=" + x.querySelector(".k-out").textContent).join(" "));
@@ -940,6 +963,53 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await scopeOf() === plainAgain, "and back when the macro returns");
   await page.selectOption(lfoShapeSel, shapeWas);
   await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "off");
+
+  console.log("Macros on chips");
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "comp"); await page.waitForTimeout(40);
+  const chipSel = '#syn-fx .syn-card.fx[data-fx="comp"] .knob.chip';
+  const baseText = await page.textContent(chipSel + " .k-out");
+  await page.evaluate(() => {
+    window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "compRelease", amt: 0.5 }], [], [], []]) });
+    window.WaverunnerHost.receive({ type: "state", pos: 0.35, voices: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], macros: [0.6, 0, 0, 0], macrosNow: [0.6, 0, 0, 0] });
+  });
+  await page.waitForTimeout(150);
+  const chipNow = await page.$eval(chipSel, (k) => ({ text: k.querySelector(".k-out").textContent, played: k.classList.contains("played"), bar: !!k.querySelector(".k-chipbar b"),
+    tag: k.querySelector(".k-by")?.textContent || "", color: getComputedStyle(k.querySelector(".k-out")).color, valuetext: k.querySelector(".k-dial").getAttribute("aria-valuetext") }));
+  check(chipNow.played && chipNow.text !== baseText && chipNow.bar && chipNow.tag === "M1" && /playing at/.test(chipNow.valuetext),
+        `a chip a macro drives shows its value as played (${baseText} to ${chipNow.text}, in cyan), the macro's reach as a bar with a dot, and its M1 tag`);
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "state", pos: 0.35, voices: 0, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], macros: [0, 0, 0, 0], macrosNow: [0, 0, 0, 0] }));
+  await page.waitForTimeout(150);
+  check(await page.textContent(chipSel + " .k-out") === baseText && !(await page.$eval(chipSel, (k) => k.classList.contains("played"))), "and its own value again when the macro is at 0");
+  await page.click(".syn-card.macros .knob.macro >> nth=0 >> .m-assign");
+  await page.waitForTimeout(60);
+  const ringed = await page.$eval(chipSel, (k) => k.classList.contains("mappable") && getComputedStyle(k).boxShadow !== "none");
+  check(ringed, "in assign mode a chip is ringed like a knob, as one a macro can drive");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
+  await page.waitForTimeout(40);
+
+  console.log("Lighting: what's on looks on, what does nothing looks it");
+  const litPatch = JSON.parse(JSON.stringify(host));
+  litPatch.osc[5] = { ...litPatch.osc[5], on: true, warp: "fm", warpAmt: 0.5, uni: 3 };      // Latitude (its card moved before Longitude's)
+  litPatch.osc[3] = { ...litPatch.osc[3], on: true, warp: "off", warpAmt: 0.5, uni: 1 };    // Longitude
+  litPatch.osc[0] = { ...litPatch.osc[0], on: false, warp: "ring", warpAmt: 0.6 };         // Wander, switched off
+  litPatch.osc[1] = { ...litPatch.osc[1], on: true, warp: "sync", warpAmt: 0 };             // Heading: Sync chosen, at 0
+  litPatch.filter = { ...litPatch.filter, type: "off" };
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(litPatch));
+  await page.waitForTimeout(120);
+  const warpOf = (k) => page.$eval(`#syn-oscs .osc[data-osc="${k}"] .knob.warp`, (w) => ({ inert: w.classList.contains("inert"), live: w.dataset.live, color: getComputedStyle(w.querySelector(".warp-face")).color,
+    c: getComputedStyle(w.closest(".osc")).getPropertyValue("--c"), soft: getComputedStyle(document.body).getPropertyValue("--ink-soft"), faint: getComputedStyle(document.body).getPropertyValue("--ink-faint") }));
+  const lat = await warpOf(5), lon = await warpOf(3), wan = await warpOf(0), hd = await warpOf(1);
+  check(!lat.inert && lat.live === "1" && lat.color !== hd.color, "Latitude's Warp (FM at 50%, its card moved) is lit: its own oscillator's, not the card beside it");
+  check(lon.inert && lon.live === "0", "Longitude's Warp (off) dims its amount, and its name is plain");
+  check(!hd.inert && hd.live === "0", "Heading's Warp (Sync chosen, at 0%) keeps its amount ready to turn, but its name isn't lit: it does nothing yet");
+  check(wan.live === "0" && wan.color !== lat.color && wan.color !== hd.color, "Wander switched off: its Warp's name goes faint with the rest of the card (" + wan.color + ")");
+  const uniDim = (k) => page.$$eval(`#syn-oscs .osc[data-osc="${k}"] .knob`, (ks) => ks.filter((x) => /^(Detune|Width)$/.test(x.querySelector(".k-label")?.textContent)).map((x) => x.classList.contains("inert")).join());
+  check(await uniDim(3) === "true,true" && await uniDim(5) === "false,false", "Detune and Width dim with one unison voice (they do nothing), and light with three");
+  check(await page.$eval("#synth .syn-card.filter", (c) => c.classList.contains("inert")), "a filter set to Off dims its knobs");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  await page.waitForTimeout(80);
+  check(!(await page.$eval("#synth .syn-card.filter", (c) => c.classList.contains("inert"))), "and lights them again with a filter type chosen");
 
   console.log("An LFO as long as the activity");
   const lfo1 = ".syn-card.lfo >> nth=0";

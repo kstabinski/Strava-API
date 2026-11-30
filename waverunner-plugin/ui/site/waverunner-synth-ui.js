@@ -393,13 +393,18 @@
       tick.setAttribute("x1", (24 + 9 * Math.cos(a)).toFixed(2)); tick.setAttribute("y1", (24 + 9 * Math.sin(a)).toFixed(2));
       tick.setAttribute("x2", (24 + 17 * Math.cos(a)).toFixed(2)); tick.setAttribute("y2", (24 + 17 * Math.sin(a)).toFixed(2));
       const text = fmt ? fmt(x) : String(x);
-      out.textContent = text; dial.setAttribute("aria-valuenow", x); dial.setAttribute("aria-valuetext", text);
+      // A chip has no dial to show a macro on: its value reads as the macro has it (cyan when that
+      // differs from its own setting), except while it's being dragged.
+      const played = chip && pid && !drag ? asPlayed(pid, x) : x, ptext = played === x ? text : fmt ? fmt(played) : String(played);
+      wrap.classList.toggle("played", ptext !== text);
+      out.textContent = ptext; dial.setAttribute("aria-valuenow", x);
+      dial.setAttribute("aria-valuetext", ptext !== text ? `${text}, playing at ${ptext}` : text);
     };
     const put = (n) => { set(fromN(Math.min(1, Math.max(0, n)))); show(); changed(); };
     let drag = null;
-    dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, n: toN(get()) }; dial.focus(); e.preventDefault(); });
+    dial.addEventListener("pointerdown", (e) => { dial.setPointerCapture(e.pointerId); drag = { y: e.clientY, n: toN(get()) }; dial.focus(); e.preventDefault(); show(); });
     dial.addEventListener("pointermove", (e) => { if (!drag) return; const k = e.shiftKey ? 1000 : 180; put(drag.n + (drag.y - e.clientY) / k); });
-    const end = () => { drag = null; };
+    const end = () => { if (!drag) return; drag = null; show(); };
     dial.addEventListener("pointerup", end); dial.addEventListener("pointercancel", end); dial.addEventListener("lostpointercapture", end);
     dial.addEventListener("dblclick", () => { if (chip && typeIn) { typeIn(); return; } set(def); show(); changed(); });
     read = read || (fmt && fmt.read);
@@ -619,6 +624,7 @@
     OSC.forEach((O, k) => {
       const o = P.osc[k];
       const c = document.createElement("article"); c.className = "osc" + (o.on ? "" : " off"); c.style.setProperty("--c", `var(${O.color})`);
+      c.dataset.osc = String(k);   // which oscillator (a host may show the cards in another order)
       const head = document.createElement("header");
       const pow = document.createElement("button"); pow.type = "button"; pow.className = "pow"; pow.setAttribute("aria-pressed", String(o.on));
       pow.innerHTML = `<span class="led" aria-hidden="true"></span>`; pow.append(O.name);
@@ -852,6 +858,7 @@
     if (key !== lastView) { lastView = key; window.dispatchEvent(new CustomEvent("waverunner:synth", { detail: view })); }
     drawMap(pos);
     filterGraph();
+    allKnobs.forEach((k) => { if (k.isConnected && k.classList.contains("chip") && k.dataset.pid) k.refresh(); });   // (a macro may have moved one)
     lfoViz.forEach((v) => { if (v && waveK(v.L.shape) >= 0) v.redraw(); });
     drawMod();
     const dpr = window.devicePixelRatio || 1;

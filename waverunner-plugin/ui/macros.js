@@ -95,6 +95,7 @@
       if (!dial) return;
       const id = knobId(k);
       if (id && targets[id]) dial.dataset.param = id; else delete dial.dataset.param;
+      k.classList.toggle("mappable", !!dial.dataset.param);
     });
     redrawAll();
   }
@@ -125,7 +126,26 @@
   }
   // Something a macro drives may have moved: the page redraws what shows it (the wave pictures).
   const changed = () => { if (typeof window.WaverunnerMacros.onChange === "function") window.WaverunnerMacros.onChange(); };
+  // A chip (a compact knob in an effect's title row) has no dial to draw on: a thin bar along its
+  // bottom edge shows the macros' reach, with a dot where they have it now.
+  function redrawChip(dial, kn) {
+    const id = dial.dataset.param, a = id && amounts[id];
+    const shown = a && (assigning >= 0 ? [assigning] : [0, 1, 2, 3]).filter((m) => a[m]);
+    let bar = kn.querySelector(".k-chipbar");
+    dial.classList.toggle("modded", !!(shown && shown.length));
+    if (!shown || !shown.length) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement("span"); bar.className = "k-chipbar"; bar.setAttribute("aria-hidden", "true"); bar.innerHTML = "<i></i><b></b>"; kn.appendChild(bar); }
+    const n0 = clamp(toN(id, parseFloat(dial.getAttribute("aria-valuenow"))), 0, 1);
+    let lo = n0, hi = n0, at = n0;
+    for (const m of shown) { lo += Math.min(0, a[m]); hi += Math.max(0, a[m]); }
+    for (let m = 0; m < COUNT; m++) at += now[m] * (a[m] || 0);
+    lo = clamp(lo, 0, 1); hi = clamp(hi, 0, 1); at = clamp(assigning >= 0 ? n0 + a[assigning] : at, 0, 1);
+    bar.firstChild.style.left = (lo * 100).toFixed(1) + "%"; bar.firstChild.style.width = ((hi - lo) * 100).toFixed(1) + "%";
+    bar.lastChild.style.left = (at * 100).toFixed(1) + "%";
+  }
   function redraw(dial) {
+    const kn = dial.closest(".knob");
+    if (kn && kn.classList.contains("chip")) { redrawChip(dial, kn); return; }
     const id = dial.dataset.param, svg = dial.querySelector("svg");
     if (!svg) return;
     let path = svg.querySelector(".k-mod"), dot = svg.querySelector(".k-moddot");

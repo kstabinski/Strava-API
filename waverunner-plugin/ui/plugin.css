@@ -358,6 +358,9 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .osc.off { opacity: 1; }
 .osc.off .k-dial, .osc.off .scope { opacity: .38; }
 .osc.off .k-label, .osc.off .k-out, .osc.off .osc-sub { color: var(--ink-faint); }
+/* Warp's name: the oscillator's color while it warps; plain while it doesn't; faint with the oscillator off. */
+.osc .knob.warp[data-live="0"] .warp-face { color: var(--ink-soft); }
+.osc.off .knob.warp .warp-face { color: var(--ink-faint); }
 .syn-card.off .knobs, .syn-card.off .fx-graph { opacity: 1; }
 .syn-card.off .k-dial { opacity: .38; }
 .syn-card.off .k-label, .syn-card.off .k-out { color: var(--ink-faint); }
@@ -460,9 +463,11 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 .syn-card.fx .knob.chip .k-label { font-size: 9.5px; letter-spacing: .03em; }
 .syn-card.fx .knob.chip .k-out { font-size: 10.5px; }
 #synth .syn-card.fx .card-head .fx-menu select { height: 19px; padding: 0 13px 0 5px; font-size: 10.5px; line-height: 17px; background-position: right 4px center; background-size: 7px 4px; }
-.syn-card.fx .knob.band-on .k-label { color: var(--c); }
-.syn-card.fx .knob.band-on .k-dial { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--c) 55%, transparent)); }
-.fx-pic { flex: none; align-self: center; width: 44px; height: 32px; margin: 0 0 8px 0; overflow: visible; }
+.syn-card.fx:not(.off) .knob.band-on .k-label { color: var(--c); }
+.syn-card.fx:not(.off) .knob.band-on .k-dial { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--c) 55%, transparent)); }
+/* A switched-off effect: its title-row menus and chips go faint with its knobs. */
+#synth .syn-card.fx.off .card-head .fx-menu select, .syn-card.fx.off .knob.chip .k-label, .syn-card.fx.off .knob.chip .k-out { color: var(--ink-faint); }
+.fx-pic { flex: none; align-self: center; width: 44px; height: 32px; margin: 0 0 8px 0; overflow: visible; cursor: grab; touch-action: none; }   /* (a card drags by it too) */
 .fx-pic path { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fx-pic .fx-faint { stroke: var(--ink-faint); stroke-width: 1.2; }
 .syn-card.fx.off .fx-pic { opacity: .4; }
@@ -507,6 +512,18 @@ main.assigning .k-dial[data-param] { box-shadow: 0 0 0 2px color-mix(in oklab, v
 main.assigning .k-dial[data-param]:hover, main.assigning .k-dial[data-param]:focus-visible { box-shadow: 0 0 0 2px var(--macro); }
 main.assigning .knob:not(.macro) .k-dial:not([data-param]) { opacity: .3; cursor: not-allowed; }
 main.assigning .knob.macro:not(.active) .k-dial { opacity: .45; }
+/* Chips (compact knobs in an effect's title row): the macros' reach as a bar along the bottom edge,
+   a dot where they have it now; the value reads cyan while a macro has it elsewhere. In assign mode
+   and while their macro is pointed at, the chip itself is ringed (its dial is see-through). */
+.knob.chip .k-chipbar { position: absolute; left: 3px; right: 3px; bottom: 1px; height: 2px; pointer-events: none; }
+.knob.chip .k-chipbar i { position: absolute; top: 0; height: 2px; min-width: 1px; background: color-mix(in oklab, var(--macro) 55%, transparent); border-radius: 1px; }
+.knob.chip .k-chipbar b { position: absolute; top: -1px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--macro); }
+.knob.chip.played .k-out { color: var(--macro); }
+.knob.chip .k-by { top: -7px; right: -5px; }
+main.assigning .knob.chip.mappable { box-shadow: 0 0 0 2px color-mix(in oklab, var(--macro) 45%, transparent); }
+main.assigning .knob.chip.mappable:hover, main.assigning .knob.chip.mappable:focus-within { box-shadow: 0 0 0 2px var(--macro); }
+.knob.chip.lit { box-shadow: 0 0 0 2px var(--macro); }
+.knob.chip.lit .k-dial { box-shadow: none; }
 
 /* Tooltips (tooltips.js): the control's name and what it does, above its dial (below near the top),
    with a small pointer at the dial. Raised a step off the cards, never in the way of the mouse. */
