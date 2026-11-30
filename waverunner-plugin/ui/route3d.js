@@ -19,7 +19,10 @@
    controls(canvas, view, redraw) moves the camera:
      drag                       move the ground (the spot you grabbed stays under the pointer)
      scroll, or pinch           move toward the spot under the pointer, or away
-     right-, Shift- or Ctrl-drag  orbit around the target (left-right) and tilt (up-down)
+     right-, Option-, Shift- or Ctrl-drag  orbit around the target (left-right) and tilt (up-down)
+     the compass (bottom right) drag it to turn and tilt; click it to face north. Its needle
+                                points north.
+     two-finger rotate          turn (a Mac trackpad, in Safari's web view)
      double-click               fly in to that spot
      arrow keys                 move; Shift + arrows orbit and tilt; + and - zoom
      Home (button, key or 0)    back to the framed view
@@ -144,6 +147,7 @@
     let view = opts.view && opts.view.user ? opts.view : home(m, cw, chh, opts);
     if (opts.view && !opts.view.user) Object.assign(opts.view, view);
     cv._wr3d = { model: m, view, width: cw, height: chh };
+    if (cv._wr3dDrawn) cv._wr3dDrawn(view);
     const cam = camera(view, W, H);
     const near = view.dist * 0.02;
     const TX = new Float64Array(m.n), TY = new Float64Array(m.n), GX = new Float64Array(m.n), GY = new Float64Array(m.n), DEP = new Float64Array(m.n);
@@ -255,6 +259,52 @@
     homeBtn.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5 8 3l5.5 4.5M4 6.5V13h3V9.5h2V13h3V6.5"/></svg>';
     if (cv.parentElement) cv.parentElement.appendChild(homeBtn);
     function showHome() { homeBtn.hidden = !view.user; }
+
+    // The compass: its needle points north (it turns as the view does). Drag it to turn and tilt
+    // the view; click it (or Enter) to face north.
+    const compass = document.createElement("div");
+    compass.className = "view-compass"; compass.tabIndex = 0; compass.setAttribute("role", "button");
+    compass.title = "Drag to turn and tilt the view; click to face north";
+    compass.setAttribute("aria-label", "Compass: drag to turn and tilt the view, or press to face north");
+    compass.innerHTML = '<svg viewBox="-10 -10 20 20" aria-hidden="true"><circle r="9"/><g class="needle"><path class="n" d="M0 -7 L2.4 0 L-2.4 0Z"/><path class="s" d="M0 7 L2.4 0 L-2.4 0Z"/></g></svg>';
+    if (cv.parentElement) cv.parentElement.appendChild(compass);
+    const needle = compass.querySelector(".needle");
+    const showNorth = (v) => needle.setAttribute("transform", `rotate(${((-v.heading * 180) / Math.PI).toFixed(2)})`);
+    cv._wr3dDrawn = showNorth;
+    function faceNorth() {
+      if (!take()) return;
+      stopGlide();
+      const h0 = view.heading, target = Math.round(h0 / (2 * Math.PI)) * 2 * Math.PI, t0 = performance.now();
+      const step = (t) => { const u = Math.min(1, (t - t0) / 300), e = 1 - Math.pow(1 - u, 3); view.heading = h0 + (target - h0) * e; redraw(); glide = u < 1 ? requestAnimationFrame(step) : 0; };
+      glide = requestAnimationFrame(step);
+    }
+    let cdrag = null;
+    compass.addEventListener("pointerdown", (e) => { e.stopPropagation(); e.preventDefault(); if (!take()) return; stopGlide(); compass.setPointerCapture(e.pointerId); cdrag = { x: e.clientX, y: e.clientY, moved: 0 }; });
+    compass.addEventListener("pointermove", (e) => {
+      if (!cdrag) return;
+      const dx = e.clientX - cdrag.x, dy = e.clientY - cdrag.y;
+      cdrag.moved += Math.abs(dx) + Math.abs(dy); cdrag.x = e.clientX; cdrag.y = e.clientY;
+      view.heading += dx * 0.012; view.tilt = clampTilt(view.tilt - dy * 0.008);
+      redraw();
+    });
+    compass.addEventListener("pointerup", () => { if (cdrag && cdrag.moved < 3) faceNorth(); cdrag = null; });
+    compass.addEventListener("pointercancel", () => { cdrag = null; });
+    compass.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { faceNorth(); e.preventDefault(); e.stopPropagation(); } });
+
+    // A Mac trackpad in Safari's web view (WKWebView) sends gesture events: two-finger rotate turns
+    // the view, and pinch zooms toward the fingers (other browsers send a pinch as Ctrl + scroll).
+    let gest = null;
+    cv.addEventListener("gesturestart", (e) => { e.preventDefault(); if (!take()) return; stopGlide(); gest = { rotation: e.rotation || 0, scale: e.scale || 1 }; });
+    cv.addEventListener("gesturechange", (e) => {
+      e.preventDefault();
+      if (!gest && !take()) return;
+      gest = gest || { rotation: 0, scale: 1 };
+      view.heading -= (((e.rotation || 0) - gest.rotation) * Math.PI) / 180;
+      const k = gest.scale / (e.scale || 1);
+      gest.rotation = e.rotation || 0; gest.scale = e.scale || 1;
+      if (Math.abs(k - 1) > 1e-4 && e.clientX !== undefined) zoomAt(...at(e), k); else { limits(); redraw(); }
+    });
+    cv.addEventListener("gestureend", (e) => { e.preventDefault(); gest = null; });
     function reset() { stopGlide(); view.user = false; showHome(); redraw(); }
     homeBtn.addEventListener("click", () => { reset(); cv.focus(); });
     homeBtn.addEventListener("pointerdown", (e) => e.stopPropagation());
@@ -280,7 +330,7 @@
       stopGlide();
       cv.setPointerCapture(e.pointerId);
       cv.classList.add("pointer-focus"); cv.focus({ preventScroll: true });   // for the keys, without the keyboard's focus ring
-      const orbit = e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey || e.metaKey;
+      const orbit = e.button === 2 || e.button === 1 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey;
       const [x, y] = at(e);
       drag = { orbit, x, y, grab: orbit ? null : cam().ground(x, y), trail: [[performance.now(), view.tx, view.ty]] };
       cv.classList.add(orbit ? "orbiting" : "panning"); e.preventDefault();
@@ -328,6 +378,7 @@
     cv.addEventListener("contextmenu", (e) => e.preventDefault());
     cv.addEventListener("wheel", (e) => {
       e.preventDefault(); e.stopPropagation(); stopGlide();
+      if (gest && e.ctrlKey) return;   // the pinch is already being handled as a gesture
       const dy = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
       const [x, y] = at(e);
       zoomAt(x, y, Math.exp(dy * (e.ctrlKey ? 0.01 : 0.0015)));   // ctrl: a trackpad pinch
@@ -357,7 +408,7 @@
       else return;
       e.preventDefault(); e.stopPropagation();
     });
-    return { reset, zoomAt, home: homeBtn };
+    return { reset, zoomAt, home: homeBtn, compass, faceNorth };
   }
 
   window.WaverunnerRoute3D = { prepare, render, controls, camera, home };

@@ -179,6 +179,25 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.click("#rb-map .view-home"); await page.waitForTimeout(80);
   const cv7 = await cam3();
   check(cv7.user === false && Math.abs(cv7.dist - cv0.dist) < cv0.dist * 1e-6 && !(await page.isVisible("#rb-map .view-home")), "the Home button frames it again, and goes");
+  // Turning: the compass (its needle points north), Option-drag, and the trackpad's rotate gesture.
+  const needleDeg = () => page.$eval("#rb-map .view-compass .needle", (n) => parseFloat((/rotate\(([-\d.]+)/.exec(n.getAttribute("transform")) || [0, NaN])[1]));
+  check(await page.isVisible("#rb-map .view-compass") && Math.abs(await needleDeg() + ((await cam3()).heading * 180) / Math.PI) < 0.01, "a compass is always there, its needle pointing north");
+  const cmp_cb = await page.locator("#rb-map .view-compass").boundingBox(), cmp_h0 = (await cam3()).heading;
+  await page.mouse.move(cmp_cb.x + cmp_cb.width / 2, cmp_cb.y + cmp_cb.height / 2); await page.mouse.down(); await page.mouse.move(cmp_cb.x + cmp_cb.width / 2 - 40, cmp_cb.y + cmp_cb.height / 2, { steps: 4 }); await page.mouse.up();
+  const cmp_hc = (await cam3()).heading;
+  check(Math.abs(cmp_hc - cmp_h0 + 40 * 0.012) < 0.02 && Math.abs(await needleDeg() + (cmp_hc * 180) / Math.PI) < 0.01, "dragging the compass turns the view, and the needle follows");
+  await page.click("#rb-map .view-compass"); await page.waitForTimeout(450);
+  const cmp_hn = (await cam3()).heading;
+  check(Math.abs(cmp_hn - Math.round(cmp_hn / (2 * Math.PI)) * 2 * Math.PI) < 1e-6, "clicking it faces north");
+  const cmp_hb = (await cam3()).heading;
+  await page.keyboard.down("Alt"); await page.mouse.move(at.x, at.y); await page.mouse.down(); await page.mouse.move(at.x + 30, at.y, { steps: 3 }); await page.mouse.up(); await page.keyboard.up("Alt");
+  check((await cam3()).heading !== cmp_hb, "Option-drag orbits too");
+  const cmp_hg = (await cam3()).heading;
+  await page.evaluate(() => { const c = document.getElementById("route3d");
+    const ev = (type, rotation, scale) => { const e = new Event(type, { cancelable: true }); Object.assign(e, { rotation, scale, clientX: c.getBoundingClientRect().left + 40, clientY: c.getBoundingClientRect().top + 40 }); c.dispatchEvent(e); };
+    ev("gesturestart", 0, 1); ev("gesturechange", 20, 1); ev("gestureend", 20, 1); });
+  check(Math.abs((await cam3()).heading - (cmp_hg - (20 * Math.PI) / 180)) < 1e-6, "a two-finger rotate on a trackpad turns it");
+  await page.click("#rb-map .view-home");
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("waverunner:synth", { detail: { pos: 0.9, grain: 0.05 } })));
   await page.waitForTimeout(60);
   check(/the section from 36\.0 to 38\.1 km/.test(await page.getAttribute("#route3d", "aria-label")), "its section follows Position: " + await page.getAttribute("#route3d", "aria-label"));
@@ -911,11 +930,16 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent) === "88%", "a size in between shows its percentage: " + await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent));
   await page.setViewportSize({ width: 1180, height: 900 }); await page.waitForTimeout(200);
   // The filter graph's frequency labels are at least 10 px tall at 100%.
-  const fgLab = await page.$$eval(".fgraph .fg-lab", (t) => { const m = document.querySelector("main"), z = m.getBoundingClientRect().width / m.offsetWidth;
-    return t.map((x) => parseFloat(getComputedStyle(x).fontSize) * Math.min(x.ownerSVGElement.clientWidth / 400, x.ownerSVGElement.clientHeight / 120)); });
-  check(fgLab.length === 3 && fgLab.every((h) => h >= 10), "the filter graph's labels are at least 10 px: " + fgLab.map((h) => h.toFixed(1)).join(", "));
-  const lastLab = await page.$eval(".fgraph .fg-lab:last-of-type", (t) => { const r = t.getBoundingClientRect(), g = t.ownerSVGElement.getBoundingClientRect(); return r.right <= g.right + 0.5; });
-  check(lastLab, "and 10k stays inside the graph");
+  const fgLab = await page.$$eval(".fbody .fg-axis span", (t) => t.map((x) => [x.textContent, parseFloat(getComputedStyle(x).fontSize)]));
+  check(fgLab.map((x) => x[0]).join() === "100,1k,10k" && fgLab.every((x) => x[1] >= 10), "the filter graph's frequencies are labelled at 10 px or more: " + fgLab.map((x) => x.join(" ")).join(", "));
+  const lastLab = await page.$eval(".fbody .fg-axis span:last-child", (t) => { const r = t.getBoundingClientRect(), g = document.querySelector(".fgraph").getBoundingClientRect(); return r.right <= g.right + 0.5 && r.top >= g.top - 0.5 && r.bottom <= g.bottom; });
+  check(lastLab, "inside the graph, along its top (10k ends inside)");
+  // The filter is laid out like the envelopes: the graph over a row of knobs, Cutoff large first.
+  const fl = await page.evaluate(() => { const r = (q) => document.querySelector(q).getBoundingClientRect(), g = r(".fgraph"), ks = [...document.querySelectorAll(".fbody .knob")].map((k) => k.getBoundingClientRect());
+    const cut = document.querySelector(".fbody .knob.primary .k-dial").getBoundingClientRect(), res = document.querySelectorAll(".fbody .knob .k-dial")[1].getBoundingClientRect();
+    return { over: ks.every((k) => k.top >= g.bottom - 1), row: ks.length === 5 && Math.max(...ks.map((k) => k.bottom)) - Math.min(...ks.map((k) => k.bottom)) < 30, big: cut.width > res.width * 1.3,
+      envSame: Math.abs(r(".fgraph").height - r(".syn-card.env .envg").height) < 1 }; });
+  check(fl.over && fl.row && fl.big && fl.envSame, "the filter: its graph over one row of five knobs, Cutoff the largest, the graph as tall as the envelopes': " + JSON.stringify(fl));
 
   if (process.argv[2]) {
     await page.evaluate(() => window.scrollTo(0, 0));

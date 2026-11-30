@@ -564,11 +564,18 @@
     stretch("#synth .envg", 200, 52);
     stretch("#synth .lfog", 120, 44);
     stretch("#synth .fgraph", 400, 120);   // its labels and handle are scaled back the same way (plugin.css)
-    // The filter graph's frequency labels come out 10.5 px tall, whatever its box (in the graph's
-    // own units: the stretch above scales them back by the smaller of its two factors).
+    // The filter graph's frequencies, under it (its own labels would sit on the curve in a graph
+    // this short): 100 Hz, 1 kHz and 10 kHz where the graph puts them (20 Hz to 20 kHz, log).
     document.querySelectorAll("#synth .fgraph").forEach((g) => {
-      const w = g.clientWidth, h = g.clientHeight;
-      if (w && h) g.style.setProperty("--fg-font", (10.5 / Math.min(w / 400, h / 120)).toFixed(2) + "px");
+      if (g.nextElementSibling && g.nextElementSibling.matches(".fg-axis")) return;
+      const axis = document.createElement("div");
+      axis.className = "fg-axis"; axis.setAttribute("aria-hidden", "true");
+      for (const [f, t] of [[100, "100"], [1000, "1k"], [10000, "10k"]]) {
+        const s = document.createElement("span");
+        s.textContent = t; s.style.left = ((Math.log(f / 20) / Math.log(1000)) * 100).toFixed(2) + "%";
+        axis.appendChild(s);
+      }
+      g.after(axis);
     });
     // The envelopes' knobs read A, D, S, R and Vel or Amt, so three envelopes fit beside the filter;
     // each dial keeps its full name for screen readers.
