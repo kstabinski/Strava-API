@@ -1,9 +1,20 @@
-// Plays a preset on one of the built-in races into a stereo WAV file, with the C++ engine.
+// Plays a preset (or any patch) on one of the built-in activities into a stereo WAV file, with the
+// C++ engine.
 //
-//   wr_render [--data DIR] [--preset NAME] [--run ID] [--grain G] [--sr RATE] [--seconds S] out.wav
+//   wr_render [--data DIR] [--preset NAME | --patch FILE.json] [--run ID] [--grain G] [--pos P]
+//             [--phrase NAME] [--bpm B] [--sr RATE] [--seconds S] out.wav
 //   wr_render --list
 //
-// The phrase: a chord, a lower note under it, then the releases and the tail.
+// --patch is a whole patch as JSON (any part left out comes from Init). The phrases:
+//   chord  a chord, a lower note under it, then the releases and the tail (the default)
+//   pad    two long chords, held, for slow LFOs
+//   keys   a slow chord progression, played and released
+//   bass   a one-bar bass line, repeated
+//   lead   a slow melody, legato
+//   pluck  an arpeggio in eighths
+//   drone  one low note held throughout
+//   soul   extended chords, a bar each: Fmaj9, Em7(11), Dm9, G13, with the bass an octave down
+//   stabs  short chords on a swung sixteenth-note groove, Am9 and Dm9 a bar each (no bass)
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -43,8 +54,8 @@ void writeWav(const std::string& path, const std::vector<float>& L, const std::v
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::string data = "data", preset = "Init", runId = "eugene", out;
-    double grain = -1, seconds = 6;
+    std::string data = "data", preset = "Init", runId = "eugene", out, patchFile, phraseName = "chord";
+    double grain = -1, seconds = 6, posArg = -1, bpm = 100;
     int sr = 48000;
     bool list = false;
     for (int i = 1; i < argc; ++i) {
@@ -55,6 +66,10 @@ int main(int argc, char** argv) {
             else if (a == "--preset") preset = next();
             else if (a == "--run") runId = next();
             else if (a == "--grain") grain = std::stod(next());
+            else if (a == "--patch") patchFile = next();
+            else if (a == "--pos") posArg = std::stod(next());
+            else if (a == "--phrase") phraseName = next();
+            else if (a == "--bpm") bpm = std::stod(next());
             else if (a == "--sr") sr = std::stoi(next());
             else if (a == "--seconds") seconds = std::stod(next());
             else if (a == "--list") list = true;
@@ -73,7 +88,9 @@ int main(int argc, char** argv) {
             return 0;
         }
         const Json* patch = nullptr;
-        for (const auto& p : presets["presets"].items()) if (p["name"].asString() == preset) patch = &p["patch"];
+        Json fromFile;
+        if (!patchFile.empty()) { fromFile = Json::parse(readText(patchFile)); patch = &fromFile; preset = patchFile; }
+        else for (const auto& p : presets["presets"].items()) if (p["name"].asString() == preset) patch = &p["patch"];
         if (!patch) throw std::runtime_error("no preset called \"" + preset + "\" (try --list)");
         const Track* run = nullptr;
         for (const auto& r : runs) if (r.id == runId) run = &r;
@@ -81,18 +98,61 @@ int main(int argc, char** argv) {
 
         Params p = Params::fromJson(*patch, Params::fromJson(presets["init"]));
         if (grain > 0) p.grain = grain;
+        if (posArg >= 0) p.pos = posArg;
+        p.bpm = bpm;
         TableBuilder builder;
         Engine engine(sr, 1);
         engine.setParams(p);
         engine.setTables(builder.build(*run, run->id, p.grain));
         const auto b = bodyCurves(*run, 512);
-        engine.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()}}));
+        engine.setCurves(std::make_shared<const Curves>(Curves{{b.hr.begin(), b.hr.end()}, {b.cad.begin(), b.cad.end()}, {b.pace.begin(), b.pace.end()},
+                                                                         {b.pwr.begin(), b.pwr.end()}, {b.grade.begin(), b.grade.end()}}));
 
         const int total = int(seconds * sr), step = 128;
         std::vector<float> L(static_cast<size_t>(total)), R(static_cast<size_t>(total));
         struct Ev { double t; bool on; int note; double vel; };
-        const Ev phrase[] = {{0, true, 60, 0.8}, {0, true, 64, 0.65}, {0, true, 67, 0.9}, {seconds * 0.27, true, 48, 0.5},
-                             {seconds * 0.45, false, 60, 0}, {seconds * 0.45, false, 64, 0}, {seconds * 0.45, false, 67, 0}, {seconds * 0.6, false, 48, 0}};
+        std::vector<Ev> phrase;
+        const double beat = 60.0 / bpm, T = seconds;
+        // A note from t for len seconds (only if it starts before the end).
+        auto note = [&](double t, double len, int n, double vel) { if (t < T) { phrase.push_back({t, true, n, vel}); phrase.push_back({std::min(t + len, T * 0.999), false, n, 0}); } };
+        auto chord = [&](double t, double len, std::initializer_list<int> ns, double vel) { for (int n : ns) note(t, len, n, vel); };
+        if (phraseName == "chord") {
+            chord(0, T * 0.45, {60, 64, 67}, 0.8); note(T * 0.27, T * 0.33, 48, 0.5);
+        } else if (phraseName == "pad") {
+            chord(0, T * 0.48, {48, 55, 62, 64}, 0.7); chord(T * 0.5, T * 0.4, {45, 52, 60, 64}, 0.7);
+        } else if (phraseName == "keys") {
+            const std::vector<std::vector<int>> prog = {{57, 60, 64, 67}, {53, 57, 60, 64}, {55, 59, 62, 65}, {52, 55, 59, 64}};
+            const double bar = 4 * beat;
+            for (int b = 0; b * bar < T * 0.9; ++b) { const auto& c = prog[size_t(b) % prog.size()];
+                for (size_t k = 0; k < c.size(); ++k) note(b * bar + k * 0.012, bar * 0.92, c[k], 0.55 + 0.1 * double(k % 2));
+                note(b * bar, bar * 0.92, c[0] - 12, 0.5); }
+        } else if (phraseName == "bass") {
+            const int line[] = {36, 36, 48, 36, 39, 36, 43, 41}, bar = 8;
+            for (int i = 0; i * beat / 2 < T * 0.92; ++i) note(i * beat / 2, beat / 2 * 0.8, line[i % bar], i % 4 == 0 ? 0.95 : 0.7);
+        } else if (phraseName == "lead") {
+            const int mel[] = {67, 70, 72, 74, 72, 70, 67, 65, 67};
+            const double len[] = {1, 0.5, 0.5, 2, 1, 1, 1.5, 0.5, 4};
+            double t = 0;
+            for (int i = 0; t < T * 0.9; i = (i + 1) % 9) { note(t, len[i] * beat * 1.02, mel[i], 0.75); t += len[i] * beat; }
+        } else if (phraseName == "pluck") {
+            const int arp[] = {60, 67, 72, 74, 75, 74, 72, 67, 58, 65, 70, 72, 74, 72, 70, 65};
+            for (int i = 0; i * beat / 2 < T * 0.85; ++i) note(i * beat / 2, beat / 2 * 0.6, arp[i % 16], i % 2 ? 0.6 : 0.85);
+        } else if (phraseName == "soul") {
+            const std::vector<std::vector<int>> prog = {{41, 57, 60, 64, 67}, {40, 55, 59, 62, 69}, {38, 53, 57, 60, 64}, {43, 53, 59, 64, 69}};
+            const double bar = 4 * beat;
+            for (int b = 0; b * bar < T * 0.9; ++b) { const auto& c = prog[size_t(b) % prog.size()];
+                for (size_t k = 0; k < c.size(); ++k) note(b * bar + (k ? 0.008 * double(k) : 0), bar * 0.96, c[k], k ? 0.62 : 0.7); }
+        } else if (phraseName == "stabs") {
+            const std::vector<std::vector<int>> prog = {{60, 64, 67, 71}, {53, 57, 60, 64}};
+            const int hits[] = {0, 3, 6, 8, 10, 13};   // sixteenths in the bar
+            const double bar = 4 * beat, six = beat / 4, swing = 0.58;   // the off sixteenths come late
+            for (int b = 0; b * bar < T * 0.9; ++b) for (int h : hits) {
+                const double t = b * bar + (h / 2) * 2 * six + (h % 2 ? 2 * six * swing : 0);
+                for (int n : prog[size_t(b) % 2]) note(t, six * 1.1, n, h % 4 == 0 ? 0.9 : 0.68);
+            }
+        } else if (phraseName == "drone") {
+            note(0, T * 0.85, 36, 0.8); note(0, T * 0.85, 43, 0.6);
+        } else throw std::runtime_error("no phrase called \"" + phraseName + "\"");
         for (int i = 0; i < total; i += step) {
             for (const auto& e : phrase) {
                 const int at = int(e.t * sr);

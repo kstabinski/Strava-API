@@ -204,7 +204,7 @@ ui/            the window's page
   fonts/         Figtree and DM Serif Display (SIL Open Font License, licenses alongside)
 data/          the built-in activities and the website's presets (copied by tools/sync_from_site.js)
 tests/         parity.cpp (C++ vs the website's engine), plugin_tests.cpp, host_check.cpp, ui/page_test.js
-tools/         wr_render (preset + race -> WAV), sync_from_site.js
+tools/         wr_render (a preset or any patch, on an activity, played as a phrase: chord, pad, keys, bass, lead, pluck, drone, soul chords or swung stabs -> WAV; see the top of render.cpp), sync_from_site.js
 ```
 
 ## Tests
