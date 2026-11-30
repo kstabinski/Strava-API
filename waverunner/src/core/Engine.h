@@ -124,6 +124,7 @@ private:
     using Mod = std::array<double, kNumDests>;   // pos, cutoff, res, pitch, vol, pan
 
     void processBlock(float* L, float* R, int N);
+    void dcBlock(float* L, float* R, int N, int at);
     void effects(float* L, float* R, int N, double bpm);
     void fxDist(float* L, float* R, int N);
     void fxChorus(float* L, float* R, int N);
@@ -156,6 +157,7 @@ private:
     std::array<double, 6> fade_{};
     std::array<Voice, kMaxVoices> voices_;
     std::array<double, 8> lfoPh_{}, lfoSH_{};
+    std::array<double, 8> dc_{};   // DC blockers: x1, y1 per channel, before and after the effects
     int lastNote_ = -1;
     std::vector<int> stack_;
     double pos_ = 0.35, bend_ = 0, wheel_ = 0;

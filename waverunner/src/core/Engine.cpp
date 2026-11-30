@@ -614,7 +614,9 @@ void Engine::processBlock(float* L, float* R, int N) {
         if (v.e1.stage == 0) v.active = false;
     }
 
+    dcBlock(L, R, N, 0);   // Sync, Warp and the filter's drive can leave the voices off centre
     effects(L, R, N, bpm);
+    dcBlock(L, R, N, 4);   // and so can the distortion and tape
 
     const double m = p.master;
     for (int i = 0; i < N; ++i) { L[i] = float(std::tanh(L[i] * m)); R[i] = float(std::tanh(R[i] * m)); }
@@ -656,6 +658,18 @@ void Engine::processBlock(float* L, float* R, int N) {
 // phaser (six allpass stages swept together), flanger (a short swept delay fed back), bitcrush
 // (fewer bits, a lower sample rate), tape (wow and flutter, saturation, a duller top) and
 // compressor (peak, 4:1, with makeup). The same as the website's engine.
+// A one-pole high-pass at 8 Hz: takes out any offset without touching what can be heard.
+void Engine::dcBlock(float* L, float* R, int N, int at) {
+    const double k = 1 - 2 * kPi * 8 / sr_;
+    double* s = dc_.data();
+    for (int i = 0; i < N; ++i) {
+        const double x = L[i], y = x - s[at] + k * s[at + 1];
+        s[at] = x; s[at + 1] = y; L[i] = float(y);
+        const double xr = R[i], yr = xr - s[at + 2] + k * s[at + 3];
+        s[at + 2] = xr; s[at + 3] = yr; R[i] = float(yr);
+    }
+}
+
 void Engine::effects(float* L, float* R, int N, double bpm) {
     const auto& fx = p_.fx;
     for (size_t n = 0; n < 4; ++n) {

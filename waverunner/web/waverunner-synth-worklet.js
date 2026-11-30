@@ -109,6 +109,7 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.fade = new Float64Array(6);
     this.voices = Array.from({ length: MAX_VOICES }, () => new Voice());
     this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1; this.stack = [];
+    this.dc = new Float64Array(8);   // DC blockers: [x1, y1] per channel, before and after the effects
     this.pos = 0.35; this.shapePos = -1; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
     this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
     this.modBuf = Array.from({ length: 7 }, () => new Float64Array(128));   // Warp: this block's modulators
@@ -551,7 +552,9 @@ class WaverunnerSynth extends AudioWorkletProcessor {
       if (v.e1.stage === 0) v.active = false;
     }
 
+    this.dcBlock(L, R, N, 0);   // Sync, Warp and the filter's drive can leave the voices off centre
     this.effects(L, R, N, p, bpm, blockSec);
+    this.dcBlock(L, R, N, 4);   // and so can the distortion and tape
 
     const m = p.master;
     for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * m); if (R !== L) R[i] = Math.tanh(R[i] * m); }
@@ -580,6 +583,15 @@ class WaverunnerSynth extends AudioWorkletProcessor {
   // bands), phaser (six allpass stages swept together), flanger (a short swept delay fed back),
   // bitcrush (fewer bits, a lower sample rate), tape (wow and flutter, saturation, a duller top)
   // and compressor (peak, 4:1, with makeup).
+  // A one-pole high-pass at 8 Hz: takes out any offset without touching what can be heard.
+  dcBlock(L, R, N, at) {
+    const k = 1 - 2 * Math.PI * 8 / sampleRate, s = this.dc;
+    for (let i = 0; i < N; i++) {
+      const x = L[i], y = x - s[at] + k * s[at + 1]; s[at] = x; s[at + 1] = y; L[i] = y;
+      if (R !== L) { const xr = R[i], yr = xr - s[at + 2] + k * s[at + 3]; s[at + 2] = xr; s[at + 3] = yr; R[i] = yr; }
+    }
+  }
+
   effects(L, R, N, p, bpm) {
     const fx = p.fx;
     if (!fx) return;

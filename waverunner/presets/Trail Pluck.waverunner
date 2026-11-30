@@ -1,0 +1,29 @@
+{
+  "format": "waverunner-preset",
+  "version": 1,
+  "name": "Trail Pluck",
+  "author": "Kev's Kitchen",
+  "category": "Stabs and plucks",
+  "notes": "A plucked string: the comb filter follows the note, and a little noise is the pick.",
+  "activity": {"id": "nakasendo"},
+  "macros": {"map": [[{"id": "res", "amt": 0.12}, {"id": "env1D", "amt": 0.15}], [{"id": "noise", "amt": 0.4}], [{"id": "delayMix", "amt": 0.25}, {"id": "delayFb", "amt": 0.25}], [{"id": "reverbMix", "amt": 0.25}]], "values": [0.2, 0.2, 0.2, 0.1], "names": ["Ring", "Pick", "Echo", "Room"]},
+  "patch": {
+    "pos": 0.45,
+    "grain": 0.04,
+    "master": 0.941,
+    "analog": 0.15,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {"amp": 0.75, "cut": 0.35},
+    "sub": {"level": 0, "oct": -1},
+    "noise": {"level": 0.2, "color": 0.6},
+    "fx": {"dist": {"on": false, "drive": 0.5, "tone": 0.6, "mix": 1, "type": "soft"}, "chorus": {"on": false, "rate": 0.5, "depth": 0.5, "mix": 0.5, "voices": 2}, "delay": {"on": true, "sync": true, "div": "1/8D", "time": 0.35, "fb": 0.35, "mix": 0.2, "pingpong": true}, "reverb": {"on": true, "size": 0.5, "damp": 0.5, "mix": 0.18, "pre": 0.01}, "eq": {"on": true, "low": -4, "mid": 1, "high": 2.5, "lowFreq": 160, "midFreq": 2000, "highFreq": 6000, "midQ": 0.7}, "phaser": {"on": false, "rate": 0.3, "color": 0.5, "mix": 1, "sync": false, "div": "1/4", "stages": 6}, "flanger": {"on": false, "rate": 0.15, "fb": 0.5, "mix": 1, "sync": false, "div": "1/2"}, "crush": {"on": false, "bits": 8, "rate": 12000, "mix": 1}, "tape": {"on": false, "wow": 0.3, "drive": 0.3, "tone": 0.6, "mix": 1}, "comp": {"on": true, "amount": 0.25, "attack": 0.005, "release": 0.1, "ratio": 4, "auto": true, "mix": 1}, "slots": ["eq", "comp", "delay", "reverb"]},
+    "osc": [{"on": true, "level": 1.0, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": true, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 2, "detune": 0.08, "spread": 0.6, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.6, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}],
+    "filter": {"type": "comb", "cutoff": 260, "res": 0.82, "drive": 0.1, "keytrack": 1},
+    "env1": {"a": 0.001, "d": 0.9, "s": 0, "r": 0.5},
+    "env2": {"a": 0.001, "d": 0.25, "s": 0, "r": 0.2, "dest": "none", "amt": 0},
+    "env3": {"a": 0.001, "d": 0.3, "s": 0, "r": 0.3, "dest": "none", "amt": 0},
+    "lfo": [{"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sh", "rate": 3, "dest": "pan", "amt": 0.18, "sync": true, "div": "1/8", "retrig": false}]
+  }
+}

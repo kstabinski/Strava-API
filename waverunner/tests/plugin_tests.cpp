@@ -129,8 +129,8 @@ int main() {
     {
         auto p = makeProcessor();
         const auto& factory = p->factoryPresets();
-        CHECK(factory.size() == 13 && factory.front()["name"].asString() == "Init" && factory[1]["category"].asString() == "Keys",
-              "13 factory presets, Init first, then by category (%zu)", factory.size());
+        CHECK(factory.size() == 21 && factory.front()["name"].asString() == "Init" && factory[1]["category"].asString() == "Keys",
+              "21 factory presets, Init first, then by category (%zu)", factory.size());
         for (const auto& f : factory) {
             p->applyPreset(f);
             const Json want = Params::fromJson(f["patch"]).toJson();
@@ -139,6 +139,7 @@ int main() {
             const double d = patchDiff(got, want, "", where);
             CHECK(d < 1e-5, "%s: %s differs by %g", f["name"].asString().c_str(), where.c_str(), d);
         }
+        p->applyPreset(factory.front());   // back to Init for what follows
         // Every patch field except BPM (the project's tempo sets that), and the four macros first.
         CHECK(ParamTable::get().defs().size() == 195, "expected 195 patch parameters, got %zu", ParamTable::get().defs().size());
         CHECK(p->getParameters().size() == 199, "expected 199 host parameters (4 macros and the patch's 195), got %d", p->getParameters().size());
@@ -170,8 +171,8 @@ int main() {
 
     std::printf("Processor vs engine, and sample-accurate MIDI\n");
     {
-        // Analog; Position and wave LFOs; legato; a Grain other than Init's.
-        for (const char* preset : {"Init", "Flower Juno", "Switchback Chords", "Rubber Bass", "Tape Wobble"}) {
+        // Analog, a wave LFO on Position and a long Grain; FM; legato with a ladder; comb and noise.
+        for (const char* preset : {"Init", "Marine Layer", "Ridgeline Keys", "Hiei Acid", "Trail Pluck"}) {
             // Patch first, then prepareToPlay (which waits for the tables), then play straight away,
             // so the processor's engine starts from the same state as the one below.
             auto p = std::make_unique<WaverunnerProcessor>();
@@ -328,8 +329,8 @@ int main() {
     std::printf("Presets set the macros\n");
     {
         auto a = makeProcessor();
-        applyPreset(*a, "Tape Wobble");   // Wobble, Bloom, Grit, Space
-        CHECK(a->macros().names()[0] == "Wobble" && a->macros().names()[3] == "Space" && a->macros().amount(0, "lfo1Amt") > 0.01f && a->macros().amount(1, "cutoff") > 0.05f,
+        applyPreset(*a, "Ridgeline Keys");   // Bark, Tremolo, Wear, Space
+        CHECK(a->macros().names()[0] == "Bark" && a->macros().names()[3] == "Space" && a->macros().amount(0, "osc3WarpAmt") > 0.01f && a->macros().amount(1, "lfo1Amt") > 0.05f,
               "a factory preset names its macros and assigns them");
         applyPreset(*a, "Init");   // none
         CHECK(a->macros().toJson().dump() == "[[],[],[],[]]" && a->macros().names()[0].isEmpty(), "Init clears them");
@@ -382,7 +383,7 @@ int main() {
     std::printf("Saving and reopening a project\n");
     {
         auto a = makeProcessor();
-        applyPreset(*a, "Dusty Keys");
+        applyPreset(*a, "Tuscan Organ");
         setParam(*a, "cutoff", 777.0f);
         CHECK(a->loadGpxText(garminGpx(cherry), "file").isEmpty(), "GPX didn't load");
         juce::MemoryBlock saved;
@@ -446,8 +447,8 @@ int main() {
         CHECK(q->macros().amount(0, "cutoff") == 0.25f && q->macros().amount(1, "cutoff") == -0.25f && q->macros().amount(0, "reverbMix") == 0.5f,
               "assignments reopen with the project");
         CHECK(std::abs(q->state().getParameter("macro2")->getValue() - 1.0f) < 1e-6f, "and so do the macros' values");
-        applyPreset(*q, "Neon Swell");   // its own macros (Bend in, Bloom, Space)
-        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Bend in" && q->macros().amount(0, "env3Amt") < 0,
+        applyPreset(*q, "Tuscan Flute");   // its own macros (Breath, Vibrato, Tone, Space)
+        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Breath" && q->macros().amount(0, "noise") > 0,
               "loading a factory preset replaces the assignments with its own");
         Json old = Json::parse(saved.toString().toStdString());
         old.set("macros", Json());

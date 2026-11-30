@@ -1,0 +1,29 @@
+{
+  "format": "waverunner-preset",
+  "version": 1,
+  "name": "Lantern Bells",
+  "author": "Kev's Kitchen",
+  "category": "Keys",
+  "notes": "Ring-modulated bells over Mount Hiei. Clang adds inharmonic partials.",
+  "activity": {"id": "hiei"},
+  "macros": {"map": [[{"id": "osc1WarpAmt", "amt": 0.35}, {"id": "osc6WarpAmt", "amt": 0.3}], [{"id": "env1D", "amt": 0.15}, {"id": "env1R", "amt": 0.12}], [{"id": "delayMix", "amt": 0.25}, {"id": "delayFb", "amt": 0.2}], [{"id": "reverbMix", "amt": 0.3}, {"id": "reverbSize", "amt": 0.2}]], "values": [0.2, 0.25, 0.1, 0.15], "names": ["Clang", "Ring out", "Echo", "Space"]},
+  "patch": {
+    "pos": 0.42,
+    "grain": 0.05,
+    "master": 0.804,
+    "analog": 0.05,
+    "glide": 0,
+    "bpm": 120,
+    "voices": "8",
+    "vel": {"amp": 0.7, "cut": 0.3},
+    "sub": {"level": 0, "oct": -1},
+    "noise": {"level": 0, "color": 0.5},
+    "fx": {"dist": {"on": false, "drive": 0.5, "tone": 0.6, "mix": 1, "type": "soft"}, "chorus": {"on": true, "rate": 0.3, "depth": 0.3, "mix": 0.25, "voices": 2}, "delay": {"on": true, "sync": true, "div": "1/8D", "time": 0.35, "fb": 0.3, "mix": 0.16, "pingpong": true}, "reverb": {"on": true, "size": 0.7, "damp": 0.35, "mix": 0.3, "pre": 0.03}, "eq": {"on": true, "low": -3, "mid": 0, "high": 2, "lowFreq": 180, "midFreq": 1000, "highFreq": 7000, "midQ": 0.7}, "phaser": {"on": false, "rate": 0.3, "color": 0.5, "mix": 1, "sync": false, "div": "1/4", "stages": 6}, "flanger": {"on": false, "rate": 0.15, "fb": 0.5, "mix": 1, "sync": false, "div": "1/2"}, "crush": {"on": false, "bits": 8, "rate": 12000, "mix": 1}, "tape": {"on": false, "wow": 0.3, "drive": 0.3, "tone": 0.6, "mix": 1}, "comp": {"on": false, "amount": 0.5, "attack": 0.01, "release": 0.15, "ratio": 4, "auto": true, "mix": 1}, "slots": ["eq", "chorus", "delay", "reverb"]},
+    "osc": [{"on": true, "level": 0.55, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "ring", "warpAmt": 0.55, "warpSrc": 4}, {"on": false, "level": 0.45, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 3, "detune": 0.15, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.6, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": false, "level": 0.5, "pan": 0, "oct": 0, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": true, "level": 0.0, "pan": 0, "oct": 2, "semi": 7, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "off", "warpAmt": 0, "warpSrc": 1}, {"on": true, "level": 0.35, "pan": 0, "oct": 1, "semi": 0, "fine": 0, "uni": 1, "detune": 0.2, "spread": 0.5, "warp": "mirror", "warpAmt": 0.5, "warpSrc": 1}],
+    "filter": {"type": "lp12", "cutoff": 9000, "res": 0.05, "drive": 0, "keytrack": 0.3},
+    "env1": {"a": 0.001, "d": 2.8, "s": 0.0, "r": 1.6},
+    "env2": {"a": 0.001, "d": 0.9, "s": 0, "r": 0.5, "dest": "cutoff", "amt": 0.18},
+    "env3": {"a": 0.001, "d": 0.3, "s": 0, "r": 0.3, "dest": "none", "amt": 0},
+    "lfo": [{"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 5.2, "dest": "pitch", "amt": 0.003, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}, {"shape": "sine", "rate": 1, "dest": "none", "amt": 0, "sync": false, "div": "1/4", "retrig": false}]
+  }
+}
