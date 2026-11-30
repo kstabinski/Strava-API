@@ -128,15 +128,18 @@ int main() {
             CHECK(d < 1e-5, "%s: %s differs by %g", p->presets()[size_t(i)].name.toRawUTF8(), where.c_str(), d);
         }
         // Every patch field except BPM: the project's tempo sets that.
-        CHECK(ParamTable::get().defs().size() == 180, "expected 180 patch parameters (134, 4 effect slots, Warp's 18, the new effects' 24), got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 184, "expected 184 host parameters (the patch's 134, 4 macros, 4 effect slots, Warp's 18, the new effects' 24), got %d", p->getParameters().size());
+        CHECK(ParamTable::get().defs().size() == 195, "expected 195 patch parameters (134, 4 effect slots, Warp's 18, the new effects' 24, the effect settings' 15), got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 199, "expected 199 host parameters (the patch's 134, 4 macros, 4 effect slots, Warp's 18, the new effects' 24, the effect settings' 15), got %d", p->getParameters().size());
         CHECK(p->getParameters()[138]->getName(30) == "Effect slot 1" && p->getParameters()[138]->getCurrentValueAsText() == "Distortion"
               && p->getParameters()[141]->getName(30) == "Effect slot 4" && p->getParameters()[141]->getCurrentValueAsText() == "Reverb"
               && p->getParameters()[138]->getNumSteps() == 10,
               "the effect slots come after the macros, where the effects order was, and offer the ten effects: %s", p->getParameters()[138]->getCurrentValueAsText().toRawUTF8());
         auto* comp = p->state().getParameter("compMix");
         CHECK(comp && comp->getParameterIndex() == 183 && p->state().getParameter("eqOn")->getParameterIndex() > p->state().getParameter("osc6WarpSrc")->getParameterIndex(),
-              "the new effects' parameters come last, after Warp's");
+              "the new effects' parameters come after Warp's (compMix at %d)", comp ? comp->getParameterIndex() : -1);
+        CHECK(p->state().getParameter("distType")->getParameterIndex() == 184 && p->state().getParameter("compRatio")->getParameterIndex() == 198
+              && p->state().getParameter("compRatio")->getCurrentValueAsText() == "4:1",
+              "the effect settings come last, nothing before them moved (Ratio 4:1 at first)");
         CHECK(p->getParameters()[134]->getName(20) == "Macro 1" && p->getParameters()[137]->getName(20) == "Macro 4", "the macros come after the patch's parameters");
         // Warp came later: its parameters come after the macros and the effects order, so nothing before moved.
         auto* warp1 = p->state().getParameter("osc1Warp");
@@ -789,8 +792,8 @@ int main() {
         sent.clear();
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
-              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 96 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
-              "ready: the 96 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 103 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
+              "ready: the 103 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
         const int m3 = p->state().getParameter("macro3")->getParameterIndex();
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));

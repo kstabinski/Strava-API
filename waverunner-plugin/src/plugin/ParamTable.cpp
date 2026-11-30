@@ -236,6 +236,30 @@ ParamTable::ParamTable() {
     num("compRelease", "Compressor release", 0.02f, 1, Curve::Log, FIELD(fx.comp.release), sec);
     num("compMix", "Compressor mix", 0, 1, Curve::Linear, FIELD(fx.comp.mix), pct);
 
+    // The effects' header settings (added later, together at the end, so nothing before them moves).
+    group = "Effect settings";
+    choice("distType", "Distortion type", juce::StringArray{"Soft", "Hard", "Fold"}, EFIELD(fx.dist.type, DistType));
+    choice("chorusVoices", "Chorus voices", juce::StringArray{"2", "4"},
+           [](const Params& p) { return p.fx.chorus.voices == 4 ? 1.0 : 0.0; }, [](Params& p, double v) { p.fx.chorus.voices = v > 0.5 ? 4 : 2; });
+    num("reverbPre", "Reverb pre-delay", 0, 0.2f, Curve::Linear, FIELD(fx.reverb.pre), sec);
+    num("eqLowFreq", "EQ low frequency", 30, 500, Curve::Log, FIELD(fx.eq.lowFreq), hz);
+    num("eqMidFreq", "EQ mid frequency", 200, 8000, Curve::Log, FIELD(fx.eq.midFreq), hz);
+    num("eqHighFreq", "EQ high frequency", 1500, 16000, Curve::Log, FIELD(fx.eq.highFreq), hz);
+    num("eqMidQ", "EQ mid Q", 0.3f, 4, Curve::Log, FIELD(fx.eq.midQ), [](float v) { return juce::String(v, 2); });
+    toggle("phaserSync", "Phaser sync", BFIELD(fx.phaser.sync));
+    choice("phaserDiv", "Phaser division", divs(), IFIELD(fx.phaser.div));
+    choice("phaserStages", "Phaser stages", juce::StringArray{"4", "6", "8"},
+           [](const Params& p) { return p.fx.phaser.stages == 4 ? 0.0 : p.fx.phaser.stages == 8 ? 2.0 : 1.0; },
+           [](Params& p, double v) { const int i = int(std::lround(v)); p.fx.phaser.stages = i <= 0 ? 4 : i >= 2 ? 8 : 6; });
+    toggle("flangerSync", "Flanger sync", BFIELD(fx.flanger.sync));
+    choice("flangerDiv", "Flanger division", divs(), IFIELD(fx.flanger.div));
+    num("tapeMix", "Tape mix", 0, 1, Curve::Linear, FIELD(fx.tape.mix), pct);
+    num("compAttack", "Compressor attack", 0.0001f, 0.1f, Curve::Log, FIELD(fx.comp.attack),
+        [](float v) { return v < 0.001f ? juce::String(v * 1000, 2) + " ms" : v < 0.01f ? juce::String(v * 1000, 1) + " ms" : juce::String(juce::roundToInt(v * 1000)) + " ms"; });
+    choice("compRatio", "Compressor ratio", juce::StringArray{"2:1", "4:1", "10:1"},
+           [](const Params& p) { return p.fx.comp.ratio <= 2 ? 0.0 : p.fx.comp.ratio >= 10 ? 2.0 : 1.0; },
+           [](Params& p, double v) { const int i = int(std::lround(v)); p.fx.comp.ratio = i <= 0 ? 2 : i >= 2 ? 10 : 4; });
+
     for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }
 

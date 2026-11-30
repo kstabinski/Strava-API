@@ -24,13 +24,15 @@
     "on": false,
     "drive": 0.5,
     "tone": 0.6,
-    "mix": 1
+    "mix": 1,
+    "type": "soft"
    },
    "chorus": {
     "on": false,
     "rate": 0.5,
     "depth": 0.5,
-    "mix": 0.5
+    "mix": 0.5,
+    "voices": 2
    },
    "delay": {
     "on": false,
@@ -45,25 +47,35 @@
     "on": false,
     "size": 0.6,
     "damp": 0.4,
-    "mix": 0.25
+    "mix": 0.25,
+    "pre": 0
    },
    "eq": {
     "on": false,
     "low": 0,
     "mid": 0,
-    "high": 0
+    "high": 0,
+    "lowFreq": 120,
+    "midFreq": 1000,
+    "highFreq": 6000,
+    "midQ": 0.7
    },
    "phaser": {
     "on": false,
     "rate": 0.3,
     "color": 0.5,
-    "mix": 1
+    "mix": 1,
+    "sync": false,
+    "div": "1/4",
+    "stages": 6
    },
    "flanger": {
     "on": false,
     "rate": 0.15,
     "fb": 0.5,
-    "mix": 1
+    "mix": 1,
+    "sync": false,
+    "div": "1/2"
    },
    "crush": {
     "on": false,
@@ -75,12 +87,16 @@
     "on": false,
     "wow": 0.3,
     "drive": 0.3,
-    "tone": 0.6
+    "tone": 0.6,
+    "mix": 1
    },
    "comp": {
     "on": false,
     "amount": 0.5,
+    "attack": 0.01,
     "release": 0.15,
+    "ratio": 4,
+    "auto": true,
     "mix": 1
    },
    "slots": [
@@ -272,13 +288,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": false,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.5
+      "mix": 0.5,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -293,25 +311,35 @@
       "on": false,
       "size": 0.6,
       "damp": 0.4,
-      "mix": 0.25
+      "mix": 0.25,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -323,12 +351,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -520,13 +552,15 @@
       "on": true,
       "drive": 0.45,
       "tone": 0.75,
-      "mix": 0.55
+      "mix": 0.55,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.45,
       "depth": 0.45,
-      "mix": 0.3
+      "mix": 0.3,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -541,25 +575,35 @@
       "on": true,
       "size": 0.55,
       "damp": 0.4,
-      "mix": 0.2
+      "mix": 0.2,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -571,12 +615,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -846,13 +894,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.55,
       "depth": 0.7,
-      "mix": 0.55
+      "mix": 0.55,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -867,25 +917,35 @@
       "on": true,
       "size": 0.7,
       "damp": 0.4,
-      "mix": 0.28
+      "mix": 0.28,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -897,12 +957,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -1157,13 +1221,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.3
+      "mix": 0.3,
+      "voices": 2
      },
      "delay": {
       "on": true,
@@ -1178,25 +1244,35 @@
       "on": true,
       "size": 0.85,
       "damp": 0.4,
-      "mix": 0.32
+      "mix": 0.32,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -1208,12 +1284,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -1470,13 +1550,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.2
+      "mix": 0.2,
+      "voices": 2
      },
      "delay": {
       "on": true,
@@ -1491,25 +1573,35 @@
       "on": true,
       "size": 0.35,
       "damp": 0.4,
-      "mix": 0.12
+      "mix": 0.12,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -1521,12 +1613,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -1773,13 +1869,15 @@
       "on": true,
       "drive": 0.55,
       "tone": 0.55,
-      "mix": 0.6
+      "mix": 0.6,
+      "type": "soft"
      },
      "chorus": {
       "on": false,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.5
+      "mix": 0.5,
+      "voices": 2
      },
      "delay": {
       "on": true,
@@ -1794,25 +1892,35 @@
       "on": true,
       "size": 0.3,
       "damp": 0.4,
-      "mix": 0.1
+      "mix": 0.1,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -1824,12 +1932,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -2063,13 +2175,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.35,
       "depth": 0.4,
-      "mix": 0.25
+      "mix": 0.25,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -2084,25 +2198,35 @@
       "on": true,
       "size": 0.45,
       "damp": 0.4,
-      "mix": 0.18
+      "mix": 0.18,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -2114,12 +2238,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -2366,13 +2494,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.4,
       "depth": 0.5,
-      "mix": 0.35
+      "mix": 0.35,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -2387,25 +2517,35 @@
       "on": true,
       "size": 0.6,
       "damp": 0.4,
-      "mix": 0.24
+      "mix": 0.24,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -2417,12 +2557,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -2665,13 +2809,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.3,
       "depth": 0.4,
-      "mix": 0.25
+      "mix": 0.25,
+      "voices": 2
      },
      "delay": {
       "on": true,
@@ -2686,25 +2832,35 @@
       "on": true,
       "size": 0.5,
       "damp": 0.4,
-      "mix": 0.2
+      "mix": 0.2,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -2716,12 +2872,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -2963,13 +3123,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.3
+      "mix": 0.3,
+      "voices": 2
      },
      "delay": {
       "on": true,
@@ -2984,25 +3146,35 @@
       "on": true,
       "size": 0.65,
       "damp": 0.4,
-      "mix": 0.25
+      "mix": 0.25,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -3014,12 +3186,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -3264,13 +3440,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.9,
       "depth": 0.5,
-      "mix": 0.4
+      "mix": 0.4,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -3285,25 +3463,35 @@
       "on": true,
       "size": 0.3,
       "damp": 0.4,
-      "mix": 0.12
+      "mix": 0.12,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -3315,12 +3503,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -3571,13 +3763,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": true,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.4
+      "mix": 0.4,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -3592,25 +3786,35 @@
       "on": true,
       "size": 0.85,
       "damp": 0.4,
-      "mix": 0.38
+      "mix": 0.38,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -3622,12 +3826,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [
@@ -3880,13 +4088,15 @@
       "on": false,
       "drive": 0.5,
       "tone": 0.6,
-      "mix": 1
+      "mix": 1,
+      "type": "soft"
      },
      "chorus": {
       "on": false,
       "rate": 0.5,
       "depth": 0.5,
-      "mix": 0.5
+      "mix": 0.5,
+      "voices": 2
      },
      "delay": {
       "on": false,
@@ -3901,25 +4111,35 @@
       "on": false,
       "size": 0.6,
       "damp": 0.4,
-      "mix": 0.25
+      "mix": 0.25,
+      "pre": 0
      },
      "eq": {
       "on": false,
       "low": 0,
       "mid": 0,
-      "high": 0
+      "high": 0,
+      "lowFreq": 120,
+      "midFreq": 1000,
+      "highFreq": 6000,
+      "midQ": 0.7
      },
      "phaser": {
       "on": false,
       "rate": 0.3,
       "color": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/4",
+      "stages": 6
      },
      "flanger": {
       "on": false,
       "rate": 0.15,
       "fb": 0.5,
-      "mix": 1
+      "mix": 1,
+      "sync": false,
+      "div": "1/2"
      },
      "crush": {
       "on": false,
@@ -3931,12 +4151,16 @@
       "on": false,
       "wow": 0.3,
       "drive": 0.3,
-      "tone": 0.6
+      "tone": 0.6,
+      "mix": 1
      },
      "comp": {
       "on": false,
       "amount": 0.5,
+      "attack": 0.01,
       "release": 0.15,
+      "ratio": 4,
+      "auto": true,
       "mix": 1
      },
      "slots": [

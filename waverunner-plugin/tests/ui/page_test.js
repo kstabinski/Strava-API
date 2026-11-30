@@ -526,21 +526,58 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   let fp = await lastParams();
   check(fp.fx.slots.join() === "dist,phaser,delay,reverb" && fp.fx.phaser.on && (await fxRow()).join() === "Distortion,Phaser,Delay,Reverb,Macros",
         "choosing Phaser in the second slot puts it there, switched on");
-  const phKnobs = await page.$$eval('#syn-fx .syn-card.fx[data-fx="phaser"] .k-label', (l) => l.map((x) => x.textContent));
+  const phKnobs = await page.$$eval('#syn-fx .syn-card.fx[data-fx="phaser"] .knobs .k-label', (l) => l.map((x) => x.textContent));
   check(phKnobs.join() === "Rate,Color,Mix", "with its own knobs: " + phKnobs.join(", "));
   check(await page.focus('#syn-fx .syn-card.fx[data-slot="1"] .fx-type').then(() => true) && await page.evaluate(() => document.activeElement.classList.contains("fx-type")), "the menu keeps the focus after the card rebuilds");
   await page.selectOption("#syn-fx .syn-card.fx >> nth=3 >> .fx-type", "dist");
   await page.waitForTimeout(40);
   fp = await lastParams();
   check(fp.fx.slots.join() === "reverb,phaser,delay,dist", "choosing an effect that's in another slot swaps the two: " + fp.fx.slots.join(" > "));
-  for (const [t, labels] of [["eq", "Low,Mid,High"], ["flanger", "Rate,Feedback,Mix"], ["crush", "Bits,Rate,Mix"], ["tape", "Wow,Drive,Tone"], ["comp", "Amt,Release,Mix"]]) {
+  // Each effect: three knobs (Mix always the third, but for EQ), its other settings in its title row.
+  for (const [t, labels, heads] of [["eq", "Low,Mid,High", "Freq,Freq,Freq,Q"], ["flanger", "Rate,Feedback,Mix", ""], ["crush", "Bits,Rate,Mix", ""],
+    ["tape", "Wow,Drive,Mix", "Tone"], ["comp", "Amt,Attack,Mix", "Ratio,Rel"], ["dist", "Drive,Tone,Mix", "Type"], ["chorus", "Rate,Depth,Mix", "Voices"], ["reverb", "Size,Damp,Mix", "Pre"]]) {
     await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", t);
     await page.waitForTimeout(30);
-    const got = await page.$$eval(`#syn-fx .syn-card.fx[data-fx="${t}"] .k-label`, (l) => l.map((x) => x.textContent).join());
-    const pic = await page.$eval(`#syn-fx .syn-card.fx[data-fx="${t}"] .fx-pic`, (x) => x.innerHTML).catch(() => "");
-    const ids = await page.$$eval(`#syn-fx .syn-card.fx[data-fx="${t}"] .k-dial`, (d) => d.map((x) => x.dataset.param || "").join());
-    check(got === labels && pic.length > 40 && !/NaN/.test(pic) && ids.split(",").every(Boolean), `${t}: ${got}, a picture, and each knob a macro can drive (${ids})`);
+    const card = `#syn-fx .syn-card.fx[data-fx="${t}"]`;
+    const got = await page.$$eval(card + " .knobs .k-label", (l) => l.map((x) => x.textContent).join());
+    const head = await page.$$eval(card + " .card-head .k-label", (l) => l.map((x) => x.textContent).join());
+    const pic = await page.$eval(card + " .fx-pic", (x) => x.innerHTML).catch(() => "");
+    const ids = await page.$$eval(card + " .k-dial", (d) => d.map((x) => x.dataset.param || "").join());
+    const headH = await page.$eval(card + " > .card-head", (h) => Math.round(h.getBoundingClientRect().height));
+    // Everything in the title row shows in full, inside the card.
+    const clipped = await page.$eval(card, (c) => { const r = c.getBoundingClientRect();
+      return [...c.querySelectorAll(".card-head > *, .card-head .picks > *")].filter((x) => !x.hidden && x.offsetParent).filter((x) => { const b = x.getBoundingClientRect(); return b.left < r.left || b.right > r.right - 4 || x.scrollWidth > x.clientWidth + 1; }).map((x) => x.className).join(); });
+    check(got === labels && head === heads && pic.length > 40 && !/NaN/.test(pic) && ids.split(",").every(Boolean) && headH <= 24 && !clipped,
+          `${t}: knobs ${got}; title row ${head || "(none)"} (${headH} px tall${clipped ? ", cut off: " + clipped : ""}); a picture; each knob and chip a macro can drive (${ids})`);
   }
+  // The title row's settings reach the plugin.
+  const lastFx = async () => (await lastParams()).fx;
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "comp"); await page.waitForTimeout(30);
+  await page.selectOption('#syn-fx .syn-card.fx[data-fx="comp"] .fx-menu select', "10");
+  let fxNow = await lastFx();
+  check(fxNow.comp.ratio === 10 && fxNow.comp.auto === true, "Compressor: Ratio 10:1 goes to the plugin (auto gain stays on)");
+  const relChip = '#syn-fx .syn-card.fx[data-fx="comp"] .knob.chip';
+  await page.dblclick(relChip + " .k-dial"); await page.fill(relChip + " .k-edit", "400 ms"); await page.press(relChip + " .k-edit", "Enter");
+  check(Math.abs((await lastFx()).comp.release - 0.4) < 1e-9 && /400 ms/.test(await page.textContent(relChip + " .k-out")), "double-clicking a chip types a value (Release 400 ms)");
+  const rcb = await page.locator(relChip).boundingBox();
+  await page.mouse.move(rcb.x + rcb.width / 2, rcb.y + rcb.height / 2); await page.mouse.down(); await page.mouse.move(rcb.x + rcb.width / 2, rcb.y - 30, { steps: 3 }); await page.mouse.up();
+  check((await lastFx()).comp.release > 0.45, "and dragging it up turns it up (" + (await lastFx()).comp.release.toFixed(3) + " s)");
+  // EQ: clicking a band shows its frequency (and Mid its Q) in the title row.
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "eq"); await page.waitForTimeout(30);
+  const eqHead = () => page.$$eval('#syn-fx .syn-card.fx[data-fx="eq"] .card-head .knob.chip:not([hidden])', (c) => c.map((x) => x.dataset.band + ":" + x.querySelector(".k-label").textContent + "=" + x.querySelector(".k-out").textContent).join(" "));
+  check(await eqHead() === "mid:Freq=1.0 kHz mid:Q=0.70", "EQ shows the Mid band's frequency and Q at first: " + await eqHead());
+  await page.click('#syn-fx .syn-card.fx[data-fx="eq"] .knobs .knob[data-band="low"] .k-label');
+  check(await eqHead() === "low:Freq=120 Hz" && await page.$eval('#syn-fx .syn-card.fx[data-fx="eq"] .knobs .knob[data-band="low"]', (k) => k.classList.contains("band-on")),
+        "clicking Low shows its frequency instead, and marks it: " + await eqHead());
+  const lowChip = '#syn-fx .syn-card.fx[data-fx="eq"] .knob.chip[data-band="low"]';
+  await page.dblclick(lowChip + " .k-dial"); await page.fill(lowChip + " .k-edit", "250"); await page.press(lowChip + " .k-edit", "Enter");
+  check((await lastFx()).eq.lowFreq === 250, "and typing 250 sets the low band to 250 Hz");
+  // Synced rates are note values, not knobs a macro can turn.
+  await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "phaser"); await page.waitForTimeout(30);
+  await page.click('#syn-fx .syn-card.fx[data-fx="phaser"] .tog:text-is("Sync")'); await page.waitForTimeout(30);
+  const phRate = '#syn-fx .syn-card.fx[data-fx="phaser"] .knobs .knob:has(.k-label:text-is("Rate"))';
+  check((await lastFx()).phaser.sync === true && await page.textContent(phRate + " .k-out") === "1/4" && !(await page.getAttribute(phRate + " .k-dial", "data-param")),
+        "Phaser's Sync makes its Rate a note value (1/4), which a macro can't turn");
   await page.selectOption("#syn-fx .syn-card.fx >> nth=0 >> .fx-type", "crush");
   await page.selectOption("#syn-fx .syn-card.fx >> nth=1 >> .fx-type", "eq");
   await page.waitForTimeout(30);
@@ -563,7 +600,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.waitForTimeout(60);
   const after = await pics();
   check(after.every((h, i) => h !== before[i]), "and all four redraw when their settings change (automation here)");
-  const revKnob = page.locator("#syn-fx .syn-card.fx >> nth=3 >> .k-dial >> nth=0");
+  const revKnob = page.locator("#syn-fx .syn-card.fx >> nth=3 >> .knobs .k-dial >> nth=0");
   const rb = await revKnob.boundingBox(), revBefore = (await pics())[3];
   await page.mouse.move(rb.x + rb.width / 2, rb.y + rb.height / 2); await page.mouse.down(); await page.mouse.move(rb.x + rb.width / 2, rb.y - 40, { steps: 3 }); await page.mouse.up();
   await page.waitForTimeout(60);

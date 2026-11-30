@@ -18,6 +18,8 @@ enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, Heart
 enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off, Notch, Comb, Formant };   // new types go last, so saved indices keep their meaning
 enum class VoiceMode { Poly8, Poly6, Poly4, Mono, Legato };
 // The effects a slot can hold (new ones go last, so saved indices keep their meaning).
+enum class DistType { Soft, Hard, Fold };
+const char* distTypeName(DistType t);
 enum class FxType { Dist, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Crush, Tape, Comp };
 constexpr int kNumFxTypes = 10;
 constexpr int kNumDivs = 12;            // the tempo's note values
@@ -66,16 +68,16 @@ struct Params {
     struct { double level = 0, oct = -1; } sub;
     struct { double level = 0, color = 0.5; } noise;
     struct {
-        struct { bool on = false; double drive = 0.5, tone = 0.6, mix = 1; } dist;
-        struct { bool on = false; double rate = 0.5, depth = 0.5, mix = 0.5; } chorus;
+        struct { bool on = false; double drive = 0.5, tone = 0.6, mix = 1; DistType type = DistType::Soft; } dist;
+        struct { bool on = false; double rate = 0.5, depth = 0.5, mix = 0.5; int voices = 2; } chorus;
         struct { bool on = false, sync = true; int div = 7; double time = 0.35, fb = 0.35, mix = 0.25; bool pingpong = true; } delay;
-        struct { bool on = false; double size = 0.6, damp = 0.4, mix = 0.25; } reverb;
-        struct { bool on = false; double low = 0, mid = 0, high = 0; } eq;                         // dB
-        struct { bool on = false; double rate = 0.3, color = 0.5, mix = 1; } phaser;
-        struct { bool on = false; double rate = 0.15, fb = 0.5, mix = 1; } flanger;
+        struct { bool on = false; double size = 0.6, damp = 0.4, mix = 0.25, pre = 0; } reverb;   // pre: seconds
+        struct { bool on = false; double low = 0, mid = 0, high = 0, lowFreq = 120, midFreq = 1000, highFreq = 6000, midQ = 0.7; } eq;   // gains in dB
+        struct { bool on = false; double rate = 0.3, color = 0.5, mix = 1; bool sync = false; int div = 5, stages = 6; } phaser;
+        struct { bool on = false; double rate = 0.15, fb = 0.5, mix = 1; bool sync = false; int div = 3; } flanger;
         struct { bool on = false; double bits = 8, rate = 12000, mix = 1; } crush;
-        struct { bool on = false; double wow = 0.3, drive = 0.3, tone = 0.6; } tape;
-        struct { bool on = false; double amount = 0.5, release = 0.15, mix = 1; } comp;
+        struct { bool on = false; double wow = 0.3, drive = 0.3, tone = 0.6, mix = 1; } tape;
+        struct { bool on = false; double amount = 0.5, attack = 0.01, release = 0.15, mix = 1, ratio = 4; bool autoGain = true; } comp;
         // The four slots, in the order they run: which effect each holds. An effect in two slots
         // runs in the first.
         std::array<FxType, 4> slots{{FxType::Dist, FxType::Chorus, FxType::Delay, FxType::Reverb}};

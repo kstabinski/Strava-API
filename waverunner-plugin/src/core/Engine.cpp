@@ -62,6 +62,7 @@ Engine::Engine(double sampleRate, uint32_t seed) : sr_(sampleRate), p_(Params::i
     flR_.init(int(std::ceil(sr_ * 0.01)));
     tpL_.init(int(std::ceil(sr_ * 0.02)));
     tpR_.init(int(std::ceil(sr_ * 0.02)));
+    rvPre_.init(int(std::ceil(sr_ * 0.21)));
     const int combs[8] = {1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617}, aps[4] = {556, 441, 341, 225};
     auto len = [](double v) { return std::max(1, int(std::floor(v + 0.5))); };
     for (int k = 0; k < 8; ++k) { rvL_[k].b.assign(len(combs[k] * s), 0.0f); rvR_[k].b.assign(len((combs[k] + 23) * s), 0.0f); }
@@ -668,8 +669,8 @@ void Engine::effects(float* L, float* R, int N, double bpm) {
             case FxType::Delay: if (fx.delay.on) fxDelay(L, R, N, bpm); break;
             case FxType::Reverb: if (fx.reverb.on) fxReverb(L, R, N); break;
             case FxType::EQ: if (fx.eq.on) fxEq(L, R, N); break;
-            case FxType::Phaser: if (fx.phaser.on) fxPhaser(L, R, N); break;
-            case FxType::Flanger: if (fx.flanger.on) fxFlanger(L, R, N); break;
+            case FxType::Phaser: if (fx.phaser.on) fxPhaser(L, R, N, bpm); break;
+            case FxType::Flanger: if (fx.flanger.on) fxFlanger(L, R, N, bpm); break;
             case FxType::Crush: if (fx.crush.on) fxCrush(L, R, N); break;
             case FxType::Tape: if (fx.tape.on) fxTape(L, R, N); break;
             case FxType::Comp: if (fx.comp.on) fxComp(L, R, N); break;
@@ -677,15 +678,21 @@ void Engine::effects(float* L, float* R, int N, double bpm) {
     }
 }
 
+// Its Type: Soft (tanh), Hard (clipped at full level) or Fold (a sine folder: past full level the
+// wave folds back on itself, brighter and more synthetic as Drive goes up).
 void Engine::fxDist(float* L, float* R, int N) {
     const auto& d = p_.fx.dist;
     const double sr = sr_;
     if (d.mix <= 0) return;
-    const double g = 1 + d.drive * 24, b = 0.15 * d.drive, tb = std::tanh(b), mk = 1 / (1 + d.drive * 2.5);
+    const DistType type = d.type;
+    auto shape = [type](double u) {
+        return type == DistType::Hard ? std::max(-1.0, std::min(1.0, u)) : type == DistType::Fold ? std::sin(1.5707963267948966 * u) : std::tanh(u);
+    };
+    const double g = 1 + d.drive * 24, b = 0.15 * d.drive, tb = shape(b), mk = 1 / (1 + d.drive * 2.5);
     const double fc = std::min(sr * 0.45, 700 * std::pow(18000.0 / 700, d.tone)), a = 1 - std::exp(-2 * kPi * fc / sr), mix = d.mix;
     for (int i = 0; i < N; ++i) {
-        dsL_ += a * ((std::tanh(L[i] * g + b) - tb) * mk - dsL_);
-        dsR_ += a * ((std::tanh(R[i] * g + b) - tb) * mk - dsR_);
+        dsL_ += a * ((shape(L[i] * g + b) - tb) * mk - dsL_);
+        dsR_ += a * ((shape(R[i] * g + b) - tb) * mk - dsR_);
         L[i] = float(L[i] + mix * (dsL_ - L[i]));
         R[i] = float(R[i] + mix * (dsR_ - R[i]));
     }
@@ -695,12 +702,20 @@ void Engine::fxChorus(float* L, float* R, int N) {
     const auto& c = p_.fx.chorus;
     const double sr = sr_;
     if (c.mix <= 0) return;
-    const double inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix;
+    // Four voices: a second pair, a little later and a quarter cycle on, beside the first.
+    const double inc = c.rate / sr, base = 0.007 * sr, dep = 0.0035 * sr * c.depth, mix = c.mix, base2 = base * 1.4;
+    const bool four = c.voices == 4;
     for (int i = 0; i < N; ++i) {
         chL_.push((double(L[i]) + R[i]) * 0.5);
         chPh_ += inc; if (chPh_ >= 1) chPh_ -= 1;
         const double tri = 1 - 4 * std::abs(chPh_ - 0.5);
-        const double wl = chL_.read(base + dep * tri), wr = chL_.read(base - dep * tri);
+        double wl = chL_.read(base + dep * tri), wr = chL_.read(base - dep * tri);
+        if (four) {
+            double p2 = chPh_ + 0.25; if (p2 >= 1) p2 -= 1;
+            const double tri2 = 1 - 4 * std::abs(p2 - 0.5);
+            wl = 0.5 * (wl + chL_.read(base2 + dep * tri2));
+            wr = 0.5 * (wr + chL_.read(base2 - dep * tri2));
+        }
         L[i] = float((L[i] + mix * wl) / (1 + mix * 0.5));
         R[i] = float((R[i] + mix * wr) / (1 + mix * 0.5));
     }
@@ -727,9 +742,12 @@ void Engine::fxDelay(float* L, float* R, int N, double bpm) {
 void Engine::fxReverb(float* L, float* R, int N) {
     const auto& rv = p_.fx.reverb;
     if (rv.mix <= 0) return;
-    const double fb = 0.7 + rv.size * 0.28, damp = rv.damp * 0.4, wet = rv.mix * 3, dry = 1 - rv.mix * 0.4;
+    // Pre-delay: the tail starts up to 200 ms after the sound.
+    const double fb = 0.7 + rv.size * 0.28, damp = rv.damp * 0.4, wet = rv.mix * 3, dry = 1 - rv.mix * 0.4, pre = std::min(0.2, std::max(0.0, rv.pre)) * sr_;
     for (int i = 0; i < N; ++i) {
-        const double x = (double(L[i]) + R[i]) * 0.015;
+        double x = (double(L[i]) + R[i]) * 0.015;
+        rvPre_.push(x);
+        if (pre > 0) x = rvPre_.read(pre);
         double a = 0, b = 0;
         for (int k = 0; k < 8; ++k) { a += rvL_[k].run(x, fb, damp); b += rvR_[k].run(x, fb, damp); }
         for (int k = 0; k < 4; ++k) { a = apL_[k].run(a); b = apR_[k].run(b); }
@@ -740,11 +758,11 @@ void Engine::fxReverb(float* L, float* R, int N) {
 
 namespace {
 // EQ's bands as RBJ biquads (b0 b1 b2 a1 a2, over a0): 0 a low shelf, 1 a bell (Q 0.7), 2 a high shelf.
-std::array<double, 5> eqCoeffs(int kind, double f0, double gain, double sr) {
+std::array<double, 5> eqCoeffs(int kind, double f0, double gain, double sr, double q) {
     const double A = std::pow(10.0, gain / 40), w = 2 * kPi * f0 / sr, cs = std::cos(w), sn = std::sin(w);
     double b0, b1, b2, a0, a1, a2;
     if (kind == 1) {
-        const double al = sn / 1.4;
+        const double al = sn / (2 * q);
         b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A;
     } else {
         const double al = sn / 1.4142135623730951, sq = 2 * std::sqrt(A) * al, ap = A + 1, am = A - 1;
@@ -755,13 +773,14 @@ std::array<double, 5> eqCoeffs(int kind, double f0, double gain, double sr) {
 }
 }  // namespace
 
-// EQ: a low shelf at 120 Hz, a bell at 1 kHz and a high shelf at 6 kHz, each ±12 dB.
+// EQ: a low shelf (30 to 500 Hz, 120 at first), a bell (200 Hz to 8 kHz, 1 kHz at first; its Q
+// 0.3 to 4) and a high shelf (1.5 to 16 kHz, 6 kHz at first), each ±12 dB.
 void Engine::fxEq(float* L, float* R, int N) {
     const auto& F = p_.fx.eq;
-    const double gains[3] = {F.low, F.mid, F.high}, freqs[3] = {120, 1000, 6000};
+    const double gains[3] = {F.low, F.mid, F.high}, freqs[3] = {F.lowFreq, F.midFreq, F.highFreq};
     for (int kind = 0; kind < 3; ++kind) {
         if (gains[kind] == 0) continue;
-        const auto c = eqCoeffs(kind, freqs[kind], gains[kind], sr_);
+        const auto c = eqCoeffs(kind, std::min(sr_ * 0.45, freqs[kind]), gains[kind], sr_, F.midQ);
         auto& z = eqZ_[size_t(kind)];
         for (int i = 0; i < N; ++i) {
             double x = L[i], y = c[0] * x + z[0];
@@ -774,9 +793,10 @@ void Engine::fxEq(float* L, float* R, int N) {
 
 // Phaser: six first-order allpasses swept together from 150 Hz to about 4 kHz (the right side a
 // quarter cycle on), Color feeding the output back; at 100% Mix, half dry and half wet.
-void Engine::fxPhaser(float* L, float* R, int N) {
+void Engine::fxPhaser(float* L, float* R, int N, double bpm) {
     const auto& F = p_.fx.phaser;
-    const double sr = sr_, inc = F.rate / sr, fb = F.color * 0.85, mix = F.mix * 0.5;
+    const double sr = sr_, inc = (F.sync ? bpm / 60 / divBeats(F.div) : F.rate) / sr, fb = F.color * 0.85, mix = F.mix * 0.5;
+    const int stages = F.stages == 4 || F.stages == 8 ? F.stages : 6;
     for (int i = 0; i < N; ++i) {
         phPh_ += inc; if (phPh_ >= 1) phPh_ -= 1;
         for (int c = 0; c < 2; ++c) {
@@ -785,16 +805,16 @@ void Engine::fxPhaser(float* L, float* R, int N) {
             auto& z = c ? phZR_ : phZL_;
             const double x = c ? R[i] : L[i];
             double y = x + fb * (c ? phYR_ : phYL_);
-            for (int k = 0; k < 6; ++k) { const double o = a * y + z[size_t(k)]; z[size_t(k)] = y - a * o; y = o; }
+            for (int k = 0; k < stages; ++k) { const double o = a * y + z[size_t(k)]; z[size_t(k)] = y - a * o; y = o; }
             if (c) { phYR_ = y; R[i] = float(x + mix * (y - x)); } else { phYL_ = y; L[i] = float(x + mix * (y - x)); }
         }
     }
 }
 
 // Flanger: a delay swept between 0.4 and 4 ms (the right side a quarter cycle on), fed back.
-void Engine::fxFlanger(float* L, float* R, int N) {
+void Engine::fxFlanger(float* L, float* R, int N, double bpm) {
     const auto& F = p_.fx.flanger;
-    const double sr = sr_, inc = F.rate / sr, fb = F.fb, mix = F.mix * 0.5;
+    const double sr = sr_, inc = (F.sync ? bpm / 60 / divBeats(F.div) : F.rate) / sr, fb = F.fb, mix = F.mix * 0.5;
     for (int i = 0; i < N; ++i) {
         flPh_ += inc; if (flPh_ >= 1) flPh_ -= 1;
         const double mL = 0.5 - 0.5 * std::cos(2 * kPi * flPh_), mR = 0.5 - 0.5 * std::cos(2 * kPi * (flPh_ + 0.25));
@@ -822,7 +842,7 @@ void Engine::fxCrush(float* L, float* R, int N) {
 // low-pass from 18 kHz (Tone up) down to 2.5 kHz.
 void Engine::fxTape(float* L, float* R, int N) {
     const auto& F = p_.fx.tape;
-    const double sr = sr_, g = 1 + 3 * F.drive, mk = (1 + 0.5 * F.drive) / g, w = F.wow;
+    const double sr = sr_, g = 1 + 3 * F.drive, mk = (1 + 0.5 * F.drive) / g, w = F.wow, mix = F.mix;
     const double fc = std::min(sr * 0.45, 2500 * std::pow(18000.0 / 2500, F.tone)), a = 1 - std::exp(-2 * kPi * fc / sr);
     for (int i = 0; i < N; ++i) {
         tpW_ += 0.55 / sr; if (tpW_ >= 1) tpW_ -= 1;
@@ -830,22 +850,29 @@ void Engine::fxTape(float* L, float* R, int N) {
         const double d = (0.006 + w * (0.0025 * std::sin(2 * kPi * tpW_) + 0.0003 * std::sin(2 * kPi * tpF_))) * sr;
         tpL_.push(std::tanh(L[i] * g) * mk); tpR_.push(std::tanh(R[i] * g) * mk);
         tzL_ += a * (tpL_.read(d) - tzL_); tzR_ += a * (tpR_.read(d) - tzR_);
-        L[i] = float(tzL_);
-        R[i] = float(tzR_);
+        L[i] = float(L[i] + mix * (tzL_ - L[i]));
+        R[i] = float(R[i] + mix * (tzR_ - R[i]));
     }
 }
 
-// Compressor: follows the louder side's peaks (at once, so nothing overshoots; Release to let go); above the
-// threshold (0 to -40 dB as Amount turns up) it's 4:1, made up so peaks around -10 dB come out as loud.
+// Compressor: follows the louder side's peaks (Attack to catch them: slower lets the front of a note
+// through, which punches; Release to let go). Above the threshold (0 to -40 dB as Amount turns up)
+// it turns down by its Ratio (2, 4 or 10 to 1). Auto gain gives back what it has been taking off
+// lately (catching up within about 50 ms, letting go over about 0.6 s), so a held chord comes out
+// about as loud as it went in, stabs in a row keep it, and a note after silence isn't made louder.
 void Engine::fxComp(float* L, float* R, int N) {
     const auto& F = p_.fx.comp;
-    const double sr = sr_, thr = -40 * F.amount, slope = 0.75, make = std::max(0.0, -10 - thr) * slope, mix = F.mix;
-    const double rl = std::exp(-1 / (std::max(0.01, F.release) * sr));
+    const double ratio = F.ratio == 2 || F.ratio == 10 ? F.ratio : 4;
+    const double sr = sr_, thr = -40 * F.amount, slope = 1 - 1 / ratio, mix = F.mix;
+    const bool autoGain = F.autoGain;
+    const double at = std::exp(-1 / (std::max(0.0001, F.attack) * sr)), rl = std::exp(-1 / (std::max(0.01, F.release) * sr)), up = std::exp(-1 / (0.05 * sr)), down = std::exp(-1 / (0.6 * sr));
     for (int i = 0; i < N; ++i) {
-        const double xl = L[i], xr = R[i], pk = std::max(std::abs(xl), std::abs(xr));
-        cmE_ = pk > cmE_ ? pk : rl * cmE_ + (1 - rl) * pk;
-        const double over = 20 * std::log10(std::max(cmE_, 1e-6)) - thr;
-        const double gn = std::pow(10.0, (make - (over > 0 ? over * slope : 0)) / 20);
+        const double xl = L[i], xr = R[i], pk = std::max(std::abs(xl), std::abs(xr)), k = pk > cmE_ ? at : rl;
+        cmE_ = k * cmE_ + (1 - k) * pk;
+        const double over = 20 * std::log10(std::max(cmE_, 1e-6)) - thr, gr = over > 0 ? over * slope : 0;
+        const double av = gr > cmA_ ? up : down;
+        cmA_ = av * cmA_ + (1 - av) * gr;
+        const double gn = std::pow(10.0, ((autoGain ? cmA_ : 0) - gr) / 20);
         L[i] = float(xl + mix * (xl * gn - xl));
         R[i] = float(xr + mix * (xr * gn - xr));
     }

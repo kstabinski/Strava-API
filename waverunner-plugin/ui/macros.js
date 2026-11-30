@@ -59,13 +59,15 @@
     "fx:phaser": { Rate: "phaserRate", Color: "phaserColor", Mix: "phaserMix" },
     "fx:flanger": { Rate: "flangerRate", Feedback: "flangerFb", Mix: "flangerMix" },
     "fx:crush": { Bits: "crushBits", Rate: "crushRate", Mix: "crushMix" },
-    "fx:tape": { Wow: "tapeWow", Drive: "tapeDrive", Tone: "tapeTone" },
-    "fx:comp": { Amount: "compAmount", Amt: "compAmount", Release: "compRelease", Mix: "compMix" },
+    "fx:tape": { Wow: "tapeWow", Drive: "tapeDrive", Mix: "tapeMix" },
+    "fx:comp": { Amount: "compAmount", Amt: "compAmount", Attack: "compAttack", Mix: "compMix" },
   };
   const isMacroKnob = (k) => !!k.closest(".macros");
   function knobId(k) {
     const label = k.querySelector(".k-label")?.textContent.trim();
     if (!label || isMacroKnob(k)) return null;
+    if (k.dataset.pid) return k.dataset.pid;   // a chip in a title row says which it is
+    if (k.dataset.notevalue) return null;      // a synced rate or time: a note value, not a smooth knob
     // A synced LFO rate or delay time is a note value, not a continuous knob.
     const top = k.querySelector(".k-dial")?.getAttribute("aria-valuemax");
     if (label === "Rate" && k.closest(".lfo") && top !== "20" || label === "Time" && k.closest(".fx") && top !== "2.4") return null;

@@ -145,6 +145,17 @@ custom("effects: reverb first, distortion last", "cherry-blossom", {
   fx: { slots: ["reverb", "chorus", "delay", "dist"], reverb: { on: true, size: 0.8, mix: 0.4 }, chorus: { on: true }, dist: { on: true, drive: 0.8, mix: 0.7 } } }, phrase);
 custom("effects: a type in two slots runs once; EQ cuts, bitcrush at full rate", "hiei", {
   fx: { slots: ["eq", "eq", "crush", "comp"], eq: { on: true, low: -12, mid: 12, high: -7 }, crush: { on: true, bits: 12, rate: 48000, mix: 1 }, comp: { on: true, amount: 0.3, release: 0.6, mix: 1 } } }, phrase);
+custom("effect headers: hard distortion, 4-voice chorus, synced phaser (8 stages), synced flanger", "eugene", {
+  fx: { slots: ["dist", "chorus", "phaser", "flanger"], dist: { on: true, type: "hard", drive: 0.6, mix: 0.8 }, chorus: { on: true, voices: 4, depth: 0.8, mix: 0.6 },
+    phaser: { on: true, sync: true, div: "1/8", stages: 8, color: 0.6 }, flanger: { on: true, sync: true, div: "1/4D", fb: 0.5, mix: 0.7 } }, bpm: 104 },
+  [...phrase, { block: 200, type: "params", patch: { fx: { dist: { type: "fold", drive: 0.9 }, phaser: { stages: 4 } } } }]);
+custom("effect headers: EQ frequencies and Q, reverb pre-delay, tape mix", "philly", {
+  fx: { slots: ["eq", "tape", "delay", "reverb"], eq: { on: true, low: 7, lowFreq: 300, mid: -6, midFreq: 2400, midQ: 2.5, high: 5, highFreq: 11000 },
+    tape: { on: true, wow: 0.6, drive: 0.5, tone: 0.4, mix: 0.6 }, reverb: { on: true, pre: 0.08, size: 0.7, mix: 0.35 } } }, phrase);
+custom("effect headers: compressor attack, ratios, release, auto gain off and on", "hiei", {
+  osc: [{ on: true, level: 0.9 }, { on: true, level: 0.7 }, {}, {}, {}, {}],
+  fx: { slots: ["comp", "chorus", "delay", "reverb"], comp: { on: true, amount: 0.7, attack: 0.03, release: 0.25, ratio: 10, auto: false, mix: 0.9 } } },
+  [...phrase, { block: 120, type: "params", patch: { fx: { comp: { ratio: 2, auto: true, attack: 0.0005 } } } }]);
 custom("power and grade as LFOs", "eugene", {
   lfo: [{ shape: "m:pwr", rate: 1.2, dest: "cutoff", amt: 0.35 }, { shape: "m:grade", rate: 0.8, dest: "pos", amt: 0.3, retrig: true }, {}, {}],
   osc: [{ on: true }, { on: true, level: 0.4 }, {}, {}, {}, {}] }, phrase);

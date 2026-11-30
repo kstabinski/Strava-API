@@ -454,6 +454,14 @@ body.reordering, body.reordering * { cursor: grabbing !important; user-select: n
 .syn-card.off .picks .tog[aria-pressed="true"] { background: transparent; color: var(--ink-soft); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
 .syn-card.fx > .knobs { display: flex; flex-wrap: nowrap; align-items: flex-end; justify-content: space-between; gap: 0; }
 .syn-card.fx .knob { width: 48px; flex: none; }
+/* The title row's chips, menus and switches, compact so they fit beside the name. */
+.syn-card.fx > .card-head .picks { display: flex; align-items: center; gap: 4px; margin-left: auto; min-width: 0; }
+.syn-card.fx .knob.chip { width: auto; height: 19px; align-items: center; padding: 0 5px; gap: 3px; }
+.syn-card.fx .knob.chip .k-label { font-size: 9.5px; letter-spacing: .03em; }
+.syn-card.fx .knob.chip .k-out { font-size: 10.5px; }
+#synth .syn-card.fx .card-head .fx-menu select { height: 19px; padding: 0 13px 0 5px; font-size: 10.5px; line-height: 17px; background-position: right 4px center; background-size: 7px 4px; }
+.syn-card.fx .knob.band-on .k-label { color: var(--c); }
+.syn-card.fx .knob.band-on .k-dial { filter: drop-shadow(0 0 3px color-mix(in oklab, var(--c) 55%, transparent)); }
 .fx-pic { flex: none; align-self: center; width: 44px; height: 32px; margin: 0 0 8px 0; overflow: visible; }
 .fx-pic path { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .fx-pic .fx-faint { stroke: var(--ink-faint); stroke-width: 1.2; }

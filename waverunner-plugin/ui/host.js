@@ -378,10 +378,10 @@
   const cmul = ([a, b], [c, d]) => [a * c - b * d, a * d + b * c];
   // Mixed as the engine does: dry plus Mix x half the way to the wet (wet = G), so 100% is half and half.
   const halfWet = (G, mix) => [1 + mix * 0.5 * (G[0] - 1), mix * 0.5 * G[1]];
-  const eqBand = (kind, f0, gain, f) => {   // the engine's biquads (Engine.cpp eqCoeffs), at 48 kHz
+  const eqBand = (kind, f0, gain, f, q = 0.7) => {   // the engine's biquads (Engine.cpp eqCoeffs), at 48 kHz
     const A = Math.pow(10, gain / 40), w = (2 * Math.PI * f0) / 48000, cs = Math.cos(w), sn = Math.sin(w);
     let b0, b1, b2, a0, a1, a2;
-    if (kind === 1) { const al = sn / 1.4; b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
+    if (kind === 1) { const al = sn / (2 * q); b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
     else {
       const al = sn / Math.SQRT2, sq = 2 * Math.sqrt(A) * al, ap = A + 1, am = A - 1;
       if (kind === 0) { b0 = A * (ap - am * cs + sq); b1 = 2 * A * (am - ap * cs); b2 = A * (ap - am * cs - sq); a0 = ap + am * cs + sq; a1 = -2 * (am + ap * cs); a2 = ap + am * cs - sq; }
@@ -392,14 +392,15 @@
     return cdiv(num, den);
   };
   const FX_PICTURES = {
-    eq: (f) => response((fr) => [[0, 120, +f.low || 0], [1, 1000, +f.mid || 0], [2, 6000, +f.high || 0]]
-      .reduce((h, [k, f0, g]) => (g ? cmul(h, eqBand(k, f0, g, fr)) : h), [1, 0])),
+    eq: (f) => response((fr) => [[0, +f.lowFreq || 120, +f.low || 0], [1, +f.midFreq || 1000, +f.mid || 0], [2, +f.highFreq || 6000, +f.high || 0]]
+      .reduce((h, [k, f0, g]) => (g ? cmul(h, eqBand(k, f0, g, fr, +f.midQ || 0.7)) : h), [1, 0])),
     phaser: (f) => response((fr) => {
       // Six allpasses at the middle of the sweep (about 775 Hz), fed back by Color.
       const fc = 150 * Math.pow(2, 2.35), t = Math.tan((Math.PI * fc) / 48000), a = (t - 1) / (t + 1), om = (2 * Math.PI * fr) / 48000;
       const z = [Math.cos(om), -Math.sin(om)], one = cdiv([a + z[0], z[1]], [1 + a * z[0], a * z[1]]);
       let A = [1, 0];
-      for (let k = 0; k < 6; k++) A = cmul(A, one);
+      const stages = f.stages === 4 || f.stages === 8 ? f.stages : 6;
+      for (let k = 0; k < stages; k++) A = cmul(A, one);
       const fb = clamp01(f.color) * 0.85;
       return halfWet(cdiv(A, [1 - fb * A[0], -fb * A[1]]), clamp01(f.mix));
     }),
@@ -418,17 +419,21 @@
     tape: (f) => {
       // Two cycles, squashed by Drive (as the engine's tanh, made up) and wobbled in time by Wow.
       const g = 1 + 3 * clamp01(f.drive), mk = (1 + 0.5 * clamp01(f.drive)) / g, w = clamp01(f.wow);
-      const pts = Array.from({ length: N }, (_, i) => { const u = i / (N - 1), ph = 2 * u + w * 0.18 * Math.sin(2 * Math.PI * u * 1.5); return [X(i), 16 - 12 * Math.tanh(0.95 * Math.sin(2 * Math.PI * ph) * g) * mk]; });
+      const mix = f.mix === undefined ? 1 : clamp01(f.mix);   // (Mix blends it with the clean wave)
+      const pts = Array.from({ length: N }, (_, i) => {
+        const u = i / (N - 1), ph = 2 * u + w * 0.18 * Math.sin(2 * Math.PI * u * 1.5), dry = 0.95 * Math.sin(4 * Math.PI * u);
+        return [X(i), 16 - 12 * (dry + mix * (Math.tanh(0.95 * Math.sin(2 * Math.PI * ph) * g) * mk - dry))];
+      });
       const dry = Array.from({ length: N }, (_, i) => [X(i), 16 - 12 * 0.95 * Math.sin((4 * Math.PI * i) / (N - 1))]);
       return `<path class="fx-faint" d="${line(dry)}"/><path d="${line(pts)}" style="opacity:${(0.45 + 0.55 * clamp01(f.tone)).toFixed(2)}"/>`;
     },
     comp: (f) => {
-      // Level in (-48 to 0 dB, across) against level out (up): 1:1 below the threshold, 4:1 above,
-      // with the makeup; Mix blends it with the dry line.
-      const thr = -40 * clamp01(f.amount), make = Math.max(0, -10 - thr) * 0.75, mix = clamp01(f.mix);
+      // Level in (-48 to 0 dB, across) against level out (up): 1:1 below the threshold, its Ratio
+      // above; Mix blends it with the dry line. (Auto gain follows the sound, so it isn't drawn.)
+      const thr = -40 * clamp01(f.amount), ratio = f.ratio === 2 || f.ratio === 10 ? f.ratio : 4, make = 0, mix = clamp01(f.mix);
       const y = (db) => 28 - ((Math.max(-48, Math.min(6, db)) + 48) / 54) * 24;
       const pts = Array.from({ length: N }, (_, i) => {
-        const x = -48 + (48 * i) / (N - 1), wet = (x > thr ? thr + (x - thr) / 4 : x) + make;
+        const x = -48 + (48 * i) / (N - 1), wet = (x > thr ? thr + (x - thr) / ratio : x) + make;
         return [X(i), y(20 * Math.log10((1 - mix) * Math.pow(10, x / 20) + mix * Math.pow(10, wet / 20)))];
       });
       return `<path class="fx-faint" d="M2 ${y(-48).toFixed(1)}L42 ${y(0).toFixed(1)}"/><path d="${line(pts)}"/>`;
@@ -439,13 +444,14 @@
       // small bias (0.15 x Drive, so it growls; the bottom clips a little later than the top), level
       // made up, the Tone low-pass, then Mix.
       const drive = clamp01(f.drive), mix = clamp01(f.mix), sr = 48000, per = Math.round(sr / 220), A = 0.5;
-      const g = 1 + drive * 24, bias = 0.15 * drive, tb = Math.tanh(bias), mk = 1 / (1 + drive * 2.5);
+      const shape = f.type === "hard" ? (u) => Math.max(-1, Math.min(1, u)) : f.type === "fold" ? (u) => Math.sin(1.5707963267948966 * u) : Math.tanh;
+      const g = 1 + drive * 24, bias = 0.15 * drive, tb = shape(bias), mk = 1 / (1 + drive * 2.5);
       const fc = Math.min(sr * 0.45, 700 * Math.pow(18000 / 700, clamp01(f.tone))), a = 1 - Math.exp((-2 * Math.PI * fc) / sr);
       let ds = 0;
       const dry = [], out = [];
       for (let i = 0; i < per * 4; i++) {
         const x = A * Math.sin((2 * Math.PI * i) / per);
-        ds += a * ((Math.tanh(x * g + bias) - tb) * mk - ds);
+        ds += a * ((shape(x * g + bias) - tb) * mk - ds);
         if (i >= per * 3) { dry.push(x); out.push(x + mix * (ds - x)); }
       }
       const peak = Math.max(...dry.map(Math.abs), ...out.map(Math.abs)) || 1;
@@ -625,6 +631,8 @@
       const head = c.querySelector(".card-head"), h = head && head.querySelector("h3"), on = head && head.querySelector(".picks .tog");
       if (!h || !on || c.dataset.hosted) return;
       c.dataset.hosted = "1";
+      // The compressor's card says Comp (its menu, Compressor), so its Ratio and Release fit beside it.
+      if (c.dataset.fx === "comp") { const n = c.querySelector(".fx-name"); if (n) n.textContent = "Comp"; }
       c.dataset.place = c.dataset.slot;   // where it shows (while a card is dragged, the others make room)
       on.classList.add("fx-pow");
       h.before(on);

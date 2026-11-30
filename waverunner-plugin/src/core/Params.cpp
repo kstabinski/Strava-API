@@ -61,6 +61,8 @@ const char* warpName(Warp w) { return kWarps[int(w)]; }
 const char* voicesName(VoiceMode v) { return kVoices[int(v)]; }
 const char* const kFxKeys[kNumFxTypes] = {"dist", "chorus", "delay", "reverb", "eq", "phaser", "flanger", "crush", "tape", "comp"};
 const char* const kFxTitles[kNumFxTypes] = {"Distortion", "Chorus", "Delay", "Reverb", "EQ", "Phaser", "Flanger", "Bitcrush", "Tape", "Compressor"};
+const char* const kDistTypes[3] = {"soft", "hard", "fold"};
+const char* distTypeName(DistType t) { return kDistTypes[std::clamp(int(t), 0, 2)]; }
 const char* fxKey(FxType t) { return kFxKeys[std::clamp(int(t), 0, kNumFxTypes - 1)]; }
 const char* fxTitle(FxType t) { return kFxTitles[std::clamp(int(t), 0, kNumFxTypes - 1)]; }
 const char* divName(int div) { return div == kDivActivity ? "Activity" : kDivs[std::clamp(div, 0, kNumDivs - 1)]; }
@@ -93,25 +95,37 @@ Params Params::fromJson(const Json& j, const Params& base) {
     const Json& fx = j["fx"];
     const Json& ds = fx["dist"];
     flag(ds, "on", p.fx.dist.on); num(ds, "drive", p.fx.dist.drive); num(ds, "tone", p.fx.dist.tone); num(ds, "mix", p.fx.dist.mix);
+    choice(ds, "type", p.fx.dist.type, kDistTypes, DistType::Soft);
     const Json& ch = fx["chorus"];
     flag(ch, "on", p.fx.chorus.on); num(ch, "rate", p.fx.chorus.rate); num(ch, "depth", p.fx.chorus.depth); num(ch, "mix", p.fx.chorus.mix);
+    { double v = p.fx.chorus.voices; num(ch, "voices", v); p.fx.chorus.voices = v > 3 ? 4 : 2; }
     const Json& dl = fx["delay"];
     flag(dl, "on", p.fx.delay.on); flag(dl, "sync", p.fx.delay.sync); divChoice(dl, "div", p.fx.delay.div, 7);
     num(dl, "time", p.fx.delay.time); num(dl, "fb", p.fx.delay.fb); num(dl, "mix", p.fx.delay.mix); flag(dl, "pingpong", p.fx.delay.pingpong);
     const Json& rv = fx["reverb"];
     flag(rv, "on", p.fx.reverb.on); num(rv, "size", p.fx.reverb.size); num(rv, "damp", p.fx.reverb.damp); num(rv, "mix", p.fx.reverb.mix);
+    num(rv, "pre", p.fx.reverb.pre); p.fx.reverb.pre = std::clamp(p.fx.reverb.pre, 0.0, 0.2);
     const Json& eq = fx["eq"];
     flag(eq, "on", p.fx.eq.on); num(eq, "low", p.fx.eq.low); num(eq, "mid", p.fx.eq.mid); num(eq, "high", p.fx.eq.high);
+    num(eq, "lowFreq", p.fx.eq.lowFreq); num(eq, "midFreq", p.fx.eq.midFreq); num(eq, "highFreq", p.fx.eq.highFreq); num(eq, "midQ", p.fx.eq.midQ);
+    p.fx.eq.lowFreq = std::clamp(p.fx.eq.lowFreq, 30.0, 500.0); p.fx.eq.midFreq = std::clamp(p.fx.eq.midFreq, 200.0, 8000.0);
+    p.fx.eq.highFreq = std::clamp(p.fx.eq.highFreq, 1500.0, 16000.0); p.fx.eq.midQ = std::clamp(p.fx.eq.midQ, 0.3, 4.0);
     const Json& ph = fx["phaser"];
     flag(ph, "on", p.fx.phaser.on); num(ph, "rate", p.fx.phaser.rate); num(ph, "color", p.fx.phaser.color); num(ph, "mix", p.fx.phaser.mix);
+    flag(ph, "sync", p.fx.phaser.sync); divChoice(ph, "div", p.fx.phaser.div, 5);
+    { double v = p.fx.phaser.stages; num(ph, "stages", v); p.fx.phaser.stages = v < 5 ? 4 : v > 7 ? 8 : 6; }
     const Json& fl = fx["flanger"];
     flag(fl, "on", p.fx.flanger.on); num(fl, "rate", p.fx.flanger.rate); num(fl, "fb", p.fx.flanger.fb); num(fl, "mix", p.fx.flanger.mix);
+    flag(fl, "sync", p.fx.flanger.sync); divChoice(fl, "div", p.fx.flanger.div, 3);
     const Json& cr = fx["crush"];
     flag(cr, "on", p.fx.crush.on); num(cr, "bits", p.fx.crush.bits); num(cr, "rate", p.fx.crush.rate); num(cr, "mix", p.fx.crush.mix);
     const Json& tp = fx["tape"];
-    flag(tp, "on", p.fx.tape.on); num(tp, "wow", p.fx.tape.wow); num(tp, "drive", p.fx.tape.drive); num(tp, "tone", p.fx.tape.tone);
+    flag(tp, "on", p.fx.tape.on); num(tp, "wow", p.fx.tape.wow); num(tp, "drive", p.fx.tape.drive); num(tp, "tone", p.fx.tape.tone); num(tp, "mix", p.fx.tape.mix);
     const Json& cm = fx["comp"];
     flag(cm, "on", p.fx.comp.on); num(cm, "amount", p.fx.comp.amount); num(cm, "release", p.fx.comp.release); num(cm, "mix", p.fx.comp.mix);
+    num(cm, "attack", p.fx.comp.attack); p.fx.comp.attack = std::clamp(p.fx.comp.attack, 0.0001, 0.1);
+    num(cm, "ratio", p.fx.comp.ratio); p.fx.comp.ratio = p.fx.comp.ratio < 3 ? 2 : p.fx.comp.ratio > 7 ? 10 : 4;
+    flag(cm, "auto", p.fx.comp.autoGain);
     // The slots: four known effects, or the default four.
     if (const Json& sl = fx["slots"]; sl.isArray() && sl.items().size() == 4) {
         std::array<FxType, 4> slots{};
@@ -181,27 +195,31 @@ Json Params::toJson() const {
     Json n = Json::object(); n.set("level", noise.level); n.set("color", noise.color); o.set("noise", n);
 
     Json ch = Json::object();
-    ch.set("on", fx.chorus.on); ch.set("rate", fx.chorus.rate); ch.set("depth", fx.chorus.depth); ch.set("mix", fx.chorus.mix);
+    ch.set("on", fx.chorus.on); ch.set("rate", fx.chorus.rate); ch.set("depth", fx.chorus.depth); ch.set("mix", fx.chorus.mix); ch.set("voices", fx.chorus.voices);
     Json dl = Json::object();
     dl.set("on", fx.delay.on); dl.set("sync", fx.delay.sync); dl.set("div", divName(fx.delay.div)); dl.set("time", fx.delay.time);
     dl.set("fb", fx.delay.fb); dl.set("mix", fx.delay.mix); dl.set("pingpong", fx.delay.pingpong);
     Json rv = Json::object();
-    rv.set("on", fx.reverb.on); rv.set("size", fx.reverb.size); rv.set("damp", fx.reverb.damp); rv.set("mix", fx.reverb.mix);
+    rv.set("on", fx.reverb.on); rv.set("size", fx.reverb.size); rv.set("damp", fx.reverb.damp); rv.set("mix", fx.reverb.mix); rv.set("pre", fx.reverb.pre);
     Json ds = Json::object();
-    ds.set("on", fx.dist.on); ds.set("drive", fx.dist.drive); ds.set("tone", fx.dist.tone); ds.set("mix", fx.dist.mix);
+    ds.set("on", fx.dist.on); ds.set("drive", fx.dist.drive); ds.set("tone", fx.dist.tone); ds.set("mix", fx.dist.mix); ds.set("type", distTypeName(fx.dist.type));
     Json fxo = Json::object(); fxo.set("dist", ds); fxo.set("chorus", ch); fxo.set("delay", dl); fxo.set("reverb", rv);
     Json eqj = Json::object();
-    eqj.set("on", fx.eq.on); eqj.set("low", fx.eq.low); eqj.set("mid", fx.eq.mid); eqj.set("high", fx.eq.high); fxo.set("eq", eqj);
+    eqj.set("on", fx.eq.on); eqj.set("low", fx.eq.low); eqj.set("mid", fx.eq.mid); eqj.set("high", fx.eq.high);
+    eqj.set("lowFreq", fx.eq.lowFreq); eqj.set("midFreq", fx.eq.midFreq); eqj.set("highFreq", fx.eq.highFreq); eqj.set("midQ", fx.eq.midQ); fxo.set("eq", eqj);
     Json ph = Json::object();
-    ph.set("on", fx.phaser.on); ph.set("rate", fx.phaser.rate); ph.set("color", fx.phaser.color); ph.set("mix", fx.phaser.mix); fxo.set("phaser", ph);
+    ph.set("on", fx.phaser.on); ph.set("rate", fx.phaser.rate); ph.set("color", fx.phaser.color); ph.set("mix", fx.phaser.mix);
+    ph.set("sync", fx.phaser.sync); ph.set("div", divName(fx.phaser.div)); ph.set("stages", fx.phaser.stages); fxo.set("phaser", ph);
     Json fl = Json::object();
-    fl.set("on", fx.flanger.on); fl.set("rate", fx.flanger.rate); fl.set("fb", fx.flanger.fb); fl.set("mix", fx.flanger.mix); fxo.set("flanger", fl);
+    fl.set("on", fx.flanger.on); fl.set("rate", fx.flanger.rate); fl.set("fb", fx.flanger.fb); fl.set("mix", fx.flanger.mix);
+    fl.set("sync", fx.flanger.sync); fl.set("div", divName(fx.flanger.div)); fxo.set("flanger", fl);
     Json cr = Json::object();
     cr.set("on", fx.crush.on); cr.set("bits", fx.crush.bits); cr.set("rate", fx.crush.rate); cr.set("mix", fx.crush.mix); fxo.set("crush", cr);
     Json tp = Json::object();
-    tp.set("on", fx.tape.on); tp.set("wow", fx.tape.wow); tp.set("drive", fx.tape.drive); tp.set("tone", fx.tape.tone); fxo.set("tape", tp);
+    tp.set("on", fx.tape.on); tp.set("wow", fx.tape.wow); tp.set("drive", fx.tape.drive); tp.set("tone", fx.tape.tone); tp.set("mix", fx.tape.mix); fxo.set("tape", tp);
     Json cm = Json::object();
-    cm.set("on", fx.comp.on); cm.set("amount", fx.comp.amount); cm.set("release", fx.comp.release); cm.set("mix", fx.comp.mix); fxo.set("comp", cm);
+    cm.set("on", fx.comp.on); cm.set("amount", fx.comp.amount); cm.set("release", fx.comp.release); cm.set("mix", fx.comp.mix);
+    cm.set("attack", fx.comp.attack); cm.set("ratio", fx.comp.ratio); cm.set("auto", fx.comp.autoGain); fxo.set("comp", cm);
     Json sl = Json::array();
     for (const auto t : fx.slots) sl.push(Json(std::string(fxKey(t))));
     fxo.set("slots", sl);

@@ -130,8 +130,8 @@ private:
     void fxDelay(float* L, float* R, int N, double bpm);
     void fxReverb(float* L, float* R, int N);
     void fxEq(float* L, float* R, int N);
-    void fxPhaser(float* L, float* R, int N);
-    void fxFlanger(float* L, float* R, int N);
+    void fxPhaser(float* L, float* R, int N, double bpm);
+    void fxFlanger(float* L, float* R, int N, double bpm);
     void fxCrush(float* L, float* R, int N);
     void fxTape(float* L, float* R, int N);
     void fxComp(float* L, float* R, int N);
@@ -178,13 +178,14 @@ private:
     std::array<Allpass, 4> apL_, apR_;
     std::array<std::array<double, 4>, 3> eqZ_{};   // EQ: each band's two states per side
     double phPh_ = 0, phYL_ = 0, phYR_ = 0;         // phaser: its sweep, the last outputs (fed back)
-    std::array<double, 6> phZL_{}, phZR_{};         // and its six stages per side
+    std::array<double, 8> phZL_{}, phZR_{};         // and its stages per side (4, 6 or 8)
     double flPh_ = 0;                                // flanger
     Ring flL_, flR_;
     double crPh_ = 0, crL_ = 0, crR_ = 0;            // bitcrush: where it is between held samples, what it holds
     double tpW_ = 0, tpF_ = 0, tzL_ = 0, tzR_ = 0;   // tape: wow and flutter, the tone filter
     Ring tpL_, tpR_;
-    double cmE_ = 0;                                 // compressor: the peak it follows
+    double cmE_ = 0, cmA_ = 0;                       // compressor: the peak it follows, its recent reduction (dB, for auto gain)
+    Ring rvPre_;                                     // reverb pre-delay
 };
 
 }  // namespace wr

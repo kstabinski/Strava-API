@@ -89,9 +89,22 @@
     "x.crush.Mix": MIX,
     "x.tape.Wow": "How much the tape's speed wavers: slow wow and a faster flutter, bending the pitch.",
     "x.tape.Drive": "How hard the tape is driven: rounder and more squashed as it goes up.",
-    "x.tape.Tone": "How bright the tape is: lower is duller and older.",
+    "x.tape.Tone": "How bright the tape is: lower is duller and older. Drag it up or down; double-click to type a value.",
+    "x.tape.Mix": MIX,
     "x.comp.Amount": "How much it evens out the level: the threshold comes down as it turns up, and the level is made up.",
-    "x.comp.Release": "How quickly it lets go after a peak: short pumps, long holds steady.",
+    "x.comp.Rel": "Release: how quickly it lets go after a peak (20 ms pumps, 1 s holds steady). Drag it up or down; double-click to type a value.",
+    "x.comp.Attack": "How quickly it catches a peak: slower lets the front of each note through before it turns down, which punches; fastest flattens it.",
+    "x.comp.Ratio": "How hard it turns down above the threshold: 2:1 gently, 4:1 firmly, 10:1 nearly flat.",
+    "x.dist.Type": "Soft rounds the wave off warmly; Hard clips it flat; Fold folds it back on itself past full level, brighter and more synthetic as Drive goes up.",
+    "x.chorus.Voices": "Two voices, Juno-style, or four for a thicker ensemble.",
+    "x.reverb.Pre": "Pre-delay: how long after the sound the tail starts (up to 200 ms), so the chord stays clear in front of it. Drag it up or down; double-click to type a value.",
+    "x.eq.Freq": "The chosen band's frequency (click Low, Mid or High below to choose). Drag it up or down; double-click to type a value.",
+    "x.eq.Q": "How wide the middle band is: low is broad, high is narrow.",
+    "x.phaser.Sync": "Sets the phaser's rate as a note length at the project's tempo.",
+    "x.phaser.Stages": "How many allpass stages: more gives more notches, a denser sweep.",
+    "x.phaser.RateSync": "How fast it sweeps, as a note length at the project's tempo.",
+    "x.flanger.Sync": "Sets the flanger's rate as a note length at the project's tempo.",
+    "x.flanger.RateSync": "How fast it sweeps, as a note length at the project's tempo.",
     "x.comp.Mix": "Blends the compressed sound with the dry one (parallel compression).",
     "x.type": "Which effect this slot holds. Choosing one that's in another slot swaps the two; each effect keeps its own settings.",
     "x.pow": "Switches this effect on or off. Drag the card by its header to change where it sits in the chain.",
@@ -132,7 +145,7 @@
     // A synced rate or delay time steps through note values (its knob tops out elsewhere).
     const top = dial && dial.getAttribute("aria-valuemax");
     if (card.classList.contains("lfo")) return "l." + label + (label === "Rate" && top !== "20" ? "Sync" : "");
-    if (card.classList.contains("fx")) return "x." + card.dataset.fx + "." + label + (label === "Time" && top !== "2.4" ? "Sync" : "");
+    if (card.classList.contains("fx")) return "x." + card.dataset.fx + "." + label + (k.dataset.notevalue ? "Sync" : "");
     return null;
   }
   function controlKey(el) {
@@ -143,13 +156,14 @@
       if (card && card.classList.contains("lfo")) return [...el.options].some((o) => o.value === "sine") ? "l.shape" : "l.target";
       if (card && card.classList.contains("env")) return "m.target";
       if (el.matches(".fx-type")) return "x.type";
+      if (card && card.classList.contains("fx") && el.closest(".fx-menu")) return "x." + card.dataset.fx + "." + (el.closest(".fx-menu").querySelector(".k-label")?.textContent.trim() || "");
       return null;
     }
     const text = el.textContent.trim();
     if (el.matches(".osc .pow")) return "o.name";
     if (el.matches(".fx-pow")) return "x.pow";
     if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig")) return "l." + text;
-    if (card && card.classList.contains("fx") && (text === "Sync" || text === "Ping-pong")) return "x." + card.dataset.fx + "." + text;
+    if (card && card.classList.contains("fx") && el.matches(".tog")) return "x." + card.dataset.fx + "." + text;   // Sync, Ping-pong, Auto
     return null;
   }
   function textOf(key, el) {
