@@ -249,7 +249,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    row is the same height at the bottom of each card (dials, names and values level), and the graph
    takes all the height above it. */
 /* (Sizes are set, not left to fill: WebKit lets an SVG in a stretching grid row spill over the knobs.) */
-#syn-mods { --krow: 56px; --graph: 50px; }
+#syn-mods { --krow: 56px; --graph: 56px; }
 #syn-mods > .syn-card.filter, #syn-mods > .syn-card.env { align-content: start; grid-template-rows: auto auto; }
 #syn-mods > .syn-card.env { grid-template-rows: auto var(--graph) var(--krow); }
 #syn-mods > .syn-card.env .envg, .fbody .fgraph { contain: size; height: var(--graph); }
@@ -304,7 +304,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .syn-card.lfo > .tg-row .tog + .tog { margin-top: -1px; border-radius: 0 0 3px 3px; }
 .syn-card.lfo > .tg-row .tog:focus-visible { position: relative; z-index: 1; }
 .syn-card.lfo .lbody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
-.lfog { height: 44px; max-height: none; align-self: center; }
+.lfog { height: 48px; max-height: none; align-self: center; }
 .lfog .viz-line, .lfog .viz-fill, .lfog path { vector-effect: non-scaling-stroke; }
 .lfog .viz-dot { transform-box: fill-box; transform-origin: center; transform: scale(var(--dot-x, 1), var(--dot-y, 1)); }
 .syn-card.lfo .knob { width: 52px; }
@@ -313,7 +313,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    keyboard still plays (Z/X move the octave, C/V the velocity). */
 .syn-play { gap: 0; }
 .syn-play > .row, #syn-status { display: none; }
-.keys { height: 42px; }
+.keys { height: 50px; }
 .key.white span { font-size: 11px; }
 
 /* Notes held in Ableton light up the piano, shaded by how hard they were played (as keys played in
@@ -342,9 +342,9 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .k-out { font-size: 11.5px; }
 .syn-card h3, .osc .pow { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
 
-.panel.synth { background: transparent; border: 0; padding: 2px 0 4px; gap: 8px; }
+.panel.synth { background: transparent; border: 0; padding: 2px 0 4px; gap: 6px; }   /* 6 px between every row and every card, as inside each row */
 .osc, .syn-card { background: var(--bg-raise); }
-.syn-lfos { margin-top: 6px; }
+.syn-lfos { margin-top: 0; }
 /* Knob rows line up along their labels, whatever the dial size. */
 .knobs, .osc .knobs, .fbody .knobs { align-items: end; }
 
@@ -407,15 +407,15 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    (The website uses --accent-2 for the effects and LFOs; here they're cream.) */
 :root { --accent-2: var(--ink-soft); }
 :root { --macro: #7dd3e0; --section-rgb: 224,138,60; }   /* the section, lit (3D view, profile) */
-/* The effects row: the four effects in the order the sound goes through them, chevrons between
-   them, then the Macros set apart at the end. */
-.syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)) 268px; column-gap: 14px; }
+/* The effects row: the four effects in the order the sound goes through them, then the Macros,
+   6 px apart like every other card. A small chevron chip sits on each gap between effects. */
+.syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)) 268px; column-gap: 6px; }
 .syn-fx > .syn-card.fx { position: relative; }
 .syn-fx > .syn-card.fx:not([data-slot="0"])::before {
-  content: ""; position: absolute; left: -11px; top: calc(50% - 4px); width: 6px; height: 6px;
-  border-top: 1.5px solid var(--ink-faint); border-right: 1.5px solid var(--ink-faint); transform: rotate(45deg);
+  content: ""; position: absolute; z-index: 1; left: -10px; top: calc(50% - 8px); width: 14px; height: 16px; border-radius: 3px;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 16'%3E%3Cpath d='M5.5 4.5 9 8l-3.5 3.5' fill='none' stroke='%23937c66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / 14px 16px;
 }
-.syn-fx > .syn-card.macros { margin-left: 6px; order: 9; }
+.syn-fx > .syn-card.macros { margin-left: 0; order: 9; }
 /* Drag an effect by its header to change their order. */
 .syn-card.fx > .card-head { cursor: grab; touch-action: none; }
 .syn-card.fx > .card-head button { cursor: pointer; }
