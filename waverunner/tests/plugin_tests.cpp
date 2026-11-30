@@ -151,6 +151,13 @@ int main() {
         auto* slot1 = p->state().getParameter("fxSlot1");
         CHECK(slot1 && slot1->getCurrentValueAsText() == "Distortion" && slot1->getNumSteps() == 10 && p->state().getParameter("fxSlot4")->getCurrentValueAsText() == "Reverb"
               && index("fxSlot4") + 1 == index("distOn"), "the four effect slots, offering the ten effects, come before the effects");
+        {
+            juce::StringArray choices;
+            for (int i = 0; i < 10; ++i) choices.add(slot1->getText(float(i) / 9, 30));
+            const Params back = paramsFrom(p->state());
+            CHECK(choices.joinIntoString(",") == "Bitcrush,Chorus,Compressor,Delay,Distortion,EQ,Flanger,Phaser,Reverb,Tape" && back.fx.slots == Params::init().fx.slots,
+                  "the slots offer the effects alphabetically, and still read back as the patch's: %s", choices.joinIntoString(",").toRawUTF8());
+        }
         CHECK(index("compRatio") == index("compOn") + 1 && p->state().getParameter("compRatio")->getCurrentValueAsText() == "4:1" && index("compMix") == 198,
               "each effect's settings are with it (the compressor last)");
         Params w = Params::init();

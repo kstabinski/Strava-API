@@ -19,7 +19,10 @@ juce::String signedInt(float v) { const int i = juce::roundToInt(v); return (i >
 juce::String plain(float v) { return juce::String(juce::roundToInt(v)); }
 juce::String dB(float v) { return (v > 0.05f ? "+" : "") + juce::String(v, 1) + " dB"; }
 
-const juce::StringArray kFxTypes{"Distortion", "Chorus", "Delay", "Reverb", "EQ", "Phaser", "Flanger", "Bitcrush", "Tape", "Compressor"};
+// The effect slots' choices, alphabetical (as the window's menus list them).
+constexpr std::array<FxType, kNumFxTypes> kFxMenu{{FxType::Crush, FxType::Chorus, FxType::Comp, FxType::Delay, FxType::Dist,
+                                                   FxType::EQ, FxType::Flanger, FxType::Phaser, FxType::Reverb, FxType::Tape}};
+const juce::StringArray kFxTypes{"Bitcrush", "Chorus", "Compressor", "Delay", "Distortion", "EQ", "Flanger", "Phaser", "Reverb", "Tape"};
 const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Legato"};
 const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM", "Ring mod", "AM"};
 const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
@@ -166,7 +169,9 @@ ParamTable::ParamTable() {
     // Effects: the four slots, in the order the sound goes through them, then each effect.
     group = "Effects";
     for (size_t n = 0; n < 4; ++n)
-        choice("fxSlot" + juce::String(int(n) + 1), "Effect slot " + juce::String(int(n) + 1), kFxTypes, EFIELD(fx.slots[n], FxType));
+        choice("fxSlot" + juce::String(int(n) + 1), "Effect slot " + juce::String(int(n) + 1), kFxTypes,
+               [n](const Params& p) { return double(std::find(kFxMenu.begin(), kFxMenu.end(), p.fx.slots[n]) - kFxMenu.begin()); },
+               [n](Params& p, double v) { p.fx.slots[n] = kFxMenu[size_t(juce::jlimit(0, kNumFxTypes - 1, int(std::lround(v))))]; });
     group = "Distortion";
     toggle("distOn", "Distortion on", BFIELD(fx.dist.on));
     choice("distType", "Distortion type", juce::StringArray{"Soft", "Hard", "Fold"}, EFIELD(fx.dist.type, DistType));

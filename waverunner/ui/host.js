@@ -129,9 +129,10 @@
     sel.textContent = "";
     const group = (label) => { const g = document.createElement("optgroup"); g.label = label; sel.appendChild(g); return g; };
     const option = (parent, value, text) => { const o = document.createElement("option"); o.value = value; o.textContent = text; parent.appendChild(o); };
-    // The built-in runs, grouped by kind as on the website: races, rides, hikes.
+    // The built-in runs, grouped by kind as on the website (races, rides, hikes), each alphabetical.
     for (const [kind, label] of KINDS) {
-      const mine = runs.filter((r) => (KINDS.some(([k]) => k === r.kind) ? r.kind : "race") === kind);
+      const mine = runs.filter((r) => (KINDS.some(([k]) => k === r.kind) ? r.kind : "race") === kind)
+        .sort((a, b) => a.day.localeCompare(b.day, undefined, { numeric: true }));
       if (!mine.length) continue;
       const g = group(label);
       for (const r of mine) { option(g, "id:" + r.id, r.day); g.lastChild.title = r.fullName || r.day; }

@@ -72,14 +72,14 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.inputValue("#activity") === "id:eugene", "activity menu shows Eugene");
   check((await page.$$eval("#activity optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
   const groups = await page.$$eval("#activity optgroup", (g) => g.map((x) => x.label + ":" + [...x.querySelectorAll("option")].map((o) => o.textContent).join("/")));
-  check(groups.join(" | ") === "Races:Blossom/Eugene/Marine/Brotherly | Rides:District/Tuscany | Hikes:Nakasendo/Serene/22/Hiei | Your activities:Load a GPX file\u2026",
-    "the activity menu groups races, rides and hikes, then your own: " + groups.join(" | "));
+  check(groups.join(" | ") === "Races:Blossom/Brotherly/Eugene/Marine | Rides:District/Tuscany | Hikes:22/Hiei/Nakasendo/Serene | Your activities:Load a GPX file\u2026",
+    "the activity menu groups races, rides and hikes (each alphabetical), then your own: " + groups.join(" | "));
   check(await page.$eval("#activity", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activities"; }), "loading a GPX is the activity menu's last choice (with none saved, and a built-in one playing)");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
   const menuW = await page.$eval("#activity", (s) => s.getBoundingClientRect().width);
   check(menuW > 60 && menuW < 140, "the activity menu is as wide as the activity it shows (" + Math.round(menuW) + " px)");
   const names = await page.$$eval("#activity optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
-  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Eugene=Eugene Marathon|Marine=Marine Corps Marathon|Brotherly=Philadelphia Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
+  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
     const g = r.querySelector(".patch-group"), at = (sel) => [...r.querySelectorAll("button, select")].findIndex((x) => x.matches(sel));
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
@@ -539,7 +539,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("Each slot's title is a menu of the effects");
   const lastParams = async () => { const p = (await sent()).filter((x) => x.type === "params").pop(); return p && JSON.parse(p.json); };
   const types = await page.$$eval("#syn-fx .syn-card.fx >> nth=0 >> .fx-type option", (o) => o.map((x) => x.textContent));
-  check(types.join() === "Distortion,Chorus,Delay,Reverb,EQ,Phaser,Flanger,Bitcrush,Tape,Compressor", "ten effects to choose from: " + types.join(", "));
+  check(types.join() === "Bitcrush,Chorus,Compressor,Delay,Distortion,EQ,Flanger,Phaser,Reverb,Tape", "ten effects to choose from, alphabetical: " + types.join(", "));
   await clearSent();
   await page.selectOption("#syn-fx .syn-card.fx >> nth=1 >> .fx-type", "phaser");
   await page.waitForTimeout(40);

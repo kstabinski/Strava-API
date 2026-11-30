@@ -689,7 +689,7 @@
       // The title is the slot's menu.
       const h = c.querySelector("h3"), sel = document.createElement("select");
       sel.className = "fx-type"; sel.setAttribute("aria-label", `Effect ${n + 1} of 4`);
-      FX_TYPES.forEach(([v, text]) => { const o = document.createElement("option"); o.value = v; o.textContent = text; sel.appendChild(o); });
+      [...FX_TYPES].sort((a, b) => a[1].localeCompare(b[1])).forEach(([v, text]) => { const o = document.createElement("option"); o.value = v; o.textContent = text; sel.appendChild(o); });   // alphabetical
       sel.value = t;
       sel.addEventListener("change", () => {
         const to = sel.value, m = fx.slots.indexOf(to);
