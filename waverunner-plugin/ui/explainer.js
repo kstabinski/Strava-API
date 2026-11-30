@@ -46,7 +46,7 @@
     if (R3 && cv) {
       if (map3d.run !== run) { map3d.run = run; map3d.model = R3.prepare(run.track); }
       const [s0, s1] = stretch(), w = s1 - s0, m = Math.max(0.01, w * 0.3);
-      R3.render(cv, map3d.model, { look: "ridge", yaw: map3d.yaw, pitch: map3d.pitch, s0, s1, chord: true, focus: [s0 - m, s1 + m], pad: 14 });
+      R3.render(cv, map3d.model, { look: "ridge", yaw: map3d.yaw, pitch: map3d.pitch, s0, s1, chord: true, focus: [s0 - m, s1 + m], pad: 14, colors: window.WaverunnerHost && window.WaverunnerHost.sectionRGB ? { hi: window.WaverunnerHost.sectionRGB() } : undefined });
       const km = (v) => (v * run.km).toFixed(1);
       cv.setAttribute("aria-label", `The section from ${km(s0)} to ${km(s1)} km in 3D, lit, with the dashed straight line from its start to its end. Drag to turn it.`);
       return;

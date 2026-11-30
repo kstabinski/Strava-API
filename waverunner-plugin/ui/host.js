@@ -30,7 +30,11 @@
   let wholePatch = false;                    // Randomize or a preset is replacing the patch (for Undo)
   try { lastPatch = JSON.parse(patchJson); } catch (e) { lastPatch = null; }
 
+  // The section's color (the lit stretch in the 3D view, the profile and the explainer's map), from
+  // the stylesheet's --section-rgb ("r,g,b").
+  const sectionRGB = () => getComputedStyle(document.documentElement).getPropertyValue("--section-rgb").trim() || "224,138,60";
   const host = (window.WaverunnerHost = {
+    sectionRGB,
     siteUrl: "https://kevinstabinski.com/waverunner.html",
     grainMax: 1,   // Grain goes up to the whole run here (the website stops at 40%)
     macroDests: true,   // the LFOs and the mod envelope can turn the macros
@@ -199,11 +203,12 @@
     // The grain window: a lit column, and the stretch of road inside it in amber.
     g.save();
     g.beginPath(); g.rect(x(s), 0, Math.max(1, x(e) - x(s)), base); g.clip();
-    g.fillStyle = "rgba(224,138,60,0.07)"; g.fillRect(0, 0, w, base);
-    area(); g.fillStyle = "rgba(224,138,60,0.32)"; g.fill();
-    curve(); g.strokeStyle = "#e08a3c"; g.lineWidth = 2; g.stroke();
+    const sec = sectionRGB();
+    g.fillStyle = `rgba(${sec},0.07)`; g.fillRect(0, 0, w, base);
+    area(); g.fillStyle = `rgba(${sec},0.32)`; g.fill();
+    curve(); g.strokeStyle = `rgb(${sec})`; g.lineWidth = 2; g.stroke();
     g.restore();
-    g.strokeStyle = "rgba(224,138,60,0.55)"; g.lineWidth = 1;
+    g.strokeStyle = `rgba(${sec},0.55)`; g.lineWidth = 1;
     for (const f of [s, e]) { g.beginPath(); g.moveTo(Math.round(x(f)) + 0.5, top - 4); g.lineTo(Math.round(x(f)) + 0.5, base); g.stroke(); }
     // The dot: where the stretch starts (where the road oscillators start reading), the same spot
     // as the dot on the map.
@@ -297,7 +302,7 @@
     function draw() {
       st.queued = false;
       if (!st.model || !R3() || !canvas.isConnected) return;
-      R3().render(canvas, st.model, { look: "ridge", yaw: st.yaw, pitch: st.pitch, s0: st.s0, s1: st.s1, pad: 6 });
+      R3().render(canvas, st.model, { look: "ridge", yaw: st.yaw, pitch: st.pitch, s0: st.s0, s1: st.s1, pad: 6, colors: { hi: sectionRGB() } });
       const a = st.run && st.run.track && st.run.track.alt, lo = a ? Math.round(Math.min(...a)) : 0, hi = a ? Math.round(Math.max(...a)) : 0;
       canvas.setAttribute("aria-label", `${st.run ? st.run.day : "The activity"} in 3D: ${st.run ? st.run.km.toFixed(1) : "?"} km, ${lo} to ${hi} m high; the section from ${km(st.s0)} to ${km(st.s1)} km is lit. Drag or use the arrow keys to turn it.`);
     }

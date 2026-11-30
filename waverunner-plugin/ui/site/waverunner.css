@@ -4,8 +4,8 @@
   --maxw:1160px;
   --panel:var(--bg-raise); --sunk:#0a0705; --muted:var(--ink-soft); --grid:#241a13;
   --fg:var(--ink); --wave:var(--ink); --route:#4a3829;
-  --bend:#2ea39c; --turn:#d97f2f; --hill:#48b476; --hill-fill:rgba(72,180,118,.18);
-  --lon:#7d9fe0; --ele:#c58bd9; --lat:#dcb45c; --hr:#e0705f; --cad:#9bc45a; --pace:#5fc2d9; --pwr:#ee8fb4; --grade:#b9a27c;
+  --bend:#2ea39c; --turn:#e2679b; --hill:#48b476; --hill-fill:rgba(72,180,118,.18);
+  --lon:#7d9fe0; --ele:#c58bd9; --lat:#dcb45c; --hr:#e0705f; --cad:#9bc45a; --pace:#5fc2d9; --pwr:#a08ef2; --grade:#b9a27c;
   --display:"DM Serif Display", Georgia, serif;
   --body:"Figtree", system-ui, -apple-system, sans-serif;
   --mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;

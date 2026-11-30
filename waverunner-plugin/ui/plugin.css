@@ -246,12 +246,11 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    wave or a metric keeps its own color, as on the website. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
 .syn-card.lfo > .card-head { grid-column: 1 / -1; }
+/* An LFO card is cream whatever it drives (its target menu says what): the route's hues are kept
+   for route data. Off: faint. Position: the controls' amber. A macro: the macros' cyan. */
+.syn-card.lfo { --c: var(--ink-soft); }
 .syn-card.lfo[data-dest="none"] { --c: var(--ink-faint); }
 .syn-card.lfo[data-dest="pos"] { --c: var(--accent); }
-.syn-card.lfo[data-dest="cutoff"], .syn-card.lfo[data-dest="res"] { --c: var(--accent-2); }
-.syn-card.lfo[data-dest="pitch"] { --c: #e0805f; }
-.syn-card.lfo[data-dest="vol"] { --c: #d6bd78; }
-.syn-card.lfo[data-dest="pan"] { --c: #93a8e6; }
 .syn-card.lfo[data-dest="m1"], .syn-card.lfo[data-dest="m2"], .syn-card.lfo[data-dest="m3"], .syn-card.lfo[data-dest="m4"] { --c: var(--macro); }
 #synth .syn-card.lfo .card-head .pick:last-child select { color: var(--c); }
 .syn-card.lfo > .tg-row { display: flex; flex-direction: column; gap: 0; }
@@ -358,7 +357,10 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    Four knobs at the end of the effects row, each with Assign under it. A knob a macro drives
    shows the macro's reach as a thin arc just outside its own, and a dot where the macros have
    taken it; in assign mode the knobs a macro can drive are ringed and the rest step back. */
-:root { --macro: #7dd3e0; }
+/* No second teal: Bend's is the only one among the route's colors, and the macros have their cyan.
+   (The website uses --accent-2 for the effects and LFOs; here they're cream.) */
+:root { --accent-2: var(--ink-soft); }
+:root { --macro: #7dd3e0; --section-rgb: 224,138,60; }   /* the section, lit (3D view, profile) */
 /* The effects row: the four effects in the order the sound goes through them, chevrons between
    them, then the Macros set apart at the end. */
 .syn-fx { grid-template-columns: repeat(4, minmax(0, 1fr)) 268px; column-gap: 14px; }
