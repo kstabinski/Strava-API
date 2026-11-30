@@ -102,6 +102,7 @@ if(WR_PLUGIN)
     src/plugin/PluginEditor.cpp
     src/plugin/PluginProcessor.cpp
     src/plugin/UiBridge.cpp
+    src/plugin/PresetFiles.cpp
     src/plugin/WebEditor.cpp)
   target_include_directories(Waverunner PRIVATE src/plugin)
   target_compile_definitions(Waverunner PUBLIC

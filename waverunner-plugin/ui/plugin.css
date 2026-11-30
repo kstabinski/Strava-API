@@ -76,6 +76,15 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-save-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 .syn-title-row .syn-save-form button { padding: 4px 11px; font-size: 13px; }
 /* The ⓘ: the explainer. */
+/* The activity lock: presets keep this activity while it's on. */
+.lock-btn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; margin-left: 2px; background: transparent; border-color: transparent; color: var(--ink-faint); }
+.lock-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.lock-btn .shackle { transition: transform .12s; }
+.lock-btn[aria-pressed="false"] .shackle { transform: translate(2.5px, -1px); }
+.lock-btn:hover { color: var(--ink); border-color: var(--line); }
+.lock-btn[aria-pressed="true"] { color: var(--accent); }
+.lock-btn[aria-pressed="true"] rect { fill: color-mix(in oklab, var(--accent) 25%, transparent); }
+#syn-save-category { font-size: 12px; }
 .info-btn {
   display: grid; place-items: center; width: 28px; height: 28px; padding: 0; margin-left: 2px;
   color: var(--ink-soft); background: transparent; border-color: transparent; border-radius: 50%;

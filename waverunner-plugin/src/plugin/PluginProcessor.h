@@ -71,6 +71,7 @@ public:
     const std::vector<Preset>& presets() const { return presets_; }
 
     void selectRace(const juce::String& id);                    // one of the built-in races
+    bool loadTrack(const Json& track, const std::string& label, double km);   // a GPX activity a preset or project carries
     juce::String loadGpx(const juce::File& file);               // empty on success, else why not
     juce::String loadGpxText(const juce::String& text, const juce::String& fallbackName);
     juce::String raceKey() const;                               // "race:<id>" or "gpx"

@@ -30,6 +30,27 @@
   let wholePatch = false;                    // Randomize or a preset is replacing the patch (for Undo)
   try { lastPatch = JSON.parse(patchJson); } catch (e) { lastPatch = null; }
 
+  // ---- your presets: files (src/plugin/PresetFiles.cpp) -------------------------------------------
+  // The website keeps your presets as one JSON object in its storage ({name: patch}); here each is a
+  // file in Documents/Waverunner/Presets, holding the patch, its macros, its activity and a category.
+  // The synth's own code is left as it is: reading that object reads the files, and writing it
+  // saves (or deletes) the ones that changed.
+  const USER_PRESETS = "waverunner-user-presets";
+  const PRESET_EXTRAS = ["macros", "activity", "author", "category", "notes"];
+  const presetFiles = (() => { let p = {}; try { p = JSON.parse(first("presets") || "{}") || {}; } catch (e) { p = {}; } return p; })();
+  const flatPreset = (f) => { const o = { ...(f.patch || {}) }; for (const k of PRESET_EXTRAS) if (f[k] !== undefined) o[k] = f[k]; return o; };
+  const filePreset = (name, o) => { const f = { format: "waverunner-preset", version: 1, name, patch: {} }; for (const [k, v] of Object.entries(o || {})) (PRESET_EXTRAS.includes(k) ? f : f.patch)[k] = v; return f; };
+  const userPresetsJson = () => JSON.stringify(Object.fromEntries(Object.entries(presetFiles).map(([n, f]) => [n, flatPreset(f)])));
+  function setUserPresets(json) {
+    let next; try { next = JSON.parse(json) || {}; } catch (e) { return; }
+    const prev = JSON.parse(userPresetsJson());
+    for (const [n, o] of Object.entries(next)) if (JSON.stringify(prev[n]) !== JSON.stringify(o)) {
+      presetFiles[n] = filePreset(n, o);
+      toPlugin({ type: "presetSave", name: n, preset: JSON.stringify(presetFiles[n]) });
+    }
+    for (const n of Object.keys(prev)) if (!(n in next)) { delete presetFiles[n]; toPlugin({ type: "presetDelete", name: n }); }
+  }
+
   // The section's color (the lit stretch in the 3D view, the profile and the explainer's map), from
   // the stylesheet's --section-rgb ("r,g,b").
   const sectionRGB = () => getComputedStyle(document.documentElement).getPropertyValue("--section-rgb").trim() || "224,138,60";
@@ -49,9 +70,10 @@
       else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
     },
     storage: {
-      getItem: (k) => (k === STORE ? patchJson : Object.prototype.hasOwnProperty.call(stored, k) ? stored[k] : null),
+      getItem: (k) => (k === STORE ? patchJson : k === USER_PRESETS ? userPresetsJson() : Object.prototype.hasOwnProperty.call(stored, k) ? stored[k] : null),
       setItem: (k, v) => {
         if (k === STORE) { patchJson = String(v); return; }   // the patch lives in the plugin's parameters
+        if (k === USER_PRESETS) { setUserPresets(String(v)); return; }   // your presets are files
         stored[k] = String(v);
         toPlugin({ type: "store", key: k, value: String(v) });
       },
@@ -132,6 +154,7 @@
       if (!run.route) Object.assign(run, W().buildRun(run.track, run.id, run.day, run.where));
     }
     current = m.key;
+    if (m.key === "gpx" && m.track) activity.noteGpx(m);
     window.waverunnerRun = run;
     fillRaces();
     say("");
@@ -584,6 +607,49 @@
   document.addEventListener("change", (e) => { const c = e.target.closest && e.target.closest(".syn-card.lfo"); if (c && e.target.tagName === "SELECT") relayout(); });
   window.addEventListener("resize", () => requestAnimationFrame(relayout));
 
+  // ---- presets bring their activity ---------------------------------------------------------------
+  // A preset says which activity it was made on: a built-in one ({id}), or your own GPX, carried in
+  // the preset ({label, km, track}). Loading it switches to that activity, unless the lock beside
+  // the activity menu is on (off at first). Undo puts the activity back too.
+  const activity = (() => {
+    let lastGpx = null;
+    let locked = stored["activity-lock"] === "1";
+    const lock = document.createElement("button");
+    lock.type = "button"; lock.id = "activity-lock"; lock.className = "lock-btn";
+    lock.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path class="shackle" d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
+    const show = () => {
+      lock.setAttribute("aria-pressed", String(locked));
+      lock.setAttribute("aria-label", "Keep this activity when loading presets");
+      lock.title = locked ? "Locked: presets keep this activity. Click to let presets bring their own." : "Presets bring their own activity. Click to keep this one.";
+    };
+    lock.addEventListener("click", () => {
+      locked = !locked; show();
+      host.storage.setItem("activity-lock", locked ? "1" : "0");
+      say(locked ? "Presets keep this activity now." : "Presets bring their own activity now.");
+    });
+    show();
+    const parseTrack = (t) => { try { return typeof t === "string" ? JSON.parse(t) : t; } catch (e) { return null; } };
+    return {
+      lock,
+      get locked() { return locked; },
+      noteGpx(m) { lastGpx = { label: m.label || "Your activity", km: m.km || 0, track: parseTrack(m.track) }; },
+      // The activity showing now, as a preset stores it.
+      current() { return current.startsWith("race:") ? { id: current.slice(5) } : current === "gpx" && lastGpx && lastGpx.track ? { ...lastGpx } : null; },
+      // Switch to a preset's activity (force: even when locked, for Undo).
+      apply(a, force) {
+        if (!a || (locked && !force)) return false;
+        if (a.id) { if (current !== "race:" + a.id && runs.some((r) => r.id === a.id)) { toPlugin({ type: "race", id: a.id }); return true; } return false; }
+        if (a.track) {
+          const t = JSON.stringify(parseTrack(a.track));
+          if (current === "gpx" && lastGpx && JSON.stringify(lastGpx.track) === t) return false;
+          toPlugin({ type: "raceTrack", label: a.label || "Your activity", km: +a.km || 0, track: t });
+          return true;
+        }
+        return false;
+      },
+    };
+  })();
+
   // ---- fit the window -------------------------------------------------------------------------
   // The synth is laid out at the website's desktop width (1180 px, plugin.css) and scaled to fill
   // the window: down when the window is smaller, up when it's bigger, so nothing ever scrolls.
@@ -637,6 +703,14 @@
       if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(m.map); if (names) window.WaverunnerMacros.names(names); }
     }
     else if (m.type === "fxOrder") setFxOrder(m.order, false);
+    else if (m.type === "presetImported") {
+      try { presetFiles[m.name] = JSON.parse(m.preset); } catch (e) { return; }
+      if (host.refreshPresets) host.refreshPresets("u:" + m.name);
+      const sel = $("syn-preset");
+      sel.value = "u:" + m.name;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      say(`Imported \u201c${m.name}\u201d into your presets.`);
+    }
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); undo.arrived(); }
     else if (m.type === "race") { if (runs.length) showRace(m); else pendingRace = m; }
     else if (m.type === "status") say(m.text, m.error);
@@ -656,7 +730,8 @@
   const b64u = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   function shareLink() {
     const race = current.startsWith("race:") ? "&activity=" + encodeURIComponent(current.slice(5)) : "";
-    return host.siteUrl + "#patch=" + b64u(JSON.stringify(lastPatch || {})) + race;
+    const mac = presetMacros.current(), any = mac.map.some((l) => l.length) || mac.names.some(Boolean);
+    return host.siteUrl + "#patch=" + b64u(JSON.stringify(lastPatch || {})) + race + (any ? "&macros=" + b64u(JSON.stringify(mac)) : "");
   }
   const pop = $("share-pop");
   function openShare(open) {
@@ -667,9 +742,14 @@
     $("share-paste").value = "";
     $("share-copy").textContent = "Copy";
     $("share-note").textContent = current === "gpx" ? "The link opens this patch on kevinstabinski.com (your GPX stays here)." : "The link opens this patch, on this activity, on kevinstabinski.com.";
+    const v = $("syn-preset").value, mineNow = v.startsWith("u:");
+    $("share-file").textContent = mineNow ? "Show the file" : "Show the folder";
+    $("share-file-note").textContent = mineNow ? `\u201c${v.slice(2)}\u201d is a file: send it to share the preset with its macros and activity (your GPX included). Drop a preset file on the window to load it.`
+      : "Your presets are files in Documents/Waverunner/Presets: save this patch to make one. Drop a preset file on the window to load it.";
     $("share-link").focus(); $("share-link").select();
   }
   $("share").addEventListener("click", () => openShare(pop.hidden));
+  $("share-file").addEventListener("click", () => { const v = $("syn-preset").value; toPlugin({ type: "presetReveal", name: v.startsWith("u:") ? v.slice(2) : "" }); });
   $("share-copy").addEventListener("click", () => {
     toPlugin({ type: "copy", text: $("share-link").value });
     $("share-copy").textContent = "Copied";
@@ -694,7 +774,6 @@
   // amt}], ...], values: [m1..m4], names: ["Wobble", ...]}): the built-in ones in the website's list (the website ignores it), yours when you
   // save in the plugin. Loading a built-in preset sets the macros (none, if it has none); loading
   // one of yours sets them if it was saved with them (older ones leave the macros as they are).
-  const USER_PRESETS = "waverunner-user-presets";
   const presetMacros = (() => {
     const NONE = { map: [[], [], [], []], values: [0, 0, 0, 0], names: ["", "", "", ""] };
     const now = { map: "[[],[],[],[]]", values: [0, 0, 0, 0], names: ["", "", "", ""] };
@@ -708,6 +787,40 @@
       if (window.WaverunnerMacros) { window.WaverunnerMacros.assignments(map); window.WaverunnerMacros.values(values, values); window.WaverunnerMacros.names(names); }
     }
     const current = () => { let map; try { map = JSON.parse(now.map); } catch (e) { map = NONE.map; } return { map, values: now.values.slice(), names: now.names.slice() }; };
+    // Macros for any patch, from a library of recipes: each moves a few knobs together (amounts in
+    // each knob's travel). Only recipes that would do something here are used (Space needs the
+    // reverb on, Wobble an LFO on pitch...); two to four are picked, named and set partway up.
+    function random(p) {
+      if (!p) return NONE;
+      const on = (p.osc || []).map((o, i) => (o && o.on ? i + 1 : 0)).filter(Boolean);
+      const lfoOn = (dest) => (p.lfo || []).map((l, i) => (l && l.dest === dest ? i + 1 : 0)).filter(Boolean);
+      const fx = p.fx || {};
+      const RECIPES = [
+        ["Bloom", { cutoff: 0.25, env2Amt: 0.12, drive: 0.2 }],
+        ["Dark", { cutoff: -0.3, res: 0.1 }],
+        ["Space", { reverbMix: 0.35, reverbSize: 0.25 }, fx.reverb && fx.reverb.on],
+        ["Echo", { delayMix: 0.3, delayFb: 0.25 }, fx.delay && fx.delay.on],
+        ["Grit", { distDrive: 0.4, distMix: 0.35, drive: 0.25 }, fx.dist && fx.dist.on],
+        ["Chorus", { chorusMix: 0.35, chorusDepth: 0.3 }, fx.chorus && fx.chorus.on],
+        ["Drift", Object.assign({ analog: 0.5 }, ...on.slice(0, 3).map((k) => ({ [`osc${k}Detune`]: 0.2 })))],
+        ["Width", Object.assign({}, ...on.slice(0, 3).map((k) => ({ [`osc${k}Width`]: 0.4 }))), on.length > 0],
+        ["Travel", { pos: 0.35 }],
+        ["Length", { env1D: 0.25, env1S: 0.2, env1R: 0.25 }],
+        ["Wobble", Object.assign({}, ...lfoOn("pitch").map((i) => ({ [`lfo${i}Amt`]: 0.04 }))), lfoOn("pitch").length > 0],
+        ["Motion", Object.assign({}, ...lfoOn("cutoff").map((i) => ({ [`lfo${i}Amt`]: 0.2 }))), lfoOn("cutoff").length > 0],
+      ].filter((r) => r[2] === undefined || r[2]);
+      for (let i = RECIPES.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [RECIPES[i], RECIPES[j]] = [RECIPES[j], RECIPES[i]]; }
+      const n = 2 + Math.floor(Math.random() * 3), pick = RECIPES.slice(0, n);
+      // "Bloom" and "Dark" pull Cutoff opposite ways: not both.
+      const chosen = pick.filter((r, i) => !(r[0] === "Dark" && pick.some((q, k) => k < i && q[0] === "Bloom")) && !(r[0] === "Bloom" && pick.some((q, k) => k < i && q[0] === "Dark")));
+      const out = { map: [[], [], [], []], values: [0, 0, 0, 0], names: ["", "", "", ""] };
+      chosen.slice(0, 4).forEach(([name, to], m) => {
+        out.map[m] = Object.entries(to).map(([id, amt]) => ({ id, amt }));
+        out.values[m] = Math.round(Math.random() * 40) / 100;
+        out.names[m] = name;
+      });
+      return out;
+    }
     return {
       set, current, NONE,
       mapIs(map, names) { now.map = map; if (Array.isArray(names)) now.names = names.slice(0, 4); },
@@ -716,18 +829,36 @@
         const sel = $("syn-preset");
         sel.addEventListener("change", () => {
           const v = sel.value, name = v.slice(2);
-          if (v.startsWith("b:")) set((host.presetMacros && host.presetMacros(name)) || NONE);
-          else if (v.startsWith("u:")) { const e = mine()[name]; if (e && e.macros) set(e.macros); }
+          if (v.startsWith("b:")) { set((host.presetMacros && host.presetMacros(name)) || NONE); activity.apply(host.presetActivity && host.presetActivity(name)); }
+          else if (v.startsWith("u:")) { const e = mine()[name]; if (e && e.macros) set(e.macros); if (e) activity.apply(e.activity); }
         });
-        // Saving one of yours keeps the macros with it.
+        // The save form gets a category menu (the built-in presets' categories, or none).
+        const cat = document.createElement("select");
+        cat.id = "syn-save-category"; cat.setAttribute("aria-label", "Category");
+        for (const c of ["", "Keys", "Pads", "Stabs and plucks", "Bass", "Leads", "Textures"]) { const o = document.createElement("option"); o.value = c; o.textContent = c || "No category"; cat.appendChild(o); }
+        $("syn-save-name").after(cat);
+        $("syn-save").addEventListener("click", () => { const v = sel.value, e = v.startsWith("u:") ? mine()[v.slice(2)] : null; cat.value = (e && e.category) || ""; });
+        // Saving one of yours keeps the macros, the activity and the category with it (in its file).
         document.addEventListener("submit", (e) => {
           if (e.target.id !== "syn-save-form") return;
           const name = $("syn-save-name").value.trim().slice(0, 40), u = mine();
           if (!name || !u[name]) return;
           u[name].macros = current();
+          const a = activity.current();
+          if (a) u[name].activity = a; else delete u[name].activity;
+          if (cat.value) u[name].category = cat.value; else delete u[name].category;
           host.storage.setItem(USER_PRESETS, JSON.stringify(u));
         });
+        // Randomize builds macros for the new patch too; Alt-click re-rolls only the macros.
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest || !e.target.closest("#syn-random") || !e.altKey) return;
+          e.stopPropagation(); e.preventDefault();
+          undo.record("Randomize macros", () => set(random(lastPatch)));
+          say("New macros for this patch.");
+        }, true);
+        document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#syn-random") && !e.altKey && lastPatch) set(random(lastPatch)); });
       },
+      random(p) { return random(p); },
     };
   })();
 
@@ -743,7 +874,7 @@
     const back = [], fwd = [], SHOW_MS = 8000, MAX = 30, USER = "waverunner-user-presets";
     const sel = () => $("syn-preset");
     let presetNow = "", timer = 0, held = false, link = null;
-    const snap = (what) => ({ patch: JSON.parse(JSON.stringify(lastPatch)), preset: presetNow, macros: presetMacros.current(), what });
+    const snap = (what) => ({ patch: JSON.parse(JSON.stringify(lastPatch)), preset: presetNow, macros: presetMacros.current(), activity: activity.current(), what });
     const mine = () => { try { const u = JSON.parse(host.storage.getItem(USER) || "{}"); return u && typeof u === "object" ? u : {}; } catch (e) { return {}; } };
     // One of your presets as it is now (null: there's none of that name), to put back later.
     const snapPreset = (name, what) => { const u = mine(); return { name, value: Object.prototype.hasOwnProperty.call(u, name) ? JSON.stringify(u[name]) : null, preset: sel().value, what }; };
@@ -779,6 +910,7 @@
       try { if (host.setPatch) host.setPatch(JSON.parse(patchJson)); } finally { wholePatch = false; }
       toPlugin({ type: "params", json: patchJson });
       if (s.macros) presetMacros.set(s.macros);
+      if (s.activity) activity.apply(s.activity, true);
       const p = sel(); p.value = s.preset; if (p.value !== s.preset) p.value = "";
       presetNow = p.value; $("syn-del").hidden = !presetNow.startsWith("u:");
       queuePictures();
@@ -847,6 +979,8 @@
       },
       expectLink() { if (lastPatch) { link = snap("loading the link"); setTimeout(() => { link = null; }, 4000); } },
       arrived() { if (link) { const s = link; link = null; did(s); } },   // the link's patch, from the plugin
+      // Something that isn't a patch replacing itself (new macros): undoable the same way.
+      record(what, change) { if (!lastPatch) { change(); return; } const before = snap(what); change(); did(before); },
       forget,
       get canUndo() { return back.length > 0; },
     };
@@ -863,8 +997,10 @@
     e.preventDefault();
     dragDepth = 0;
     $("drop-hint").hidden = true;
+    const pf = [...e.dataTransfer.files].find((x) => /\.waverunner$/i.test(x.name));
+    if (pf) { toPlugin({ type: "presetImport", name: pf.name.replace(/\.waverunner$/i, ""), text: await pf.text() }); return; }
     const f = [...e.dataTransfer.files].find((x) => /\.gpx$/i.test(x.name));
-    if (!f) { say("That isn't a GPX file.", true); return; }
+    if (!f) { say("That isn't a GPX file or a Waverunner preset.", true); return; }
     say("Reading " + f.name + "…");
     toPlugin({ type: "gpxText", name: f.name.replace(/\.gpx$/i, ""), text: await f.text() });
   });
@@ -899,6 +1035,7 @@
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
       $("race-tools").after($("status-line"));
+      $("race").after(activity.lock);
       // Share takes the place of the website's Copy link. The preset menu, Delete, Save and Share
       // form one group (the patch); Randomize stands on its own, then the explainer's ⓘ.
       $("syn-share").before($("share-wrap"));

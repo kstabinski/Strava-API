@@ -559,6 +559,8 @@
       "retrig": false
      }
     ],
+    "activity": "eugene",
+    "category": "Keys",
     "macros": {
      "map": [
       [
@@ -623,10 +625,10 @@
       ]
      ],
      "values": [
+      0.3,
       0,
       0,
-      0,
-      0
+      0.25
      ],
      "names": [
       "Wobble",
@@ -825,6 +827,8 @@
       "retrig": false
      }
     ],
+    "activity": "philly",
+    "category": "Keys",
     "macros": {
      "map": [
       [
@@ -873,9 +877,9 @@
      ],
      "values": [
       0,
+      0.35,
       0,
-      0,
-      0
+      0.2
      ],
      "names": [
       "Warmth",
@@ -1072,6 +1076,8 @@
       "retrig": false
      }
     ],
+    "activity": "marine-corps",
+    "category": "Pads",
     "macros": {
      "map": [
       [
@@ -1123,10 +1129,10 @@
       ]
      ],
      "values": [
+      0.3,
       0,
       0,
-      0,
-      0
+      0.25
      ],
      "names": [
       "Bend in",
@@ -1325,6 +1331,8 @@
       "retrig": false
      }
     ],
+    "activity": "cherry-blossom",
+    "category": "Stabs and plucks",
     "macros": {
      "map": [
       [
@@ -1365,9 +1373,9 @@
      ],
      "values": [
       0,
+      0.2,
       0,
-      0,
-      0
+      0.15
      ],
      "names": [
       "Length",
@@ -1566,6 +1574,8 @@
       "retrig": false
      }
     ],
+    "activity": "nakasendo",
+    "category": "Stabs and plucks",
     "macros": {
      "map": [
       [
@@ -1592,8 +1602,8 @@
       []
      ],
      "values": [
-      0,
-      0,
+      0.25,
+      0.2,
       0,
       0
      ],
@@ -1794,6 +1804,8 @@
       "retrig": false
      }
     ],
+    "activity": "eugene",
+    "category": "Keys",
     "macros": {
      "map": [
       [
@@ -1833,9 +1845,9 @@
       []
      ],
      "values": [
-      0,
-      0,
-      0,
+      0.3,
+      0.25,
+      0.2,
       0
      ],
      "names": [
@@ -2035,6 +2047,8 @@
       "retrig": false
      }
     ],
+    "activity": "lake-serene",
+    "category": "Pads",
     "macros": {
      "map": [
       [
@@ -2070,10 +2084,10 @@
       ]
      ],
      "values": [
+      0.35,
+      0.3,
       0,
-      0,
-      0,
-      0
+      0.2
      ],
      "names": [
       "Travel",
@@ -2272,6 +2286,8 @@
       "retrig": false
      }
     ],
+    "activity": "nakasendo",
+    "category": "Keys",
     "macros": {
      "map": [
       [
@@ -2306,8 +2322,8 @@
       []
      ],
      "values": [
-      0,
-      0,
+      0.3,
+      0.2,
       0,
       0
      ],
@@ -2506,6 +2522,8 @@
       "retrig": false
      }
     ],
+    "activity": "cherry-blossom",
+    "category": "Stabs and plucks",
     "macros": {
      "map": [
       [
@@ -2545,10 +2563,10 @@
       ]
      ],
      "values": [
+      0.25,
       0,
       0,
-      0,
-      0
+      0.2
      ],
      "names": [
       "Shimmer",
@@ -2747,6 +2765,8 @@
       "retrig": false
      }
     ],
+    "activity": "philly",
+    "category": "Keys",
     "macros": {
      "map": [
       [
@@ -2790,8 +2810,8 @@
       []
      ],
      "values": [
-      0,
-      0,
+      0.3,
+      0.2,
       0,
       0
      ],
@@ -2994,6 +3014,8 @@
       "retrig": false
      }
     ],
+    "activity": "marine-corps",
+    "category": "Pads",
     "macros": {
      "map": [
       [
@@ -3037,10 +3059,10 @@
       ]
      ],
      "values": [
+      0.2,
+      0.3,
       0,
-      0,
-      0,
-      0
+      0.3
      ],
      "names": [
       "Open",
@@ -3239,6 +3261,8 @@
       "retrig": false
      }
     ],
+    "activity": "lake-serene",
+    "category": "Bass",
     "macros": {
      "map": [
       [
@@ -3265,8 +3289,8 @@
       []
      ],
      "values": [
-      0,
-      0,
+      0.25,
+      0.2,
       0,
       0
      ],

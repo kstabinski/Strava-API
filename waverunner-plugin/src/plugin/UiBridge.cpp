@@ -1,5 +1,7 @@
 #include "UiBridge.h"
 
+#include "PresetFiles.h"
+
 #include "ParamTable.h"
 
 namespace wr {
@@ -52,6 +54,17 @@ juce::File UiBridge::storageFile() {
     base = base.getChildFile("Application Support");
 #endif
     return base.getChildFile("Kev's Kitchen").getChildFile("Waverunner").getChildFile("storage.json");
+}
+
+juce::String UiBridge::presetsJson() {
+    Json st = Json::parse(storageJson().toStdString());
+    if (st["waverunner-user-presets"].isString()) {
+        PresetFiles::migrate(st);
+        const auto f = storageFile();
+        f.getParentDirectory().createDirectory();
+        f.replaceWithText(juce::String(st.dump()));
+    }
+    return juce::String(PresetFiles::all().dump());
 }
 
 void UiBridge::storeValue(const juce::String& key, const juce::String& value) {
@@ -194,6 +207,29 @@ void UiBridge::handle(const juce::var& m) {
                 param->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(double((*v)[i]))));
                 param->endChangeGesture();
             }
+    } else if (type == "presetSave") {   // one of your presets, saved (or saved over) as a file
+        try {
+            const auto err = PresetFiles::save(m["name"].toString(), Json::parse(m["preset"].toString().toStdString()));
+            if (err.isNotEmpty()) say(err, true);
+        } catch (const std::exception&) { say("Couldn't save that preset.", true); }
+    } else if (type == "presetDelete") {
+        PresetFiles::remove(m["name"].toString());
+    } else if (type == "presetImport") {   // a preset file dropped on the window
+        juce::String name;
+        Json preset;
+        const auto err = PresetFiles::import(m["text"].toString(), m["name"].toString(), name, preset);
+        if (err.isNotEmpty()) say(err, true);
+        else emit_(object({{"type", "presetImported"}, {"name", name}, {"preset", juce::String(preset.dump())}}));
+    } else if (type == "presetReveal") {   // show the preset's file (or the folder) in the Finder
+        const auto f = PresetFiles::fileFor(m["name"].toString());
+        if (f.existsAsFile()) f.revealToUser();
+        else { PresetFiles::folder().createDirectory(); PresetFiles::folder().revealToUser(); }
+    } else if (type == "raceTrack") {   // a preset's own GPX activity
+        try {
+            if (!proc_.loadTrack(Json::parse(m["track"].toString().toStdString()), m["label"].toString().toStdString(), double(m["km"])))
+                say("That preset's activity couldn't be read.", true);
+        } catch (const std::exception&) { say("That preset's activity couldn't be read.", true); }
+        tick();
     } else if (type == "macroAmt") {   // assign mode: how far macro i moves a knob (0 removes it)
         proc_.macros().setAmount(int(m["i"]), m["id"].toString(), float(double(m["amt"])));
     } else if (type == "copy") {

@@ -18,6 +18,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Gpx.h"
+#include "PresetFiles.h"
 #include "UiBridge.h"
 #include "WebEditor.h"
 #include "ParamTable.h"
@@ -147,6 +148,7 @@ int main() {
             // The same thing straight into the engine, with the patch as the parameters hold it.
             Engine e(48000, 99);
             Params params = paramsFrom(p->state());
+            p->macros().apply(params);   // a preset's macros may start partway up
             params.cap = 8;
             e.setParams(params);
             TableBuilder tb;
@@ -755,6 +757,60 @@ int main() {
         for (auto* q : p->getParameters()) q->removeListener(&counter);
         tmp.deleteFile();
         UiBridge::storageOverride() = juce::File();
+    }
+
+    std::printf("Your presets as files\n");
+    {
+        const auto dir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("wr-presets-test");
+        dir.deleteRecursively();
+        PresetFiles::folderOverride() = dir;
+        const auto store = juce::File::createTempFile(".json");
+        UiBridge::storageOverride() = store;
+        // Presets saved before they were files move into the folder, once, and leave the storage.
+        store.replaceWithText(R"({"waverunner-user-presets":"{\"Old one\":{\"pos\":0.3,\"macros\":{\"names\":[\"Open\",\"\",\"\",\"\"]}}}","other":"kept"})");
+        Json all = Json::parse(UiBridge::presetsJson().toStdString());
+        const Json st = Json::parse(UiBridge::storageJson().toStdString());
+        CHECK(all["Old one"]["patch"]["pos"].asNumber() == 0.3 && all["Old one"]["macros"]["names"][size_t(0)].asString() == "Open" && PresetFiles::fileFor("Old one").existsAsFile()
+              && !st["waverunner-user-presets"].isString() && st["waverunner-user-presets-before-files"].isString() && st["other"].asString() == "kept",
+              "old presets become files (macros kept), and leave the storage with a backup");
+        // Saving, reading back, deleting.
+        auto p = makeProcessor();
+        std::vector<juce::var> sent;
+        UiBridge bridge(*p, [&](const juce::var& m) { sent.push_back(m); }, [] {});
+        auto msg = [](std::initializer_list<std::pair<const char*, juce::var>> f) { auto* o = new juce::DynamicObject(); for (auto& [k, v] : f) o->setProperty(k, v); return juce::var(o); };
+        auto of = [&](const char* type) { std::vector<juce::var> out; for (auto& m : sent) if (m["type"].toString() == type) out.push_back(m); return out; };
+        bridge.handle(msg({{"type", "presetSave"}, {"name", "Keys / 2"}, {"preset", R"({"patch":{"pos":0.5},"category":"Keys","activity":{"id":"hiei"}})"}}));
+        all = PresetFiles::all();
+        CHECK(all["Keys / 2"]["category"].asString() == "Keys" && all["Keys / 2"]["activity"]["id"].asString() == "hiei" && all["Keys / 2"]["format"].asString() == "waverunner-preset"
+              && PresetFiles::fileFor("Keys / 2").getFileName().endsWith(".waverunner"), "a saved preset is a .waverunner file with its category and activity");
+        bridge.handle(msg({{"type", "presetDelete"}, {"name", "Keys / 2"}}));
+        CHECK(!PresetFiles::fileFor("Keys / 2").existsAsFile() && PresetFiles::all()["Keys / 2"].isNull(), "deleting takes its file away");
+        // A dropped file: imported under its own name, numbered if a different preset has it.
+        sent.clear();
+        bridge.handle(msg({{"type", "presetImport"}, {"name", "whatever"}, {"text", R"({"name":"Old one","patch":{"pos":0.9}})"}}));
+        CHECK(of("presetImported").size() == 1 && of("presetImported")[0]["name"].toString() == "Old one 2" && PresetFiles::fileFor("Old one 2").existsAsFile(),
+              "a dropped preset with a taken name is numbered: %s", of("presetImported").empty() ? "" : of("presetImported")[0]["name"].toString().toRawUTF8());
+        sent.clear();
+        bridge.handle(msg({{"type", "presetImport"}, {"name", "x"}, {"text", R"({"name":"Old one 2","patch":{"pos":0.9}})"}}));
+        CHECK(of("presetImported").size() == 1 && of("presetImported")[0]["name"].toString() == "Old one 2", "the same preset dropped again just loads");
+        sent.clear();
+        bridge.handle(msg({{"type", "presetImport"}, {"name", "x"}, {"text", "not a preset"}}));
+        CHECK(of("presetImported").empty() && of("status").size() == 1 && bool(of("status")[0]["error"]), "a file that isn't a preset says so");
+        // A preset's own GPX activity.
+        const auto cherryTrack = [&] { auto q = makeProcessor(); q->loadGpxText(garminGpx(cherry), "Friend's run"); return encodeTrack(*q->raceTrack()).dump(); }();
+        bridge.handle(msg({{"type", "raceTrack"}, {"label", "Friend's run"}, {"km", 16.1}, {"track", juce::String(cherryTrack)}}));
+        CHECK(p->raceKey() == "gpx" && p->raceLabel() == "Friend's run" && std::abs(p->raceKm() - 16.1) < 1e-9, "a preset's GPX activity loads");
+        // Links carry the macros.
+        auto q = makeProcessor();
+        const std::string mac = R"({"map":[[{"id":"cutoff","amt":0.3}],[],[],[]],"values":[0.4,0,0,0],"names":["Open","","",""]})";
+        const juce::String b64 = juce::Base64::toBase64(mac.data(), mac.size()).replace("+", "-").replace("/", "_").trimCharactersAtEnd("=");
+        const juce::String link = "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0&macros=" + b64;
+        CHECK(q->applyLink(link).isEmpty() && std::abs(q->macros().amount(0, "cutoff") - 0.3f) < 1e-6f && q->macros().names()[0] == "Open"
+              && std::abs(q->state().getParameter("macro1")->getValue() - 0.4f) < 1e-6f, "a link's macros are applied");
+        PresetFiles::folderOverride() = juce::File();
+        UiBridge::storageOverride() = juce::File();
+        store.deleteFile();
+        dir.deleteRecursively();
     }
 
     std::printf("Interface files\n");

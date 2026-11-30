@@ -361,6 +361,18 @@ EngineState WaverunnerProcessor::engineState() const {
 }
 
 // ---- races ----------------------------------------------------------------------------------
+bool WaverunnerProcessor::loadTrack(const Json& track, const std::string& label, double km) {
+    if (!track.isObject()) return false;
+    Track t;
+    try { t = decodeTrack(track); } catch (const std::exception&) { return false; }
+    t.id = "gpx";
+    t.label = label;
+    t.km = km;
+    if (t.lat.size() < 2 || t.lat.size() != t.lng.size() || t.lat.size() != t.alt.size()) return false;
+    setRace({std::make_shared<const Track>(std::move(t)), "gpx"});
+    return true;
+}
+
 void WaverunnerProcessor::setRace(Race r) {
     {
         const juce::ScopedLock l(raceLock_);
@@ -456,6 +468,21 @@ juce::String WaverunnerProcessor::applyLink(const juce::String& text) {
     auto run = linkField(t, "activity");
     if (run.isEmpty()) run = linkField(t, "run");
     if (run.isNotEmpty()) selectRace(run);
+    // The macros (the plugin's own; the website ignores them): what they drive, where they sit,
+    // their names. A link without them leaves the macros alone.
+    if (const auto m = linkField(t, "macros"); m.isNotEmpty()) {
+        std::string mj;
+        try {
+            if (unb64url(m, mj)) {
+                const Json mac = Json::parse(mj);
+                macros_.fromJson(mac["map"]);
+                macros_.namesFromJson(mac["names"]);
+                for (int i = 0; i < Macros::kCount; ++i)
+                    state_.getParameter(Macros::paramId(i))->setValueNotifyingHost(
+                        juce::jlimit(0.0f, 1.0f, float(mac["values"].isArray() && size_t(i) < mac["values"].size() ? mac["values"][size_t(i)].asNumber() : 0.0)));
+            }
+        } catch (const std::exception&) {}
+    }
     return {};
 }
 
@@ -516,12 +543,7 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     const Json& race = s["race"];
     const juce::String key = race["key"].asString();
     if (key == "gpx" && race["track"].isObject()) {
-        Track t = decodeTrack(race["track"]);
-        t.id = "gpx";
-        t.label = race["label"].asString();
-        t.km = race["km"].asNumber();
-        if (t.lat.size() >= 2 && t.lat.size() == t.lng.size() && t.lat.size() == t.alt.size())
-            setRace({std::make_shared<const Track>(std::move(t)), "gpx"});
+        loadTrack(race["track"], race["label"].asString(), race["km"].asNumber());
     } else if (key.startsWith("race:")) {
         selectRace(key.fromFirstOccurrenceOf("race:", false, false));
     }

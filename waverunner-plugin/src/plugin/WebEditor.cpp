@@ -45,6 +45,7 @@ juce::WebBrowserComponent::Options WebEditor::options() {
         .withKeepPageLoadedWhenBrowserIsHidden()
         .withResourceProvider([](const juce::String& url) { return resource(url); })
         .withInitialisationData("patch", bridge_.patchJson())
+        .withInitialisationData("presets", UiBridge::presetsJson())   // (before storage: it may move old presets out of it)
         .withInitialisationData("storage", UiBridge::storageJson())
         .withInitialisationData("race", bridge_.raceMessage())
         .withEventListener("waverunner", [this](const juce::var& m) { handle(m); });

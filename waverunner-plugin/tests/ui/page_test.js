@@ -46,7 +46,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
       },
       initialisationData: {
         patch: [JSON.stringify(patch)],
-        storage: [JSON.stringify({ "waverunner-user-presets": JSON.stringify({ "Mine": patch }) })],
+        storage: [JSON.stringify({})],
+        presets: [JSON.stringify({ "Mine": { format: "waverunner-preset", version: 1, name: "Mine", patch, category: "Keys" } })],   // your preset files
         race: [{ type: "race", key: "race:eugene", label: "Eugene Marathon", km: 42.1 }],
       },
     };
@@ -309,8 +310,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(m.some((x) => x.type === "chooseGpx"), "Load a GPX file asks the plugin");
   check(m.some((x) => x.type === "applyLink" && x.text.endsWith("#patch=eyJwb3MiOjAuOX0a")), "Load sends the pasted link to the plugin");
   check(!m.some((x) => x.type === "noteOn" && x.note === 60 && m.indexOf(x) > m.findIndex((y) => y.type === "copy")), "typing in the Share box plays no notes");
-  const store = m.find((x) => x.type === "store");
-  check(store && store.key === "waverunner-user-presets" && "Test patch" in JSON.parse(store.value), "saving a preset stores it in the plugin");
+  const saved1 = m.filter((x) => x.type === "presetSave" && x.name === "Test patch").pop();
+  check(saved1 && JSON.parse(saved1.preset).format === "waverunner-preset" && JSON.parse(saved1.preset).patch.filter, "saving a preset saves it as a file in the plugin");
   const copy = m.find((x) => x.type === "copy");
   check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
   check(m.filter((x) => x.type === "copy").length === 1 && m.find((x) => x.type === "copy").text === link, "Copy copies the link");
@@ -618,9 +619,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(overwritten !== kept && await page.isVisible("#undo") && /Saved over \u201cUndo me\u201d/.test(await status()), "saving over one of your presets says so and offers Undo");
   await clearSent();
   await page.click("#undo");
-  const putBack = (await sent()).filter((x) => x.type === "store").pop();
-  check(JSON.stringify((await mineP())["Undo me"]) === kept && /Undid saving over/.test(await status()) && putBack && JSON.stringify(JSON.parse(putBack.value)["Undo me"]) === kept,
-    "Undo gives the preset its old settings back, and the plugin keeps them");
+  const putBack = (await sent()).filter((x) => x.type === "presetSave" && x.name === "Undo me").pop();
+  const flat = (f) => { const o = { ...f.patch }; for (const k of ["macros", "activity", "author", "category", "notes"]) if (f[k] !== undefined) o[k] = f[k]; return o; };
+  check(JSON.stringify((await mineP())["Undo me"]) === kept && /Undid saving over/.test(await status()) && putBack && JSON.stringify(flat(JSON.parse(putBack.preset))) === kept,
+    "Undo gives the preset its old settings back, and the plugin keeps them (in its file)");
   await page.click("#undo");   // and the Randomize before it
   await page.selectOption("#syn-preset", "u:Undo me");
   await page.click("#syn-del");
@@ -674,6 +676,61 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.click("#syn-del");
   await page.evaluate(() => { const H = window.WaverunnerHost; H.presetMacros = H.__presetMacros; });
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
+
+  console.log("Presets are files, and bring their activity");
+  // Your saved preset's file holds its macros, its activity and its category.
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "cutoff", amt: 0.2 }], [], [], []]), names: JSON.stringify(["Open", "", "", ""]) }));
+  await page.click("#syn-save"); await page.fill("#syn-save-name", "On Eugene"); await page.selectOption("#syn-save-category", "Pads");
+  await clearSent(); await page.press("#syn-save-name", "Enter");
+  const fileMsg = (await sent()).filter((x) => x.type === "presetSave" && x.name === "On Eugene").pop(), file = fileMsg && JSON.parse(fileMsg.preset);
+  const actNow = (await page.inputValue("#race")).replace("race:", "");
+  check(file && file.activity && file.activity.id === actNow && file.category === "Pads" && file.macros.names[0] === "Open" && file.patch.filter,
+        "saving writes one file holding the patch, its macros, its activity (" + actNow + ") and its category");
+  // Loading a preset switches to its activity, unless the lock is on.
+  const raceAsks = async () => (await sent()).filter((x) => x.type === "race").map((x) => x.id);
+  await clearSent();
+  await page.evaluate(() => { window.__actFor = window.WaverunnerHost.presetActivity; window.WaverunnerHost.presetActivity = () => ({ id: "hiei" }); });
+  await page.selectOption("#syn-preset", builtIns[2]);
+  check((await raceAsks()).join() === "hiei", "loading a built-in preset switches to its activity");
+  check(await page.getAttribute("#activity-lock", "aria-pressed") === "false", "the activity lock starts off");
+  await page.click("#activity-lock");
+  const lockStored = (await sent()).find((x) => x.type === "store" && x.key === "activity-lock");
+  await clearSent();
+  await page.selectOption("#syn-preset", builtIns[3]);
+  check(await page.getAttribute("#activity-lock", "aria-pressed") === "true" && lockStored && lockStored.value === "1" && (await raceAsks()).length === 0,
+        "with the lock on, presets keep the activity (and the lock is remembered)");
+  await page.click("#activity-lock");
+  // Your own GPX travels inside the preset.
+  const track = await page.evaluate(() => { const r = window.waverunnerRun; return JSON.stringify(window.WaverunnerCore ? { lat: [0, 1], lng: [0, 1], alt: [0, 0] } : {}); });
+  await page.evaluate(() => { window.__presetFiles = true; });
+  await page.evaluate((t) => window.WaverunnerHost.receive({ type: "presetImported", name: "From a friend", preset: JSON.stringify({ format: "waverunner-preset", version: 1, name: "From a friend",
+    patch: { pos: 0.61, grain: 0.07 }, activity: { label: "Their run", km: 5.2, track: JSON.parse(t) }, macros: { map: [[], [], [], []], values: [0, 0, 0, 0], names: ["", "", "", ""] } }) }), track);
+  await page.waitForTimeout(100);
+  const sentNow = await sent(), rt = sentNow.find((x) => x.type === "raceTrack");
+  check(await page.inputValue("#syn-preset") === "u:From a friend" && Math.abs(await posOf() - 0.61) < 1e-9 && rt && rt.label === "Their run" && JSON.parse(rt.track).lat.length === 2,
+        "a dropped preset file is added to your presets and loaded, with its own GPX activity");
+  check(/Imported \u201cFrom a friend\u201d/.test(await status()), "and the status line says so");
+  await page.evaluate(() => { window.WaverunnerHost.presetActivity = window.__actFor; });
+  // The Share box shows where the file is; links carry the macros.
+  await page.click("#share");
+  check(await page.textContent("#share-file") === "Show the file" && (await page.textContent("#share-file-note")).includes("From a friend"), "the Share box offers the preset's file");
+  await clearSent(); await page.click("#share-file");
+  check((await sent()).some((x) => x.type === "presetReveal" && x.name === "From a friend"), "and shows it in the Finder");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "cutoff", amt: 0.2 }], [], [], []]), names: JSON.stringify(["Open", "", "", ""]) }));
+  await page.keyboard.press("Escape"); await page.click("#share");
+  const lnk = await page.inputValue("#share-link"), mpart = /&macros=([A-Za-z0-9_-]+)/.exec(lnk);
+  const macFromLink = mpart && JSON.parse(Buffer.from(mpart[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
+  check(macFromLink && macFromLink.names[0] === "Open" && macFromLink.map[0][0].id === "cutoff", "links carry the macros");
+  await page.keyboard.press("Escape");
+  // Randomize builds named macros; Alt-click changes only the macros (and can be undone).
+  await clearSent(); await page.click("#syn-random"); await page.waitForTimeout(80);
+  let rm = (await sent()).filter((x) => x.type === "macroSet").pop();
+  check(rm && rm.names.filter(Boolean).length >= 2 && JSON.parse(rm.map).filter((l) => l.length).length === rm.names.filter(Boolean).length && rm.values.every((v) => v >= 0 && v <= 0.4),
+        "Randomize builds two to four named macros: " + (rm && rm.names.filter(Boolean).join(", ")));
+  await clearSent(); await page.click("#syn-random", { modifiers: ["Alt"] }); await page.waitForTimeout(80);
+  const am = await sent();
+  check(am.some((x) => x.type === "macroSet") && !am.some((x) => x.type === "params") && await page.isVisible("#undo") && /New macros/.test(await status()), "Alt-click Randomize re-rolls only the macros, and offers Undo");
+  await page.mouse.move(5, 890); await page.waitForTimeout(8300);
 
   console.log("Typed values: double-click a knob's value");
   const typeInto = async (sel, text, key = "Enter") => {
