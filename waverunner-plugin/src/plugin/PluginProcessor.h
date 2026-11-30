@@ -71,8 +71,15 @@ public:
 
     void selectRace(const juce::String& id);                    // one of the built-in races
     bool loadTrack(const Json& track, const std::string& label, double km);   // a GPX activity a preset or project carries
+    // A GPX file: loaded, and saved to your activities (ActivityFiles) unless it's there already.
     juce::String loadGpx(const juce::File& file);               // empty on success, else why not
     juce::String loadGpxText(const juce::String& text, const juce::String& fallbackName);
+    // Your saved activities (each "" on success, else why not).
+    juce::String loadActivity(const juce::String& name);
+    juce::String saveActivity(const juce::String& name);        // the GPX activity playing now
+    juce::String renameActivity(const juce::String& from, const juce::String& to);
+    juce::String deleteActivity(const juce::String& name);
+    juce::String raceSaved() const;                             // the saved activity playing now, or ""
     juce::String raceKey() const;                               // "race:<id>" or "gpx"
     juce::String raceLabel() const;
     double raceKm() const;
@@ -107,7 +114,7 @@ public:
     bool tablesReady() const { return tablesCurrent(); }
 
 private:
-    struct Race { std::shared_ptr<const Track> track; juce::String key; };
+    struct Race { std::shared_ptr<const Track> track; juce::String key; juce::String saved; };   // saved: its name among your activities
     class Builder;
 
     void setRace(Race r);

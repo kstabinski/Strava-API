@@ -63,10 +63,9 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-title-row .syn-actions button { padding: 4px 11px; font-size: 13px; }
 .patch-group { display: flex; align-items: stretch; min-width: 0; }
 .patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; border-radius: 2px 0 0 2px; }
-.patch-group > button, .patch-group > .share > button { margin-left: -1px; border-radius: 0; }
-.patch-group > :last-child, .patch-group > .share:last-child > button { border-radius: 0 2px 2px 0; }
+.patch-group > button { margin-left: -1px; border-radius: 0; }
+.patch-group > :last-child { border-radius: 0 2px 2px 0; }
 .patch-group > select:focus-visible, .patch-group button:focus-visible { position: relative; z-index: 1; }
-.patch-group .share { display: flex; }
 .syn-actions[hidden] { display: none; }
 #syn-del { font-family: inherit; font-size: 13px; color: var(--ink-soft); }
 #syn-del:hover { color: var(--ink); }
@@ -134,15 +133,16 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .explain-body .ing-stack > div, .explain-body .trio > div { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 3px; min-height: 0; }
 .explain-body .axis-note { margin: 0; font-size: 12px; }
 
-/* Share: one button, opening a box with this patch's link and a field for loading one. */
-#syn-share { display: none; }
-.share { position: relative; flex: none; }
-.share-pop {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 340px;
+/* Your activity's panel (name, save, delete, its file), under the activity menu. */
+.race-tools { position: relative; }
+.act-pop {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 340px;
   display: grid; gap: 6px; padding: 12px; background: var(--bg-raise); border: 1px solid var(--line); border-radius: 3px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .4);
 }
-.share-pop[hidden] { display: none; }
+.act-pop[hidden] { display: none; }
+.act-pop .sp-row + .sp-row { margin-top: 2px; }
+#act-del { margin-left: auto; }
 .sp-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-soft); }
 .sp-label:not(:first-child) { margin-top: 6px; }
 .sp-row { display: flex; gap: 6px; }
@@ -338,6 +338,7 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    effects, piano). */
 .k-label { font-size: 11px; letter-spacing: .02em; }
 .osc .k-label, .syn-card.env .k-label { letter-spacing: 0; }
+.osc .k-label { font-size: 10.5px; }
 .syn-card.env .k-out { letter-spacing: -0.04em; white-space: nowrap; }   /* "500 ms +2.1 oct" side by side fits its card */
 .k-out { font-size: 11.5px; }
 .syn-card h3, .osc .pow { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: .01em; }
@@ -365,12 +366,12 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    Each card: a left column with the oscillator's name and, under it, its wave on a screen as
    tall as the card, at a shape you can read; the knobs in two rows beside it, from the top: Level
    and Pan, then the pitch trio (Oct, Semi, Fine) after a hairline; under them the unison trio
-   (Uni, Detune, Width), spaced wider. What each oscillator is made of isn't written on the card
+   (Uni, Detune, Width), then Warp after a hairline. What each oscillator is made of isn't written on the card
    (it's on the wave's hover text, and goes in the explainer). The whole border carries the
    oscillator's color, dimmed; a switched-off oscillator has a plain one. */
 .osc {
   min-height: 0; overflow: hidden;
-  grid-template-columns: 150px minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
+  grid-template-columns: 140px minmax(0, 1fr); grid-template-rows: 24px minmax(0, 1fr); grid-template-areas: "head knobs" "scope knobs";
   gap: 4px 10px; padding: 6px 8px 7px;
   border: 1px solid color-mix(in oklab, var(--c) 45%, var(--line)); border-radius: 3px;
 }
@@ -386,11 +387,15 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
   gap: 4px 0; align-items: end; justify-items: center;
 }
 .osc > .knobs > .knob { grid-column: span 4; }               /* top row: five across */
-.osc > .knobs > .knob:nth-child(n + 6) { grid-column: span 5; } /* the unison trio and Warp: four across */
-.osc > .knobs > .knob:nth-child(6) { grid-column: span 3; }     /* (Uni's name is short: Detune gets the room) */
-.osc > .knobs > .knob:nth-child(7) { grid-column: span 7; }
+/* Under them, laid out the same way: the unison trio together, then a hairline and Warp in the
+   rest. The names are 10.5 px here (and the wave 140 px wide), so the four fit with room between,
+   in WebKit too, which sets them wider. */
+.osc > .knobs > .knob:nth-child(6) { grid-column: span 3; }
+.osc > .knobs > .knob:nth-child(7) { grid-column: span 5; }
+.osc > .knobs > .knob:nth-child(8) { grid-column: span 5; }
+.osc > .knobs > .knob:nth-child(9) { grid-column: span 7; box-shadow: -4px 0 0 -3px var(--line); }
 .osc .knob.warp { min-width: 0; width: 100%; }
-.osc .warp-pick, .osc .warp-face { font-size: 11px; line-height: 1.15; height: 1.15em; }   /* as tall as a knob's name */
+.osc .warp-pick, .osc .warp-face { font-size: 10.5px; line-height: 1.15; height: 1.15em; }   /* as tall as a knob's name */
 .osc > .knobs > .knob:nth-child(3) { box-shadow: -4px 0 0 -3px var(--line); }   /* the hairline before the pitch trio */
 .osc .k-dial { width: 30px; height: 30px; }
 .osc .knob.primary .k-dial { width: 34px; height: 34px; }

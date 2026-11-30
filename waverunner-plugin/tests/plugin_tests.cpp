@@ -18,6 +18,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 
 #include "Gpx.h"
+#include "ActivityFiles.h"
 #include "PresetFiles.h"
 #include "UiBridge.h"
 #include "WebEditor.h"
@@ -111,6 +112,9 @@ std::vector<float> renderPhrase(WaverunnerProcessor& p, int blocks, int block) {
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     juce::ScopedJuceInitialiser_GUI juce;
+    // Loading a GPX saves it to your activities: here, a folder of the tests' own.
+    const auto activityDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("wr-test-activities-" + juce::String(juce::Time::currentTimeMillis()));
+    ActivityFiles::folderOverride() = activityDir;
 
     std::printf("Presets through the host parameters\n");
     {
@@ -310,6 +314,50 @@ int main() {
               "a built-in preset names its macros and assigns them");
         a->applyPreset(0);   // Init: none
         CHECK(a->macros().toJson().dump() == "[[],[],[],[]]" && a->macros().names()[0].isEmpty(), "Init clears them");
+    }
+
+    std::printf("Your activities\n");
+    {
+        auto a = makeProcessor();
+        CHECK(a->loadGpxText(garminGpx(cherry), "file").isEmpty(), "GPX didn't load");
+        CHECK(a->raceSaved() == "Morning Run" && ActivityFiles::names().contains("Morning Run") && a->raceLabel() == "Morning Run",
+              "a GPX loaded is saved to your activities, under its own name (%s)", a->raceSaved().toRawUTF8());
+        CHECK(a->loadGpxText(garminGpx(cherry), "file").isEmpty() && ActivityFiles::names().size() == 1 && a->raceSaved() == "Morning Run",
+              "loading it again doesn't save it twice (%d)", ActivityFiles::names().size());
+        CHECK(a->renameActivity("Morning Run", "Blossom Tempo").isEmpty() && a->raceSaved() == "Blossom Tempo" && a->raceLabel() == "Blossom Tempo"
+              && ActivityFiles::names().joinIntoString(",") == "Blossom Tempo", "renaming it renames its file, and the one playing: %s", ActivityFiles::names().joinIntoString(",").toRawUTF8());
+        CHECK(a->renameActivity("Blossom Tempo", "blossom tempo").isEmpty() && a->raceSaved() == "blossom tempo", "even when only its capitals change (%s)", a->raceSaved().toRawUTF8());
+        a->selectRace("eugene");
+        CHECK(a->loadActivity("blossom tempo").isEmpty() && a->raceKey() == "gpx" && a->raceSaved() == "blossom tempo" && a->raceKm() > 15, "a saved one loads (%g km)", a->raceKm());
+        // One a preset brings: not saved, until it is; then it's found by its track.
+        const Json track = encodeTrack(*a->raceTrack());
+        CHECK(a->deleteActivity("blossom tempo").isEmpty() && a->raceSaved().isEmpty() && a->raceKey() == "gpx" && ActivityFiles::names().isEmpty(),
+              "deleting it leaves it playing, unsaved");
+        CHECK(a->loadTrack(track, "Their run", 16.1) && a->raceSaved().isEmpty() && a->raceLabel() == "Their run", "a preset's activity plays, unsaved");
+        CHECK(a->saveActivity("Their run").isEmpty() && a->raceSaved() == "Their run" && a->saveActivity("Their run").contains("already have"),
+              "saving it adds it (and the same name twice is refused)");
+        auto b = makeProcessor();
+        CHECK(b->loadTrack(track, "Anything", 16.1) && b->raceSaved() == "Their run", "a track you've saved is known by its name, wherever it comes from");
+        CHECK(a->saveActivity("Copy").contains("already") == false, "a second name for the same track is fine");
+        a->selectRace("eugene");
+        CHECK(a->saveActivity("Eugene").contains("built-in"), "a built-in activity can't be saved (it's always there)");
+        CHECK(a->loadActivity("Nope").contains("no activity"), "a missing one says so");
+        // A GPX put in the folder by hand is listed and loads.
+        activityDir.getChildFile("Hand Placed.gpx").replaceWithText(garminGpx(cherry));
+        CHECK(ActivityFiles::names().contains("Hand Placed") && a->loadActivity("Hand Placed").isEmpty() && a->raceSaved() == "Hand Placed", "a GPX put in the folder is listed and loads");
+        CHECK(ActivityFiles::freeName("Their run") == "Their run 2", "a new name for a taken one: %s", ActivityFiles::freeName("Their run").toRawUTF8());
+        // The window gets the list and the activity's saved name.
+        std::vector<juce::var> sent;
+        UiBridge bridge(*a, [&](const juce::var& m) { sent.push_back(m); }, [] {});
+        auto msg = [](std::initializer_list<std::pair<const char*, juce::var>> f) { auto* o = new juce::DynamicObject(); for (auto& [k, v] : f) o->setProperty(k, v); return juce::var(o); };
+        bridge.handle(msg({{"type", "activityRename"}, {"name", "Hand Placed"}, {"to", "By Hand"}}));
+        bool listed = false, named = false;
+        for (auto& m : sent) {
+            if (m["type"].toString() == "activities") listed = m["list"].getArray() && m["list"].getArray()->contains("By Hand");
+            if (m["type"].toString() == "race") named = m["saved"].toString() == "By Hand";
+        }
+        CHECK(listed && named && activityDir.getChildFile("By Hand.gpx").existsAsFile(), "renaming from the window renames the file and tells the window");
+        activityDir.deleteRecursively();
     }
 
     std::printf("Saving and reopening a project\n");
@@ -844,6 +892,7 @@ int main() {
         CHECK(of("presetImported").empty() && of("status").size() == 1 && bool(of("status")[0]["error"]), "a file that isn't a preset says so");
         // A preset's own GPX activity.
         const auto cherryTrack = [&] { auto q = makeProcessor(); q->loadGpxText(garminGpx(cherry), "Friend's run"); return encodeTrack(*q->raceTrack()).dump(); }();
+        ActivityFiles::remove("Morning Run");   // (loading it saved it to your activities: this one's a friend's, not yours)
         bridge.handle(msg({{"type", "raceTrack"}, {"label", "Friend's run"}, {"km", 16.1}, {"track", juce::String(cherryTrack)}}));
         CHECK(p->raceKey() == "gpx" && p->raceLabel() == "Friend's run" && std::abs(p->raceKm() - 16.1) < 1e-9, "a preset's GPX activity loads");
         // Links carry the macros.

@@ -455,7 +455,8 @@
   const lfoHz = reads((x) => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + " Hz", (t) => (only(t, "", "hz") ? [t.n] : []));
   const signed = reads((x) => (x > 0 ? "+" : "") + x, (t) => (only(t, "") ? [t.n] : []));
   const int = reads((x) => String(x), (t) => (only(t, "") ? [t.n] : []));
-  const dB = reads((x) => (x > 0.05 ? "+" : x < -0.05 ? "\u2212" : "") + Math.abs(x).toFixed(1) + " dB", (t) => (only(t, "", "db") ? [t.n] : []));
+  // (Compact, so three EQ bands' readouts fit side by side: "+8.3dB", "\u221212dB".)
+  const dB = reads((x) => (x > 0.05 ? "+" : x < -0.05 ? "\u2212" : "") + (Math.abs(x) >= 9.95 ? Math.round(Math.abs(x)) : Math.abs(x).toFixed(1)) + "dB", (t) => (only(t, "", "db") ? [t.n] : []));
   const bitsFmt = reads((x) => (Math.abs(x - Math.round(x)) < 0.05 ? Math.round(x) : x.toFixed(1)) + " bits", (t) => (only(t, "", "bits") ? [t.n] : []));
   const amtFmt = (dest) => reads((x) => {
     if (dest() === "pitch") { const st = x * 12; return (st > 0 ? "+" : st < 0 ? "\u2212" : "") + (Math.abs(st) < 1 ? Math.round(Math.abs(st) * 100) + "\u00a2" : Math.abs(st).toFixed(1) + " st"); }
@@ -1132,6 +1133,7 @@
     for (const n of Object.keys(PRESETS)) { const c = PRESETS[n].category || "Start"; if (!cats.includes(c)) cats.push(c); }
     for (const c of cats) group(c, Object.keys(PRESETS).filter((n) => (PRESETS[n].category || "Start") === c), "b:");
     group("Your presets", Object.keys(userPresets()).sort((a, b) => a.localeCompare(b)), "u:");
+    if (HOST && HOST.presetMenuExtras) HOST.presetMenuExtras(presetSel);   // the plugin's own items (its presets folder)
     presetSel.value = selected;
     $("syn-del").hidden = !selected.startsWith("u:");
   }

@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "BinaryData.h"
+#include "ActivityFiles.h"
 #include "Gpx.h"
 #include "PluginEditor.h"
 #include "WebEditor.h"
@@ -143,7 +144,7 @@ WaverunnerProcessor::WaverunnerProcessor()
     for (auto& r : races_) r.id = r.id.empty() ? "race" : r.id;
     const Json presets = Json::parse(std::string(BinaryData::presets_json, size_t(BinaryData::presets_jsonSize)));
     for (const auto& p : presets["presets"].items()) presets_.push_back({juce::String(p["name"].asString()), p["patch"]});
-    race_ = {std::make_shared<const Track>(races_.front()), "race:" + juce::String(races_.front().id)};
+    race_ = {std::make_shared<const Track>(races_.front()), "race:" + juce::String(races_.front().id), {}};
     builder_ = std::make_unique<Builder>(*this);
 }
 
@@ -367,7 +368,8 @@ bool WaverunnerProcessor::loadTrack(const Json& track, const std::string& label,
     t.label = label;
     t.km = km;
     if (t.lat.size() < 2 || t.lat.size() != t.lng.size() || t.lat.size() != t.alt.size()) return false;
-    setRace({std::make_shared<const Track>(std::move(t)), "gpx"});
+    const auto saved = ActivityFiles::find(t);   // one of your activities (the menu shows it by its name)
+    setRace({std::make_shared<const Track>(std::move(t)), "gpx", saved});
     return true;
 }
 
@@ -383,7 +385,7 @@ void WaverunnerProcessor::setRace(Race r) {
 
 void WaverunnerProcessor::selectRace(const juce::String& id) {
     for (const auto& t : races_)
-        if (juce::String(t.id) == id) { setRace({std::make_shared<const Track>(t), "race:" + id}); return; }
+        if (juce::String(t.id) == id) { setRace({std::make_shared<const Track>(t), "race:" + id, {}}); return; }
 }
 
 juce::String WaverunnerProcessor::loadGpx(const juce::File& file) {
@@ -401,15 +403,61 @@ juce::String WaverunnerProcessor::loadGpxText(const juce::String& text, const ju
         stored.id = "gpx";
         stored.label = t.label.empty() ? fallbackName.toStdString() : t.label;
         stored.km = std::round(route.total / 10) / 100;
-        setRace({std::make_shared<const Track>(std::move(stored)), "gpx"});
+        // Saved to your activities (under its name, or the file's), unless it's there already.
+        juce::String saved = ActivityFiles::find(stored);
+        if (saved.isEmpty()) {
+            const auto name = ActivityFiles::freeName(juce::String(stored.label));
+            if (ActivityFiles::save(name, stored).isEmpty()) saved = name;
+        }
+        setRace({std::make_shared<const Track>(std::move(stored)), "gpx", saved});
         return {};
     } catch (const std::exception& e) {
         return e.what();
     }
 }
 
+juce::String WaverunnerProcessor::loadActivity(const juce::String& name) {
+    Track t;
+    if (auto err = ActivityFiles::load(name, t); err.isNotEmpty()) return err;
+    const auto saved = juce::String(t.label);
+    setRace({std::make_shared<const Track>(std::move(t)), "gpx", saved});
+    return {};
+}
+
+juce::String WaverunnerProcessor::saveActivity(const juce::String& name) {
+    std::shared_ptr<const Track> t;
+    {
+        const juce::ScopedLock l(raceLock_);
+        if (race_.key != "gpx" || !race_.track) return "Only your own activities can be saved (the built-in ones are always here).";
+        t = race_.track;
+    }
+    if (auto err = ActivityFiles::save(name, *t); err.isNotEmpty()) return err;
+    const juce::ScopedLock l(raceLock_);
+    if (race_.track == t) race_.saved = ActivityFiles::cleanName(name);
+    return {};
+}
+
+juce::String WaverunnerProcessor::renameActivity(const juce::String& from, const juce::String& to) {
+    if (auto err = ActivityFiles::rename(from, to); err.isNotEmpty()) return err;
+    const juce::ScopedLock l(raceLock_);
+    if (race_.saved.equalsIgnoreCase(from)) race_.saved = ActivityFiles::fileFor(to).getFileNameWithoutExtension();
+    return {};
+}
+
+juce::String WaverunnerProcessor::deleteActivity(const juce::String& name) {
+    if (!ActivityFiles::remove(name)) return "There's no activity called \"" + name + "\" any more.";
+    const juce::ScopedLock l(raceLock_);
+    if (race_.saved.equalsIgnoreCase(name)) race_.saved.clear();   // it keeps playing, unsaved
+    return {};
+}
+
+juce::String WaverunnerProcessor::raceSaved() const { const juce::ScopedLock l(raceLock_); return race_.saved; }
+
 juce::String WaverunnerProcessor::raceKey() const { const juce::ScopedLock l(raceLock_); return race_.key; }
-juce::String WaverunnerProcessor::raceLabel() const { const juce::ScopedLock l(raceLock_); return race_.track ? juce::String(race_.track->label) : juce::String(); }
+juce::String WaverunnerProcessor::raceLabel() const {
+    const juce::ScopedLock l(raceLock_);
+    return race_.saved.isNotEmpty() ? race_.saved : race_.track ? juce::String(race_.track->label) : juce::String();
+}
 double WaverunnerProcessor::raceKm() const { const juce::ScopedLock l(raceLock_); return race_.track ? race_.track->km : 0; }
 bool WaverunnerProcessor::raceHasMetric(int which) const {
     const juce::ScopedLock l(raceLock_);

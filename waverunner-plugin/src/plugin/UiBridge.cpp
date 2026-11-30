@@ -1,5 +1,6 @@
 #include "UiBridge.h"
 
+#include "ActivityFiles.h"
 #include "PresetFiles.h"
 
 #include "ParamTable.h"
@@ -98,7 +99,7 @@ juce::String UiBridge::patchJson() const { return juce::String(currentPatch(proc
 
 juce::var UiBridge::raceMessage() const {
     const auto key = proc_.raceKey();
-    juce::var m = object({{"type", "race"}, {"key", key}, {"label", proc_.raceLabel()}, {"km", proc_.raceKm()}});
+    juce::var m = object({{"type", "race"}, {"key", key}, {"label", proc_.raceLabel()}, {"km", proc_.raceKm()}, {"saved", proc_.raceSaved()}});
     if (key == "gpx")
         if (const auto t = proc_.raceTrack()) m.getDynamicObject()->setProperty("track", juce::String(encodeTrack(*t).dump()));
     return m;
@@ -109,6 +110,12 @@ void UiBridge::say(const juce::String& text, bool error) { emit_(object({{"type"
 void UiBridge::sendRace() {
     raceShown_ = proc_.raceVersion();
     emit_(raceMessage());
+}
+
+void UiBridge::sendActivities() {
+    juce::Array<juce::var> list;
+    for (const auto& n : ActivityFiles::names()) list.add(n);
+    emit_(object({{"type", "activities"}, {"list", list}}));
 }
 
 void UiBridge::writeFromPage(const Params& p) {
@@ -148,7 +155,13 @@ void UiBridge::endGestures(bool all) {
 void UiBridge::loadGpxFile(const juce::File& f) {
     const auto err = proc_.loadGpx(f);
     if (err.isNotEmpty()) say(err, true);
-    else say("Loaded " + f.getFileName() + ". It's saved with your project.");
+    else { sendActivities(); gpxLoaded(); }
+}
+
+// After a GPX loads: where it went (saved to your activities, or already there).
+void UiBridge::gpxLoaded() {
+    const auto saved = proc_.raceSaved();
+    say(saved.isNotEmpty() ? "Loaded \"" + saved + "\", saved in your activities." : juce::String("Loaded. It's saved with your project."));
 }
 
 void UiBridge::handle(const juce::var& m) {
@@ -169,7 +182,25 @@ void UiBridge::handle(const juce::var& m) {
     else if (type == "gpxText") {
         const auto err = proc_.loadGpxText(m["text"].toString(), m["name"].toString());
         if (err.isNotEmpty()) say(err, true);
-        else say("Loaded " + m["name"].toString() + ". It's saved with your project.");
+        else { sendActivities(); gpxLoaded(); }
+    } else if (type == "activities") {   // the activity menu opening: the folder may have changed
+        sendActivities();
+    } else if (type == "activityLoad" || type == "activitySave" || type == "activityRename" || type == "activityDelete") {
+        const auto name = m["name"].toString();
+        const auto err = type == "activityLoad" ? proc_.loadActivity(name)
+                       : type == "activitySave" ? proc_.saveActivity(name)
+                       : type == "activityRename" ? proc_.renameActivity(name, m["to"].toString())
+                       : proc_.deleteActivity(name);
+        if (err.isNotEmpty()) say(err, true);
+        else if (type == "activitySave") say("Saved to your activities as \"" + ActivityFiles::cleanName(name) + "\".");
+        else if (type == "activityRename") say("Renamed to \"" + ActivityFiles::cleanName(m["to"].toString()) + "\".");
+        else if (type == "activityDelete") say("Deleted \"" + name + "\" (it's in the trash). It plays on until you choose another.");
+        sendActivities();
+        sendRace();
+    } else if (type == "activityReveal") {   // show the activity's file (or the folder) in the Finder
+        const auto f = ActivityFiles::fileFor(m["name"].toString());
+        if (f.existsAsFile()) f.revealToUser();
+        else { ActivityFiles::folder().createDirectory(); ActivityFiles::folder().revealToUser(); }
     } else if (type == "pasteLink" || type == "applyLink") {   // the clipboard, or text from the Share box
         const auto err = proc_.applyLink(type == "applyLink" ? m["text"].toString() : juce::SystemClipboard::getTextFromClipboard());
         say(err.isEmpty() ? juce::String("Loaded the patch from the link.") : err, err.isNotEmpty());
@@ -230,6 +261,7 @@ void UiBridge::handle(const juce::var& m) {
         // The page has (re)loaded: give it everything.
         known_ = currentPatch(proc_.state());
         emit_(object({{"type", "patch"}, {"json", juce::String(known_)}}));
+        sendActivities();
         sendRace();
         // What macros can drive: every continuous knob, with its range and curve (so the window
         // can draw a macro's reach on it), and what each macro drives now.

@@ -48,6 +48,8 @@ private:
     void writeFromPage(const Params& p);
     void endGestures(bool all);
     void sendRace();
+    void sendActivities();   // your saved activities' names
+    void gpxLoaded();
     juce::var spectrum();
 
     WaverunnerProcessor& proc_;

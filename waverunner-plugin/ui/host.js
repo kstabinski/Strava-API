@@ -26,7 +26,7 @@
   let stored = {};                       // user presets, kept by the plugin in a file
   try { stored = JSON.parse(first("storage") || "{}") || {}; } catch (e) { stored = {}; }
   let patchJson = first("patch") || null;   // the plugin's current patch
-  let lastPatch = null;                      // the patch as the knobs last set it (for share links)
+  let lastPatch = null;                      // the patch as the knobs last set it
   let wholePatch = false;                    // Randomize or a preset is replacing the patch (for Undo)
   try { lastPatch = JSON.parse(patchJson); } catch (e) { lastPatch = null; }
 
@@ -109,10 +109,13 @@
   window.Worker = InlineWorker;
 
   // ---- races --------------------------------------------------------------------------------
-  let runs = [], gpx = null, gpxCount = 0, current = "";
+  let runs = [], gpx = null, gpxCount = 0, current = "", saved = "", activities = [];
   const W = () => window.WaverunnerCore;
-  // One menu for the run: the built-in races, then your own (the GPX you loaded, and loading one).
-  const LOAD = "load-gpx";
+  // One menu for the activity: the built-in ones, then yours (saved in Documents/Waverunner/
+  // Activities: any GPX you load goes there), one playing that isn't saved (from a preset), loading
+  // a GPX, and naming, saving or deleting the one playing.
+  const LOAD = "load-gpx", MANAGE = "manage-activity";
+  const actKey = (name) => "act:" + name;
   const KINDS = [["race", "Races"], ["ride", "Rides"], ["hike", "Hikes"]];
   function fillRaces() {
     const sel = $("race");
@@ -126,10 +129,12 @@
       const g = group(label);
       for (const r of mine) { option(g, "race:" + r.id, r.day); g.lastChild.title = r.fullName || r.day; }
     }
-    const yours = group("Your activity");
-    if (gpx) option(yours, "gpx", `Your GPX: ${gpx.day}`);
+    const yours = group("Your activities");
+    for (const name of activities) option(yours, actKey(name), name);
+    if (gpx && current === "gpx" && !saved) option(yours, "gpx", `${gpx.day} (not saved)`);
     option(yours, LOAD, "Load a GPX file\u2026");
-    sel.value = current;
+    if (current === "gpx") option(yours, MANAGE, saved ? `Rename or delete \u201c${saved}\u201d\u2026` : "Save this activity\u2026");
+    sel.value = current === "gpx" && saved ? actKey(saved) : current;
     fitRaceMenu();
   }
   // A menu is as wide as its longest choice; this one is as wide as the run it shows, so the
@@ -157,6 +162,7 @@
       if (!run.route) Object.assign(run, W().buildRun(run.track, run.id, run.day, run.where));
     }
     current = m.key;
+    saved = m.key === "gpx" ? m.saved || "" : "";
     if (m.key === "gpx" && m.track) activity.noteGpx(m);
     window.waverunnerRun = run;
     fillRaces();
@@ -704,13 +710,13 @@
     lock.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path class="shackle" d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>';
     const show = () => {
       lock.setAttribute("aria-pressed", String(locked));
-      lock.setAttribute("aria-label", "Keep this activity when loading presets");
-      lock.title = locked ? "Locked: presets keep this activity. Click to let presets bring their own." : "Presets bring their own activity. Click to keep this one.";
+      lock.setAttribute("aria-label", "Keep this activity when loading presets or randomizing");
+      lock.title = locked ? "Locked: presets and Randomize keep this activity. Click to let them change it." : "Presets bring their own activity, and Randomize picks one. Click to keep this one.";
     };
     lock.addEventListener("click", () => {
       locked = !locked; show();
       host.storage.setItem("activity-lock", locked ? "1" : "0");
-      say(locked ? "Presets keep this activity now." : "Presets bring their own activity now.");
+      say(locked ? "Presets and Randomize keep this activity now." : "Presets bring their own activity, and Randomize picks one, now.");
     });
     show();
     const parseTrack = (t) => { try { return typeof t === "string" ? JSON.parse(t) : t; } catch (e) { return null; } };
@@ -719,11 +725,13 @@
       get locked() { return locked; },
       noteGpx(m) { lastGpx = { label: m.label || "Your activity", km: m.km || 0, track: parseTrack(m.track) }; },
       // The activity showing now, as a preset stores it.
-      current() { return current.startsWith("race:") ? { id: current.slice(5) } : current === "gpx" && lastGpx && lastGpx.track ? { ...lastGpx } : null; },
+      // (One of your saved activities also says its name, for Undo; a preset keeps only the track.)
+      current() { return current.startsWith("race:") ? { id: current.slice(5) } : current === "gpx" && lastGpx && lastGpx.track ? { ...lastGpx, ...(saved ? { saved } : {}) } : null; },
       // Switch to a preset's activity (force: even when locked, for Undo).
       apply(a, force) {
         if (!a || (locked && !force)) return false;
         if (a.id) { if (current !== "race:" + a.id && runs.some((r) => r.id === a.id)) { toPlugin({ type: "race", id: a.id }); return true; } return false; }
+        if (a.saved && activities.includes(a.saved)) { if (saved !== a.saved) { toPlugin({ type: "activityLoad", name: a.saved }); return true; } return false; }
         if (a.track) {
           const t = JSON.stringify(parseTrack(a.track));
           if (current === "gpx" && lastGpx && JSON.stringify(lastGpx.track) === t) return false;
@@ -731,6 +739,13 @@
           return true;
         }
         return false;
+      },
+      // Randomize: another activity, from the built-in ones and yours (unless it's locked).
+      randomize() {
+        if (locked) return false;
+        const pool = [...runs.map((r) => ({ id: r.id })), ...activities.map((n) => ({ saved: n }))]
+          .filter((a) => (a.id ? current !== "race:" + a.id : !(current === "gpx" && saved === a.saved)));
+        return pool.length ? this.apply(pool[Math.floor(Math.random() * pool.length)]) : false;
       },
     };
   })();
@@ -781,6 +796,7 @@
       if (m.macros && window.WaverunnerMacros) window.WaverunnerMacros.values(m.macros, m.macrosNow);
       if (window.WaverunnerMacros) window.WaverunnerMacros.live(lastPatch, m);
     }
+    else if (m.type === "activities") { activities = Array.isArray(m.list) ? m.list.map(String) : []; fillRaces(); }
     else if (m.type === "macroInfo") { if (window.WaverunnerMacros) window.WaverunnerMacros.info(m.targets); }
     else if (m.type === "macroMap") {
       let names = null; try { names = m.names ? JSON.parse(m.names) : null; } catch (e) { names = null; }
@@ -804,54 +820,65 @@
 
   // ---- controls -------------------------------------------------------------------------------
   $("race").addEventListener("change", (e) => {
-    const v = e.target.value;
-    if (v === LOAD) { e.target.value = current; toPlugin({ type: "chooseGpx" }); }   // stays on this run until a file loads
+    const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; fitRaceMenu(); };
+    if (v === LOAD) { back(); toPlugin({ type: "chooseGpx" }); }   // stays on this activity until a file loads
+    else if (v === MANAGE) { back(); actPanel.open(); }
     else if (v.startsWith("race:")) toPlugin({ type: "race", id: v.slice(5) });
+    else if (v.startsWith("act:")) toPlugin({ type: "activityLoad", name: v.slice(4) });
   });
+  // The folder may have changed (a GPX put there by hand): ask again whenever the menu opens.
+  $("race").addEventListener("pointerdown", () => toPlugin({ type: "activities" }));
+  $("race").addEventListener("focus", () => toPlugin({ type: "activities" }));
 
-  // Share: one button opens a box with this patch's link (to copy) and a field for loading a
-  // link someone sent. Links are the website's own: the patch, and the race if it's a built-in one.
-  const b64u = (str) => btoa(String.fromCharCode(...new TextEncoder().encode(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  function shareLink() {
-    const race = current.startsWith("race:") ? "&activity=" + encodeURIComponent(current.slice(5)) : "";
-    const mac = presetMacros.current(), any = mac.map.some((l) => l.length) || mac.names.some(Boolean);
-    return host.siteUrl + "#patch=" + b64u(JSON.stringify(lastPatch || {})) + race + (any ? "&macros=" + b64u(JSON.stringify(mac)) : "");
-  }
-  const pop = $("share-pop");
-  function openShare(open) {
-    pop.hidden = !open;
-    $("share").setAttribute("aria-expanded", String(open));
-    if (!open) return;
-    $("share-link").value = shareLink();
-    $("share-paste").value = "";
-    $("share-copy").textContent = "Copy";
-    $("share-note").textContent = current === "gpx" ? "The link opens this patch on kevinstabinski.com (your GPX stays here)." : "The link opens this patch, on this activity, on kevinstabinski.com.";
-    const v = $("syn-preset").value, mineNow = v.startsWith("u:");
-    $("share-file").textContent = mineNow ? "Show the file" : "Show the folder";
-    $("share-file-note").textContent = mineNow ? `\u201c${v.slice(2)}\u201d is a file: send it to share the preset with its macros and activity (your GPX included). Drop a preset file on the window to load it.`
-      : "Your presets are files in Documents/Waverunner/Presets: save this patch to make one. Drop a preset file on the window to load it.";
-    $("share-link").focus(); $("share-link").select();
-  }
-  $("share").addEventListener("click", () => openShare(pop.hidden));
-  $("share-file").addEventListener("click", () => { const v = $("syn-preset").value; toPlugin({ type: "presetReveal", name: v.startsWith("u:") ? v.slice(2) : "" }); });
-  $("share-copy").addEventListener("click", () => {
-    toPlugin({ type: "copy", text: $("share-link").value });
-    $("share-copy").textContent = "Copied";
-    say("Link copied.");
-  });
-  const loadLink = () => {
-    const text = $("share-paste").value.trim();
-    if (!text) { $("share-paste").focus(); return; }
-    undo.expectLink();
-    toPlugin({ type: "applyLink", text });
-    openShare(false);
+  // Your activity's panel: its name (to rename it, or to save one a preset brought), Delete, and
+  // its file in the Finder.
+  const actPanel = (() => {
+    const pop = $("act-pop"), name = $("act-name"), go = $("act-go"), del = $("act-del"), show = $("act-show");
+    function open() {
+      pop.hidden = false;
+      name.value = saved || (gpx ? gpx.day : "");
+      go.textContent = saved ? "Rename" : "Save";
+      del.hidden = !saved;
+      show.textContent = saved ? "Show the file" : "Show the folder";
+      $("act-note").textContent = saved
+        ? "Saved in Documents/Waverunner/Activities, with the GPX files you load. A preset made on it carries the track, so sending the preset sends it too."
+        : "This activity came with a preset or a project. Save it to keep it in your activities.";
+      name.focus(); name.select();
+    }
+    const close = (refocus) => { pop.hidden = true; if (refocus) $("race").focus(); };
+    function submit() {
+      const n = name.value.trim().slice(0, 60);
+      if (!n) { name.focus(); return; }
+      if (saved && n === saved) { close(true); return; }
+      toPlugin(saved ? { type: "activityRename", name: saved, to: n } : { type: "activitySave", name: n });
+      close(true);
+    }
+    go.addEventListener("click", submit);
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
+    del.addEventListener("click", () => { if (saved) toPlugin({ type: "activityDelete", name: saved }); close(true); });
+    show.addEventListener("click", () => toPlugin({ type: "activityReveal", name: saved }));
+    // Typing in the box mustn't play notes (the synth plays the computer keyboard).
+    pop.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") close(true); });
+    pop.addEventListener("keyup", (e) => e.stopPropagation());
+    document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !pop.contains(e.target)) close(false); });
+    return { open, close };
+  })();
+
+  // The preset menu ends with the presets' folder (or the chosen preset's file) in the Finder.
+  const REVEAL = "x:reveal";
+  host.presetMenuExtras = (sel) => {
+    const g = document.createElement("optgroup"); g.label = "Files";
+    const o = document.createElement("option"); o.value = REVEAL; o.textContent = "Show in the presets folder\u2026";
+    g.appendChild(o); sel.appendChild(g);
   };
-  $("share-load").addEventListener("click", loadLink);
-  $("share-paste").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); loadLink(); } });
-  // Typing in the box mustn't play notes (the synth plays the computer keyboard).
-  pop.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { openShare(false); $("share").focus(); } });
-  pop.addEventListener("keyup", (e) => e.stopPropagation());
-  document.addEventListener("pointerdown", (e) => { if (!pop.hidden && !$("share-wrap").contains(e.target)) openShare(false); });
+  let presetBefore = "";
+  document.addEventListener("focusin", (e) => { if (e.target && e.target.id === "syn-preset") presetBefore = e.target.value; });
+  document.addEventListener("change", (e) => {
+    if (!e.target || e.target.id !== "syn-preset" || e.target.value !== REVEAL) { if (e.target && e.target.id === "syn-preset") presetBefore = e.target.value; return; }
+    e.stopImmediatePropagation();   // not a preset: the synth and Undo don't see it
+    e.target.value = presetBefore;
+    toPlugin({ type: "presetReveal", name: presetBefore.startsWith("u:") ? presetBefore.slice(2) : "" });
+  }, true);
 
   // ---- Macros in presets ------------------------------------------------------------------------
   // A preset can say what the macros drive, where they sit and what they're called ({map: [[{id,
@@ -940,6 +967,7 @@
           if (!name || !u[name]) return;
           u[name].macros = current();
           const a = activity.current();
+          if (a) delete a.saved;   // the track goes in the file, so it travels with it
           if (a) u[name].activity = a; else delete u[name].activity;
           if (cat.value) u[name].category = cat.value; else delete u[name].category;
           host.storage.setItem(USER_PRESETS, JSON.stringify(u));
@@ -951,7 +979,7 @@
           undo.record("Randomize macros", () => set(random(lastPatch)));
           say("New macros for this patch.");
         }, true);
-        document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#syn-random") && !e.altKey && lastPatch) set(random(lastPatch)); });
+        document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("#syn-random") && !e.altKey && lastPatch) { set(random(lastPatch)); activity.randomize(); } });
       },
       random(p) { return random(p); },
     };
@@ -1081,9 +1109,20 @@
     };
   })();
 
-  // Drop a GPX file anywhere on the window.
+  // Drop a GPX file or a preset file anywhere on the window (or a link to a sound on the website,
+  // dragged from the browser: it opens here).
   let dragDepth = 0;
   const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const hasLink = (e) => e.dataTransfer && !hasFiles(e) && [...e.dataTransfer.types].some((t) => t === "text/uri-list" || t === "text/plain");
+  window.addEventListener("dragover", (e) => { if (hasLink(e)) e.preventDefault(); });
+  window.addEventListener("drop", (e) => {
+    if (!hasLink(e)) return;
+    const text = (e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain") || "").trim().split(/\s+/)[0];
+    if (!/#patch=/.test(text)) return;
+    e.preventDefault();
+    undo.expectLink();
+    toPlugin({ type: "applyLink", text });
+  });
   window.addEventListener("dragenter", (e) => { if (hasFiles(e)) { dragDepth++; $("drop-hint").hidden = false; } });
   window.addEventListener("dragleave", () => { if (dragDepth && --dragDepth === 0) $("drop-hint").hidden = true; });
   window.addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
@@ -1131,13 +1170,14 @@
       head.appendChild($("output"));
       $("race-tools").after($("status-line"));
       $("race").after(activity.lock);
-      // Share takes the place of the website's Copy link. The preset menu, Delete, Save and Share
-      // form one group (the patch); Randomize stands on its own, then the explainer's ⓘ.
-      $("syn-share").before($("share-wrap"));
+      activity.lock.after($("act-pop"));
+      // The preset menu, Delete and Save form one group (the patch); Randomize stands on its own,
+      // then the explainer's ⓘ. (The website's Copy link isn't used: presets are files here.)
+      $("hidden-parts").append($("syn-share"));
       const patch = document.createElement("div");
       patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
       $("syn-preset").before(patch);
-      patch.append($("syn-preset"), $("syn-del"), $("syn-save"), $("share-wrap"));
+      patch.append($("syn-preset"), $("syn-del"), $("syn-save"));
       document.querySelector(".syn-title-row").append($("explain-open"), uiSize.select);
       $("explain-body").innerHTML = await (await fetch("site/explainer.html")).text();
       $("hidden-parts").append($("syn-readout"));

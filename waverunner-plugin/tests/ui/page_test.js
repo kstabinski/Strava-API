@@ -62,9 +62,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.inputValue("#race") === "race:eugene", "race picker shows Eugene");
   check((await page.$$eval("#race optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
   const groups = await page.$$eval("#race optgroup", (g) => g.map((x) => x.label + ":" + [...x.querySelectorAll("option")].map((o) => o.textContent).join("/")));
-  check(groups.join(" | ") === "Races:Blossom/Eugene/Marine/Brotherly | Rides:District/Tuscany | Hikes:Nakasendo/Serene/22/Hiei | Your activity:Load a GPX file\u2026",
+  check(groups.join(" | ") === "Races:Blossom/Eugene/Marine/Brotherly | Rides:District/Tuscany | Hikes:Nakasendo/Serene/22/Hiei | Your activities:Load a GPX file\u2026",
     "the run menu groups races, rides and hikes, then your own: " + groups.join(" | "));
-  check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activity"; }), "loading a GPX is the activity menu's last choice");
+  check(await page.$eval("#race", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activities"; }), "loading a GPX is the activity menu's last choice (with none saved, and a built-in one playing)");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
   const menuW = await page.$eval("#race", (s) => s.getBoundingClientRect().width);
   check(menuW > 60 && menuW < 140, "the run menu is as wide as the race it shows (" + Math.round(menuW) + " px)");
@@ -75,7 +75,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
       random: !g?.contains(document.getElementById("syn-random")), order: at("#syn-random") < at("#explain-open") };
   });
-  check(JSON.stringify(row.group) === '["syn-preset","syn-save","share"]', "Preset, Save and Share form one group: " + row.group.join(", "));
+  check(JSON.stringify(row.group) === '["syn-preset","syn-save"]', "Preset and Save form one group (no Share: presets are files): " + row.group.join(", "));
   check(row.random && row.order, "Randomize stands on its own, then the \u24d8");
   check(await page.getAttribute("#syn-global-knobs .k-dial >> nth=0", "aria-valuenow") === "0.42", "Position comes from the plugin's patch");
   check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
@@ -290,7 +290,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Morning Run", km: 16.2, track }), gpxTrack);
   check(await page.inputValue("#race") === "gpx", "a loaded GPX shows in the race picker");
   check(/^\d+\u2013\d+ m$/.test(await page.textContent("#elev-range")), "the GPX's elevation range shows");
-  check((await page.textContent("#race option[value=gpx]")).startsWith("Your GPX: Morning Run"), "with its name");
+  check(await page.textContent("#race option[value=gpx]") === "Morning Run (not saved)", "with its name (not saved, as the plugin didn't say it is)");
   const flatTrack = JSON.parse(gpxTrack); flatTrack.alt = flatTrack.alt.map(() => 0); flatTrack.hasEle = false;
   await page.evaluate((track) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "No hills", km: 16.2, track }), JSON.stringify(flatTrack));
   check(await page.textContent("#elev-range") === "no elevation in this file", "a GPX without elevation says so");
@@ -322,34 +322,18 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.selectOption("#race", "load-gpx");
   check(await page.inputValue("#race") === "race:philly", "choosing Load a GPX file keeps the menu on the current run");
   await page.click("#syn-save"); await page.fill("#syn-save-name", "Test patch"); await page.press("#syn-save-name", "Enter");
-  // Share: one button opens the box with this patch's link (on this race) and a field to load one.
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));   // the plugin confirms the race
-  await page.click("#share");
-  check(await page.isVisible("#share-pop") && await page.getAttribute("#share", "aria-expanded") === "true", "Share opens its box");
-  const link = await page.inputValue("#share-link");
-  check(link.startsWith("https://kevinstabinski.com/waverunner.html#patch=") && link.endsWith("&activity=philly"), "the box shows this patch's link: " + link.slice(0, 60) + "\u2026");
-  const linked = JSON.parse(Buffer.from(link.split("#patch=")[1].split("&")[0].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString("utf8"));
-  check(linked.filter && !("cap" in linked) && linked.osc.length === 6, "the link holds the whole patch, as the website writes it");
-  await page.click("#share-copy");
-  await page.fill("#share-paste", "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0");
-  await page.press("#share-paste", "a");   // typing in the box doesn't play a note
-  await page.press("#share-paste", "Enter");
-  check(!(await page.isVisible("#share-pop")), "loading a link closes the box");
-  await page.click("#share");
-  await page.keyboard.press("Escape");
-  check(!(await page.isVisible("#share-pop")), "Escape closes the box");
-  check(!(await page.isVisible("#syn-share")), "the website's Copy link button is replaced by Share");
+  // No Share: a link to a sound on the website, dragged from the browser onto the window, opens here.
+  const dropLink = (text) => page.evaluate((t) => { const dt = new DataTransfer(); dt.setData("text/uri-list", t); window.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }, text);
+  check(!(await page.$("#share")) && !(await page.isVisible("#syn-share")), "there's no Share button, and the website's Copy link isn't shown");
+  await dropLink("https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0");
+  await dropLink("https://example.com/not-a-sound");
   m = await sent();
   check(m.some((x) => x.type === "race" && x.id === "philly"), "choosing a race asks the plugin");
   check(m.some((x) => x.type === "chooseGpx"), "Load a GPX file asks the plugin");
-  check(m.some((x) => x.type === "applyLink" && x.text.endsWith("#patch=eyJwb3MiOjAuOX0a")), "Load sends the pasted link to the plugin");
-  check(!m.some((x) => x.type === "noteOn" && x.note === 60 && m.indexOf(x) > m.findIndex((y) => y.type === "copy")), "typing in the Share box plays no notes");
+  check(m.filter((x) => x.type === "applyLink").length === 1 && m.some((x) => x.type === "applyLink" && x.text.endsWith("#patch=eyJwb3MiOjAuOX0")), "a website link dropped on the window goes to the plugin (any other link doesn't)");
   const saved1 = m.filter((x) => x.type === "presetSave" && x.name === "Test patch").pop();
   check(saved1 && JSON.parse(saved1.preset).format === "waverunner-preset" && JSON.parse(saved1.preset).patch.filter, "saving a preset saves it as a file in the plugin");
-  const copy = m.find((x) => x.type === "copy");
-  check(copy && copy.text.startsWith("https://kevinstabinski.com/waverunner.html#patch="), "Copy link makes a website link");
-  check(m.filter((x) => x.type === "copy").length === 1 && m.find((x) => x.type === "copy").text === link, "Copy copies the link");
-  check(/Link copied/.test(await page.textContent("#race-status")), "the status line confirms the copy");
 
   console.log("Macros: four knobs, assign mode, and their reach on the knobs they drive");
   await page.evaluate((t) => window.WaverunnerHost.receive({ type: "macroInfo", targets: t }), require("./macro_targets.js"));
@@ -663,9 +647,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.click("#undo");
   check(Math.abs(await posOf() - posBefore) < 1e-9 && await page.inputValue("#syn-preset") === "", "Undo puts the patch and the preset menu back");
   // A pasted link: its patch comes back from the plugin.
-  await page.click("#share"); await page.fill("#share-paste", "https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0"); await page.click("#share-load");
+  await dropLink("https://kevinstabinski.com/waverunner.html#patch=eyJwb3MiOjAuOX0");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, pos: 0.9 }));
-  check(await page.isVisible("#undo") && Math.abs(await posOf() - 0.9) < 1e-9, "a pasted link's patch can be undone too");
+  check(await page.isVisible("#undo") && Math.abs(await posOf() - 0.9) < 1e-9, "a dropped link's patch can be undone too");
   await clearSent();
   await page.click("#undo");
   check(Math.abs(await posOf() - posBefore) < 1e-9 && Math.abs((await lastParams()).pos - posBefore) < 1e-9, "Undo takes the link's patch back out");
@@ -789,17 +773,11 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
         "a dropped preset file is added to your presets and loaded, with its own GPX activity");
   check(/Imported \u201cFrom a friend\u201d/.test(await status()), "and the status line says so");
   await page.evaluate(() => { window.WaverunnerHost.presetActivity = window.__actFor; });
-  // The Share box shows where the file is; links carry the macros.
-  await page.click("#share");
-  check(await page.textContent("#share-file") === "Show the file" && (await page.textContent("#share-file-note")).includes("From a friend"), "the Share box offers the preset's file");
-  await clearSent(); await page.click("#share-file");
-  check((await sent()).some((x) => x.type === "presetReveal" && x.name === "From a friend"), "and shows it in the Finder");
-  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "cutoff", amt: 0.2 }], [], [], []]), names: JSON.stringify(["Open", "", "", ""]) }));
-  await page.keyboard.press("Escape"); await page.click("#share");
-  const lnk = await page.inputValue("#share-link"), mpart = /&macros=([A-Za-z0-9_-]+)/.exec(lnk);
-  const macFromLink = mpart && JSON.parse(Buffer.from(mpart[1].replace(/-/g, "+").replace(/_/g, "/"), "base64").toString());
-  check(macFromLink && macFromLink.names[0] === "Open" && macFromLink.map[0][0].id === "cutoff", "links carry the macros");
-  await page.keyboard.press("Escape");
+  // The preset menu ends with the presets folder: with one of yours chosen, its file.
+  await clearSent();
+  await page.selectOption("#syn-preset", "x:reveal");
+  check((await sent()).some((x) => x.type === "presetReveal" && x.name === "From a friend") && await page.inputValue("#syn-preset") === "u:From a friend"
+        && !(await sent()).some((x) => x.type === "params"), "Show in the presets folder shows the preset's file, and the menu stays on the preset");
   // Randomize builds named macros; Alt-click changes only the macros (and can be undone).
   await clearSent(); await page.click("#syn-random"); await page.waitForTimeout(80);
   let rm = (await sent()).filter((x) => x.type === "macroSet").pop();
@@ -809,6 +787,54 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const am = await sent();
   check(am.some((x) => x.type === "macroSet") && !am.some((x) => x.type === "params") && await page.isVisible("#undo") && /New macros/.test(await status()), "Alt-click Randomize re-rolls only the macros, and offers Undo");
   await page.mouse.move(5, 890); await page.waitForTimeout(8300);
+
+  console.log("Your activities: saved, renamed, deleted; Randomize picks one");
+  if (await page.getAttribute("#activity-lock", "aria-pressed") === "true") await page.click("#activity-lock");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "activities", list: ["Morning Hike", "Rainier"] }));
+  await page.evaluate((t) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Rainier", km: 12.4, saved: "Rainier", track: t }), gpxTrack);
+  await page.waitForTimeout(60);
+  const yours = await page.$$eval("#race optgroup:last-of-type option", (o) => o.map((x) => x.value + "=" + x.textContent));
+  check(yours.join("|") === "act:Morning Hike=Morning Hike|act:Rainier=Rainier|load-gpx=Load a GPX file\u2026|manage-activity=Rename or delete \u201cRainier\u201d\u2026"
+        && await page.inputValue("#race") === "act:Rainier", "Your activities list the saved ones, Load a GPX, and renaming the one playing: " + yours.join(", "));
+  await clearSent();
+  await page.selectOption("#race", "act:Morning Hike");
+  check((await sent()).some((x) => x.type === "activityLoad" && x.name === "Morning Hike"), "choosing one of yours loads it");
+  await page.selectOption("#race", "manage-activity");
+  check(await page.isVisible("#act-pop") && await page.inputValue("#act-name") === "Rainier" && await page.textContent("#act-go") === "Rename" && await page.isVisible("#act-del")
+        && await page.inputValue("#race") === "act:Rainier", "Rename or delete opens its panel, with its name, and the menu stays on it");
+  await clearSent();
+  await page.fill("#act-name", "Rainier Day"); await page.press("#act-name", "a"); await page.press("#act-name", "Backspace"); await page.press("#act-name", "Enter");
+  let am2 = await sent();
+  check(am2.some((x) => x.type === "activityRename" && x.name === "Rainier" && x.to === "Rainier Day") && !am2.some((x) => x.type === "noteOn") && !(await page.isVisible("#act-pop")),
+        "Enter renames it (typing plays no notes) and closes the panel");
+  await page.selectOption("#race", "manage-activity"); await clearSent(); await page.click("#act-show");
+  check((await sent()).some((x) => x.type === "activityReveal" && x.name === "Rainier"), "Show the file shows it in the Finder");
+  await page.click("#act-del");
+  check((await sent()).some((x) => x.type === "activityDelete" && x.name === "Rainier"), "Delete deletes it");
+  // One a preset brought (not saved): it says so, and the panel saves it.
+  await page.evaluate((t) => window.WaverunnerHost.receive({ type: "race", key: "gpx", label: "Their run", km: 5, saved: "", track: t }), gpxTrack);
+  await page.waitForTimeout(40);
+  const unsaved = await page.$$eval("#race optgroup:last-of-type option", (o) => o.map((x) => x.textContent));
+  check(unsaved.includes("Their run (not saved)") && unsaved.includes("Save this activity\u2026") && await page.inputValue("#race") === "gpx", "one a preset brought shows as not saved, with Save this activity");
+  await page.selectOption("#race", "manage-activity");
+  check(await page.textContent("#act-go") === "Save" && !(await page.isVisible("#act-del")) && await page.inputValue("#act-name") === "Their run", "its panel saves it, under its name");
+  await clearSent(); await page.click("#act-go");
+  check((await sent()).some((x) => x.type === "activitySave" && x.name === "Their run"), "Save sends it to your activities");
+  await page.keyboard.press("Escape");
+  // Randomize picks an activity too (built-in or yours), and Undo brings the old one back; locked, it doesn't.
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:eugene", label: "Eugene Marathon", km: 42.2 }));
+  await clearSent(); await page.click("#syn-random"); await page.waitForTimeout(60);
+  const pickedAct = (await sent()).find((x) => (x.type === "race" && x.id !== "eugene") || x.type === "activityLoad");
+  check(!!pickedAct, "Randomize picks another activity: " + JSON.stringify(pickedAct));
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "race", key: "race:philly", label: "Philly Marathon", km: 42.3 }));
+  await clearSent(); await page.click("#undo"); await page.waitForTimeout(40);
+  check((await sent()).some((x) => x.type === "race" && x.id === "eugene"), "and Undo goes back to the activity before");
+  await page.click("#activity-lock");
+  await clearSent(); await page.click("#syn-random"); await page.waitForTimeout(60);
+  check(!(await sent()).some((x) => x.type === "race" || x.type === "activityLoad"), "with the lock on, Randomize keeps the activity");
+  check(/Randomize/.test(await page.getAttribute("#activity-lock", "title")), "and the lock says so: " + await page.getAttribute("#activity-lock", "title"));
+  await page.click("#activity-lock");
+  await page.mouse.move(5, 890); await page.waitForTimeout(8300);   // the Undo offer goes
 
   console.log("Warp, on every oscillator");
   const warpState = () => page.$$eval("#syn-oscs > .osc .knob.warp", (ks) => ks.map((k) => ({ face: k.querySelector(".warp-face").textContent, warp: k.dataset.warp, inert: k.classList.contains("inert"),

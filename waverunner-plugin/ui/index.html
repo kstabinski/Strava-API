@@ -35,19 +35,13 @@
       <span class="mt" style="--d:0">0</span><span class="mt" style="--d:.2">&minus;12</span><span class="mt" style="--d:.4">&minus;24</span><span class="mt" style="--d:.8">&minus;48</span></div>
     <div class="master-slot" id="master-slot"></div>
   </div>
-  <!-- Share: one button for both directions (host.js puts it where the website's Copy link is). -->
-  <div class="share" id="share-wrap">
-    <button type="button" id="share" aria-haspopup="dialog" aria-expanded="false" aria-controls="share-pop">Share</button>
-    <div class="share-pop" id="share-pop" role="dialog" aria-label="Share or load a patch" hidden>
-      <label class="sp-label" for="share-link">Link to this patch</label>
-      <div class="sp-row"><input id="share-link" readonly spellcheck="false"><button type="button" id="share-copy">Copy</button></div>
-      <label class="sp-label" for="share-paste">Load a shared link</label>
-      <div class="sp-row"><input id="share-paste" placeholder="Paste a Waverunner link" spellcheck="false" autocomplete="off"><button type="button" id="share-load">Load</button></div>
-      <p class="sp-note" id="share-note">The link opens this patch on kevinstabinski.com, and here.</p>
-      <div class="sp-label">Preset file</div>
-      <div class="sp-row"><button type="button" id="share-file">Show the folder</button></div>
-      <p class="sp-note" id="share-file-note"></p>
-    </div>
+  <!-- Your activity: name it, save it (one a preset brought), delete it, find its file. host.js puts
+       it beside the activity menu, which opens it. -->
+  <div class="act-pop" id="act-pop" role="dialog" aria-label="Your activity" hidden>
+    <label class="sp-label" for="act-name">Name</label>
+    <div class="sp-row"><input id="act-name" maxlength="60" spellcheck="false" autocomplete="off"><button type="button" id="act-go">Save</button></div>
+    <div class="sp-row"><button type="button" id="act-show">Show the folder</button><button type="button" id="act-del" hidden>Delete</button></div>
+    <p class="sp-note" id="act-note"></p>
   </div>
   <!-- What the six oscillators are made of: the website's "How a race becomes a wavetable",
        drawn live (explainer.js). It opens over the synth, under the header. -->
