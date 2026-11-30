@@ -319,18 +319,18 @@
     const canvas = document.createElement("canvas");
     canvas.id = "route3d"; canvas.tabIndex = 0; canvas.setAttribute("role", "img");
     canvas.dataset.tip = "route3d";
-    const st = { model: null, run: null, yaw: 0, pitch: 0.55, zoom: 1, panX: 0, panY: 0, s0: 0, s1: 0.05, queued: false };
+    const st = { model: null, run: null, view: { user: false }, s0: 0, s1: 0.05, queued: false };
     const R3 = () => window.WaverunnerRoute3D;
     const km = (v) => (st.run ? (v * st.run.km).toFixed(1) : "0");
     function draw() {
       st.queued = false;
       if (!st.model || !R3() || !canvas.isConnected) return;
-      R3().render(canvas, st.model, { look: "ridge", yaw: st.yaw, pitch: st.pitch, zoom: st.zoom, pan: [st.panX, st.panY], s0: st.s0, s1: st.s1, pad: 6, colors: { hi: sectionRGB() } });
+      R3().render(canvas, st.model, { look: "ridge", view: st.view, homeTilt: 0.95, s0: st.s0, s1: st.s1, pad: 6, colors: { hi: sectionRGB() } });
       const a = st.run && st.run.track && st.run.track.alt, lo = a ? Math.round(Math.min(...a)) : 0, hi = a ? Math.round(Math.max(...a)) : 0;
-      canvas.setAttribute("aria-label", `${st.run ? st.run.day : "The activity"} in 3D: ${st.run ? st.run.km.toFixed(1) : "?"} km, ${lo} to ${hi} m high; the section from ${km(st.s0)} to ${km(st.s1)} km is lit. Drag or use the arrow keys to turn it; scroll or press + and - to zoom.`);
+      canvas.setAttribute("aria-label", `${st.run ? st.run.day : "The activity"} in 3D: ${st.run ? st.run.km.toFixed(1) : "?"} km, ${lo} to ${hi} m high; the section from ${km(st.s0)} to ${km(st.s1)} km is lit. Drag to move over it, scroll to zoom toward a spot, right-drag or Shift-drag to turn and tilt it; the arrow keys move it, Home puts it back.`);
     }
     const queue = () => { if (!st.queued) { st.queued = true; requestAnimationFrame(draw); } };
-    const useRun = (run) => { if (!run || !run.track || !R3()) return; st.run = run; st.model = R3().prepare(run.track); queue(); };
+    const useRun = (run) => { if (!run || !run.track || !R3()) return; st.run = run; st.model = R3().prepare(run.track); st.view.user = false; queue(); };   // a new activity: framed again
     const useView = (v) => { if (!v) return; const w = Math.min(1, Math.max(0.001, v.grain)), s = Math.min(1, Math.max(0, v.pos)) * (1 - w); st.s0 = s; st.s1 = s + w; queue(); };
     window.addEventListener("waverunner:run", (e) => useRun(e.detail));
     window.addEventListener("waverunner:synth", (e) => useView(e.detail));
@@ -339,11 +339,11 @@
     let wired = false;
     if (window.ResizeObserver) new ResizeObserver(queue).observe(canvas);
     return { canvas, queue, start() {
-      if (!wired && R3()) { wired = true; R3().controls(canvas, st, queue, { yaw: 0, pitch: 0.55 }); }
+      if (!wired && R3()) { wired = true; R3().controls(canvas, st.view, queue); }
       useRun(window.waverunnerRun); useView(window.waverunnerSynthView);
     }, state: st };
   })();
-  host.view3d = () => ({ yaw: view3d.state.yaw, pitch: view3d.state.pitch, zoom: view3d.state.zoom, panX: view3d.state.panX, panY: view3d.state.panY });   // for the tests
+  host.view3d = () => ({ ...view3d.state.view });   // for the tests
 
   // Small pictures of the effects (44 x 32), drawn from their own settings, so they change as the
   // knobs turn: Distortion's wave squares off with Drive and rounds again as Tone comes down, with
@@ -810,9 +810,13 @@
         ["Motion", Object.assign({}, ...lfoOn("cutoff").map((i) => ({ [`lfo${i}Amt`]: 0.2 }))), lfoOn("cutoff").length > 0],
       ].filter((r) => r[2] === undefined || r[2]);
       for (let i = RECIPES.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [RECIPES[i], RECIPES[j]] = [RECIPES[j], RECIPES[i]]; }
-      const n = 2 + Math.floor(Math.random() * 3), pick = RECIPES.slice(0, n);
-      // "Bloom" and "Dark" pull Cutoff opposite ways: not both.
-      const chosen = pick.filter((r, i) => !(r[0] === "Dark" && pick.some((q, k) => k < i && q[0] === "Bloom")) && !(r[0] === "Bloom" && pick.some((q, k) => k < i && q[0] === "Dark")));
+      // Two to four, in that shuffled order; "Bloom" and "Dark" pull Cutoff opposite ways, so not both.
+      const n = 2 + Math.floor(Math.random() * 3), chosen = [];
+      for (const r of RECIPES) {
+        if (chosen.length >= n) break;
+        if ((r[0] === "Dark" && chosen.some((q) => q[0] === "Bloom")) || (r[0] === "Bloom" && chosen.some((q) => q[0] === "Dark"))) continue;
+        chosen.push(r);
+      }
       const out = { map: [[], [], [], []], values: [0, 0, 0, 0], names: ["", "", "", ""] };
       chosen.slice(0, 4).forEach(([name, to], m) => {
         out.map[m] = Object.entries(to).map(([id, amt]) => ({ id, amt }));

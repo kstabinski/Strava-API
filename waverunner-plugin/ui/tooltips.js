@@ -75,7 +75,7 @@
     "x.Reverb.Mix": MIX,
     "x.pow": "Switches this effect on or off. Drag the card by its name to change where it sits in the chain.",
     // The header
-    route3d: "The activity in 3D, at its real elevation (flat ones raised up to 10x), with the section Position and Grain pick lit. Drag to turn or tilt it, scroll or pinch to zoom, Shift-drag to move it; double-click puts it back.",
+    route3d: "The activity in 3D, at its real elevation (flat ones raised up to 10x), with the section Position and Grain pick lit. Like a map: drag to move over it, scroll or pinch to zoom toward a spot, right-drag or Shift-drag to turn and tilt it, double-click to fly in. The Home button (or the Home key) puts it back.",
     // Macros
     macro: "Turns every knob this macro is assigned to, by the amount set for each. Click its name to assign: drag a ringed knob to set how far it moves, double-click one to remove it.",
   };

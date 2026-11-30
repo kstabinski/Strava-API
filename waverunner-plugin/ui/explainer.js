@@ -38,17 +38,17 @@
   // side, the section lit and the dashed straight line from its start to its end, at their
   // heights, that Bend, Heading and Hills are measured against. Drag to turn it; double-click puts
   // it back.
-  // Seen from higher than the header's view: the panel is tall.
-  const MAP3D_YAW = 0, MAP3D_PITCH = 0.85;
-  const map3d = { model: null, run: null, yaw: MAP3D_YAW, pitch: MAP3D_PITCH, zoom: 1, panX: 0, panY: 0 };
+  // Seen from higher than the header's view (the panel is tall); framed on the section until you
+  // move the camera, then wherever you put it (Home frames the section again).
+  const map3d = { model: null, run: null, view: { user: false } };
   function drawMap() {
     const R3 = window.WaverunnerRoute3D, cv = $("map3d");
     if (R3 && cv) {
-      if (map3d.run !== run) { map3d.run = run; map3d.model = R3.prepare(run.track); }
+      if (map3d.run !== run) { map3d.run = run; map3d.model = R3.prepare(run.track); map3d.view.user = false; }
       const [s0, s1] = stretch(), w = s1 - s0, m = Math.max(0.01, w * 0.3);
-      R3.render(cv, map3d.model, { look: "ridge", yaw: map3d.yaw, pitch: map3d.pitch, zoom: map3d.zoom, pan: [map3d.panX, map3d.panY], s0, s1, chord: true, focus: [s0 - m, s1 + m], pad: 14, colors: window.WaverunnerHost && window.WaverunnerHost.sectionRGB ? { hi: window.WaverunnerHost.sectionRGB() } : undefined });
+      R3.render(cv, map3d.model, { look: "ridge", view: map3d.view, homeTilt: 0.75, s0, s1, chord: true, focus: [s0 - m, s1 + m], pad: 14, colors: window.WaverunnerHost && window.WaverunnerHost.sectionRGB ? { hi: window.WaverunnerHost.sectionRGB() } : undefined });
       const km = (v) => (v * run.km).toFixed(1);
-      cv.setAttribute("aria-label", `The section from ${km(s0)} to ${km(s1)} km in 3D, lit, with the dashed straight line from its start to its end. Drag to turn it; scroll or press + and - to zoom.`);
+      cv.setAttribute("aria-label", `The section from ${km(s0)} to ${km(s1)} km in 3D, lit, with the dashed straight line from its start to its end. Drag to move over it, scroll to zoom toward a spot, right-drag or Shift-drag to turn and tilt it.`);
       return;
     }
     const svg = $("map"), [Wd, H] = canvas(svg), pad = 14, route = run.route;
@@ -143,8 +143,8 @@
     const cv = document.createElement("canvas");
     cv.id = "map3d"; cv.setAttribute("role", "img"); cv.tabIndex = 0;
     $("map").hidden = true; $("map").after(cv);
-    window.WaverunnerRoute3D.controls(cv, map3d, schedule, { yaw: MAP3D_YAW, pitch: MAP3D_PITCH });
-    window.WaverunnerHost && (window.WaverunnerHost.map3d = () => ({ ...map3d, model: undefined, run: undefined }));   // for the tests
+    window.WaverunnerRoute3D.controls(cv, map3d.view, schedule);
+    window.WaverunnerHost && (window.WaverunnerHost.map3d = () => ({ ...map3d.view }));   // for the tests
   }
   // The activity oscillators' captions are just their names on the site (the figure explains them):
   // here they also say what each is, as the oscillator cards used to.
