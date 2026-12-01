@@ -1,6 +1,9 @@
 # Waverunner
 
-A wavetable synth made from your runs, rides and hikes, as a VST3 and Audio Unit instrument. The same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+A wavetable synth built on movement data, as a VST3 and Audio Unit instrument. The route of a run, ride or hike shapes the waves, and its heart rate, cadence, speed and power can move them: a synth with human imperfections built in. The same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+
+- **Waves from the real world.** No two routes make the same wavetable, and a heart rate on pitch or level drifts the way a body does, not the way a sine LFO does.
+- **Controlled chaos.** A section oscillator can be an LFO's shape, and that LFO can move Position, which changes the section, which changes the LFO: a loop that behaves like a double pendulum. At slow rates the sound keeps changing without repeating. (The Marine Layer preset does this.)
 
 **Download:** [Mac](https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-mac.zip) (VST3 and AU, macOS 11+) or [Windows](https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-windows.zip) (VST3), with install notes in each zip. Free software under the [GNU AGPLv3](../LICENSE).
 
@@ -10,7 +13,7 @@ Six oscillators are built from an activity's GPS track. Three (Wander, Heading, 
 
 `.github/workflows/waverunner.yml` builds and tests Waverunner on Mac, Windows and Linux for every push and pull request. When main has a version (the `project(... VERSION ...)` line in `CMakeLists.txt`) with no release yet, it publishes `waverunner-v<version>` with `Waverunner-mac.zip` and `Waverunner-windows.zip`. So to release an update: raise the version and merge to main.
 
-The Mac build isn't signed by Apple, so its install notes give the Terminal command that lets macOS load it (`packaging/INSTALL-mac.txt`). The Windows build has Edge WebView2 and the C++ runtime built in.
+The Mac build isn't signed by Apple, so its install notes give the Terminal command that lets macOS load it (`packaging/INSTALL-mac.txt`). The Windows build has the C++ runtime and WebView2's loader built in; it uses the WebView2 runtime that comes with Windows 11 and up-to-date Windows 10.
 
 ## Build it on a Mac
 
@@ -80,18 +83,18 @@ To use a JUCE checkout you already have, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/pa
 
 ## Using it
 
-**The window** is the synth's interface, served from inside the plugin (it works offline). Every control has a tooltip; rest the pointer on it. From the top:
-- **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable) and the window's size.
+**The window** is the synth's interface, served from inside the plugin (it works offline). Every knob has a tooltip, and so do the menus and switches that need one; rest the pointer on it. From the top:
+- **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable, and which version, format, host and OS this is: include that line in a bug report) and the window's size.
 - **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, Glide, Voices, the output meter and Master.
 - **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise with Analog.
 - **Filter** (Ladder 24, Low-pass 24/12, High-pass 12, Band-pass 12, Notch 12, Comb, Formant, Off), the amp envelope and two mod envelopes, and four LFOs. An LFO's shape can be a basic one, an oscillator's wave, or the activity's heart rate, cadence, speed, power or grade; synced, its slowest rate is **Activity**, one cycle over the activity's moving time.
-- **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob, and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
+- **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob (the EQ has none), and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
 - **Four macros.** Click a macro's name, then drag any smooth knob or chip to set how far the macro moves it (double-click removes it). Macros add to the knobs rather than move them, so automating one macro leaves the patch as it is. LFOs and the mod envelopes can drive a macro.
 - **The piano** lights up with the notes Ableton plays. Notes come only from the host.
 
 Double-click a knob's value to type one. After Randomize or a preset, **Undo** and **Redo** show in the status line for a few seconds.
 
-**Presets** are files, one each: `~/Documents/Waverunner/Presets/<name>.waverunner`. A preset holds the patch, its macros (what they drive, where they sit, their names), its category and its activity; a preset made on your own GPX carries the track, so sending the file sends everything. Drop a `.waverunner` file on the window to add it. The factory presets are built in (`presets/`).
+**Presets** are files, one each: `~/Documents/Waverunner/Presets/<name>.waverunner`. A preset holds the patch, its macros (what they drive, where they sit, their names), its category and its activity; a preset made on your own GPX carries the track, so sending the file sends everything. Drop a `.waverunner` file on the window to add it. Loading a preset shows its notes in the status line. The factory presets are built in (`presets/`).
 
 **Activities.** Ten are built in: four races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
 
@@ -100,7 +103,7 @@ Double-click a knob's value to type one. After Randomize or a preset, **Undo** a
 - Synced LFOs and the delay follow the project's tempo.
 - MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
 - The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.
-- Changing Grain or the activity rebuilds the wavetables in the background (50–80 ms); offline renders (Freeze, Export) wait for them, so bounces are exact.
+- Changing Grain or the activity rebuilds the wavetables in the background (about a tenth of a second); offline renders (Freeze, Export) wait for them, so bounces are exact.
 
 ## What's here
 

@@ -112,6 +112,8 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .explain-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 1.55rem; letter-spacing: -.01em; line-height: 1.1; }
 .explain-head p { grid-column: 1 / -1; margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-soft); }
 .explain-head p b { color: var(--ink); font-weight: 600; }
+/* Which Waverunner this is, and where: for bug reports. Selectable, so it can be copied. */
+.explain-about { grid-column: 1 / -1; font-size: 11.5px; color: var(--ink-faint); font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; cursor: text; }
 #explain-close { grid-column: 2; grid-row: 1; padding: 3px 10px; font-size: 13px; }
 .explain-body .panel { padding: 10px 12px; gap: 6px; background: var(--bg-raise); align-content: start; min-height: 0; }
 .explain-body .panel h2 { text-wrap: balance; font-family: inherit; font-size: 16px; font-weight: 600; letter-spacing: 0; }

@@ -4,7 +4,7 @@
   "name": "Lake Pizzicato",
   "author": "Kev's Kitchen",
   "category": "Stabs and plucks",
-  "notes": "Short, stepped and a little crunchy, from Lake Twenty-Two.",
+  "notes": "Short, stepped and a little crunchy, from the Lake Twenty-Two hike.",
   "activity": {"id": "lake-twenty-two"},
   "macros": {"map": [[{"id": "crushBits", "amt": -0.3}, {"id": "crushRate", "amt": -0.25}], [{"id": "osc1WarpAmt", "amt": 0.4}], [{"id": "delayMix", "amt": 0.25}, {"id": "delayFb", "amt": 0.25}], [{"id": "env2Amt", "amt": 0.12}, {"id": "cutoff", "amt": 0.1}]], "values": [0.15, 0.2, 0.15, 0.0], "names": ["Crunch", "Steps", "Echo", "Pluck"]},
   "patch": {

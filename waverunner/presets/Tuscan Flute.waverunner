@@ -4,7 +4,7 @@
   "name": "Tuscan Flute",
   "author": "Kev's Kitchen",
   "category": "Leads",
-  "notes": "A breathy flute: the purest of the activity waves, with a little air.",
+  "notes": "A breathy flute. Heart rate from the ride across Tuscany breathes in its level.",
   "activity": {"id": "pisa-florence"},
   "macros": {"map": [[{"id": "noise", "amt": 0.5}, {"id": "env1A", "amt": 0.08}], [{"id": "lfo1Amt", "amt": 0.06}], [{"id": "cutoff", "amt": 0.15}], [{"id": "reverbMix", "amt": 0.25}, {"id": "reverbSize", "amt": 0.15}]], "values": [0.2, 0.2, 0.0, 0.15], "names": ["Breath", "Vibrato", "Tone", "Space"]},
   "patch": {

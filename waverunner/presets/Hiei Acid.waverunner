@@ -4,7 +4,7 @@
   "name": "Hiei Acid",
   "author": "Kev's Kitchen",
   "category": "Bass",
-  "notes": "A resonant ladder line. Hiei's grade nudges the cutoff as you play.",
+  "notes": "A resonant ladder line. Mount Hiei's grade nudges the cutoff as you play.",
   "activity": {"id": "hiei"},
   "macros": {"map": [[{"id": "res", "amt": 0.1}, {"id": "env2Amt", "amt": 0.12}], [{"id": "cutoff", "amt": 0.18}], [{"id": "distDrive", "amt": 0.35}, {"id": "osc2WarpAmt", "amt": 0.25}], [{"id": "env2D", "amt": 0.2}]], "values": [0.2, 0.15, 0.15, 0.1], "names": ["Squelch", "Cutoff", "Acid", "Decay"]},
   "patch": {

@@ -39,6 +39,9 @@ for (const f of fs.readdirSync(path.join(here, "ui/fonts"))) copy("ui/fonts/" + 
 for (const f of fs.readdirSync(path.join(here, "web"))) copy("web/" + f);
 copy("data/waverunner.json");
 
+// The version (CMakeLists.txt's project line), shown in the explainer as the plugin shows its own.
+const version = (fs.readFileSync(path.join(here, "CMakeLists.txt"), "utf8").match(/^project\(Waverunner VERSION ([0-9.]+)/m) || [])[1] || "";
+
 // The factory presets, in the plugin's menu order: Init, then by category, then by name.
 const CATEGORIES = ["", "Keys", "Pads", "Stabs and plucks", "Bass", "Leads", "Textures"];
 const rank = (c) => { const i = CATEGORIES.indexOf(c || ""); return i < 0 ? CATEGORIES.length : i; };
@@ -46,7 +49,8 @@ const presets = fs.readdirSync(path.join(here, "presets")).filter((f) => f.endsW
   .map((f) => JSON.parse(fs.readFileSync(path.join(here, "presets", f), "utf8")))
   .sort((a, b) => rank(a.category) - rank(b.category) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 write("waverunner-presets.js", "/* Waverunner's factory presets (the plugin's presets/ folder, by tools/publish_site.js). */\n"
-  + "window.WaverunnerPresets = " + JSON.stringify(presets) + ";\n");
+  + "window.WaverunnerPresets = " + JSON.stringify(presets) + ";\n"
+  + "window.WaverunnerVersion = " + JSON.stringify(version) + ";\n");
 
 // Anything left from an earlier publish that isn't part of the app any more.
 for (const dir of ["", "fonts"]) for (const f of fs.readdirSync(path.join(app, dir))) {

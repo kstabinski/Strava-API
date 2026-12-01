@@ -649,6 +649,8 @@ int main() {
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("patch").size() == 1 && of("activity").size() == 1, "ready: patch and activity sent");
         CHECK(of("activity")[0]["id"].toString() == "cherry-blossom", "ready: the current activity");
+        CHECK(of("about").size() == 1 && of("about")[0]["version"].toString() == JucePlugin_VersionString
+              && of("about")[0]["os"].toString().isNotEmpty(), "ready: the version and the OS, for the explainer");
 
         // The page turns the cutoff knob: only Cutoff changes, inside a gesture, and nothing comes back.
         Params fromPage = paramsFrom(p->state());

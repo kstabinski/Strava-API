@@ -3,7 +3,8 @@
 //   wr_host_check <path to Waverunner.vst3 or .component> [--show-editor SECONDS]
 //
 // --show-editor opens the plugin's window for that long (to look at it or take a screenshot),
-// playing a chord, and checks the window's interface loaded.
+// playing a chord. With WR_UI_READY_FILE set to a file path, it also checks the window's page
+// loaded and reached the plugin: the plugin writes that file when the page says it's ready.
 //
 //   - it scans as an instrument with MIDI in, no audio in and stereo out
 //   - every parameter has a name, a range and readable values
@@ -167,6 +168,8 @@ int main(int argc, char** argv) {
 
     if (showFor > 0) {
         std::printf("Showing the plugin window for %d s\n", showFor);
+        const auto readyFile = juce::SystemStats::getEnvironmentVariable("WR_UI_READY_FILE", {});
+        if (readyFile.isNotEmpty()) juce::File(readyFile).deleteFile();
         p->setPlayConfigDetails(0, 2, 48000, 512);
         p->prepareToPlay(48000, 512);
         std::unique_ptr<juce::AudioProcessorEditor> ed(p->createEditorAndMakeActive());
@@ -196,6 +199,8 @@ int main(int argc, char** argv) {
             const auto after = juce::StringArray::fromTokens(snapshot(), ",", ""), was = juce::StringArray::fromTokens(before, ",", "");
             for (int i = 0; i < after.size(); ++i) changed += after[i] != was[i] ? 1 : 0;
             std::printf("  %d parameters changed while the window was open\n", changed);
+            if (readyFile.isNotEmpty())
+                CHECK(juce::File(readyFile).existsAsFile(), "the window's page never loaded (no ready from it in %d s)", showFor);
             stop = true;
             audio.join();
             w.clearContentComponent();

@@ -239,6 +239,7 @@
       if (keepPresets()) emit({ type: "presetImported", name, preset: JSON.stringify(presets[name]) });
     } else if (t === "store") { store[m.key] = String(m.value); keep("store", store); }
     else if (t === "ready") {
+      emit({ type: "about", version: window.WaverunnerVersion || "", format: "Web" });
       emit({ type: "patch", json: JSON.stringify(knobs) });
       listActivities();
       runsReady.then(() => emit(activityMessage()));

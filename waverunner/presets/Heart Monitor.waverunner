@@ -4,7 +4,7 @@
   "name": "Heart Monitor",
   "author": "Kev's Kitchen",
   "category": "Leads",
-  "notes": "A chiptune lead. Your Eugene heart rate, played back quickly, opens and closes the filter.",
+  "notes": "A chiptune lead. Eugene heart rate, played back fast, opens and closes the filter.",
   "activity": {"id": "eugene"},
   "macros": {"map": [[{"id": "crushBits", "amt": -0.35}, {"id": "crushMix", "amt": 0.3}], [{"id": "osc3WarpAmt", "amt": 0.3}, {"id": "osc4WarpAmt", "amt": 0.3}], [{"id": "lfo2Amt", "amt": 0.32}], [{"id": "delayMix", "amt": 0.25}, {"id": "delayFb", "amt": 0.2}]], "values": [0.15, 0.2, 0.0, 0.1], "names": ["Bits", "Steps", "Trill", "Echo"]},
   "patch": {

@@ -80,7 +80,7 @@
   // Each becomes its patch with its category, activity and macros (the macros are the plugin's).
   const PRESETS = {};
   for (const f of (HOST && HOST.factoryPresets) || window.WaverunnerPresets || []) {
-    if (f && f.name && f.patch) PRESETS[f.name] = { ...f.patch, category: f.category || "", activity: f.activity && f.activity.id, macros: f.macros };
+    if (f && f.name && f.patch) PRESETS[f.name] = { ...f.patch, category: f.category || "", activity: f.activity && f.activity.id, macros: f.macros, notes: f.notes || "" };
   }
   // Anything loaded from the browser or a shared link is checked against the Init patch's shape:
   // numbers must be finite, switches true/false, and choices from the known lists.
@@ -1131,7 +1131,8 @@
   // and a host with macros (the plugin) reads what a built-in preset sets them to (the website has
   // none, and drops the field when it loads the patch).
   if (HOST) { HOST.refreshPresets = fillPresets; HOST.presetMacros = (name) => (PRESETS[name] && PRESETS[name].macros) || null;
-    HOST.presetActivity = (name) => (PRESETS[name] && PRESETS[name].activity ? { id: PRESETS[name].activity } : null); }
+    HOST.presetActivity = (name) => (PRESETS[name] && PRESETS[name].activity ? { id: PRESETS[name].activity } : null);
+    HOST.presetNotes = (name) => (PRESETS[name] && PRESETS[name].notes) || ""; }
 
   const form = $("syn-save-form"), actions = root.querySelector(".syn-actions");
   $("syn-save").addEventListener("click", () => {

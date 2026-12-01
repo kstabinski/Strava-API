@@ -4,7 +4,7 @@
   "name": "Night Ride",
   "author": "Kev's Kitchen",
   "category": "Pads",
-  "notes": "A dark pad that drifts along the ride around DC. Travel takes it further along the route.",
+  "notes": "A dark pad drifting around the border of DC. Travel takes it further along the ride.",
   "activity": {"id": "dc-border"},
   "macros": {"map": [[{"id": "lfo1Amt", "amt": 0.25}], [{"id": "phaserColor", "amt": 0.35}, {"id": "phaserMix", "amt": 0.3}], [{"id": "tapeWow", "amt": 0.45}, {"id": "tapeTone", "amt": -0.25}], [{"id": "osc5WarpAmt", "amt": 0.45}, {"id": "osc5Level", "amt": 0.45}, {"id": "cutoff", "amt": 0.08}]], "values": [0.15, 0.2, 0.1, 0.1], "names": ["Travel", "Swirl", "Wear", "Glint"]},
   "patch": {

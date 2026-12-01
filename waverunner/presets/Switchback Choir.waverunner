@@ -4,7 +4,7 @@
   "name": "Switchback Choir",
   "author": "Kev's Kitchen",
   "category": "Pads",
-  "notes": "A formant choir. The trail's switchbacks (Heading) turn the vowels.",
+  "notes": "A formant choir. The trail's switchbacks (the Heading wave) turn the vowels.",
   "activity": {"id": "lake-serene"},
   "macros": {"map": [[{"id": "cutoff", "amt": 0.2}], [{"id": "lfo1Amt", "amt": 0.18}, {"id": "lfo1Rate", "amt": 0.15}], [{"id": "noise", "amt": 0.32}], [{"id": "reverbMix", "amt": 0.25}, {"id": "reverbSize", "amt": 0.1}]], "values": [0.3, 0.25, 0.15, 0.15], "names": ["Vowel", "Talk", "Breath", "Space"]},
   "patch": {

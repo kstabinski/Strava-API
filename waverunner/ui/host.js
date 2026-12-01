@@ -859,6 +859,10 @@
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
     else if (m.type === "activity") { if (runs.length) showActivity(m); else pendingActivity = m; }
     else if (m.type === "status") say(m.text, m.error);
+    else if (m.type === "about") {   // which Waverunner, in which host, on what: shown in the explainer, for bug reports
+      const el = $("explain-about"), text = ["Waverunner " + m.version, m.format, m.host, m.os].filter(Boolean).join(" \u00b7 ");
+      if (el) { el.textContent = text; el.title = "Include this line when you report a problem"; el.hidden = !m.version; }
+    }
   }
   if (backend) backend.addEventListener("waverunner", fromPlugin);
   host.receive = fromPlugin;   // for tests without the plugin
@@ -1111,7 +1115,12 @@
         sel().addEventListener("change", () => {
           wholePatch = false;
           const o = sel().selectedOptions[0], name = o && o.value ? o.textContent : "";
-          if (before && name) { before.what = `loading \u201c${name}\u201d`; did(before); say(`Loaded \u201c${name}\u201d.`); }
+          if (before && name) {
+            // A preset's notes (what it is, what its macros do) show in the status line as it loads.
+            const v = sel().value, mineNow = v.startsWith("u:") ? mine()[v.slice(2)] : null;
+            const note = String((v.startsWith("b:") && host.presetNotes ? host.presetNotes(v.slice(2)) : mineNow && mineNow.notes) || "").trim();
+            before.what = `loading \u201c${name}\u201d`; did(before); say(note ? `\u201c${name}\u201d: ${note}` : `Loaded \u201c${name}\u201d.`);
+          }
           before = null; presetNow = sel().value;
         });
         // Delete, and Save under a name you already have: note the preset first, offer Undo after.
