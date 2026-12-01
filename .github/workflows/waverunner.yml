@@ -28,9 +28,18 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
                 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DWR_COPY_PLUGIN=OFF
           cmake --build build --config Release -j 4
+      - name: Install the Audio Unit (macOS only finds installed ones)
+        working-directory: waverunner
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/Waverunner_artefacts/Release/AU/Waverunner.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a > /dev/null
       - name: Test
         working-directory: waverunner
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Apple's Audio Unit validation
+        run: auval -v aumu Wvrn Kevk
       - name: Package
         working-directory: waverunner
         run: |
