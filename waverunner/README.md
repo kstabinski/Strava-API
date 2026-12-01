@@ -13,7 +13,7 @@ Six oscillators are built from an activity's GPS track. Three (Wander, Heading, 
 
 `.github/workflows/waverunner.yml` builds and tests Waverunner on Mac, Windows and Linux for every push and pull request. When main has a version (the `project(... VERSION ...)` line in `CMakeLists.txt`) with no release yet, it publishes `waverunner-v<version>` with `Waverunner-mac.zip` and `Waverunner-windows.zip`. So to release an update: raise the version and merge to main.
 
-The Mac build isn't signed by Apple, so its install notes give the Terminal command that lets macOS load it (`packaging/INSTALL-mac.txt`). The Windows build has Edge WebView2 and the C++ runtime built in.
+The Mac build isn't signed by Apple, so its install notes give the Terminal command that lets macOS load it (`packaging/INSTALL-mac.txt`). The Windows build has the C++ runtime and WebView2's loader built in; it uses the WebView2 runtime that comes with Windows 11 and up-to-date Windows 10.
 
 ## Build it on a Mac
 
@@ -83,12 +83,12 @@ To use a JUCE checkout you already have, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/pa
 
 ## Using it
 
-**The window** is the synth's interface, served from inside the plugin (it works offline). Every control has a tooltip; rest the pointer on it. From the top:
+**The window** is the synth's interface, served from inside the plugin (it works offline). Every knob has a tooltip, and so do the menus and switches that need one; rest the pointer on it. From the top:
 - **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable, and which version, format, host and OS this is: include that line in a bug report) and the window's size.
 - **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, Glide, Voices, the output meter and Master.
 - **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise with Analog.
 - **Filter** (Ladder 24, Low-pass 24/12, High-pass 12, Band-pass 12, Notch 12, Comb, Formant, Off), the amp envelope and two mod envelopes, and four LFOs. An LFO's shape can be a basic one, an oscillator's wave, or the activity's heart rate, cadence, speed, power or grade; synced, its slowest rate is **Activity**, one cycle over the activity's moving time.
-- **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob, and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
+- **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob (the EQ has none), and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
 - **Four macros.** Click a macro's name, then drag any smooth knob or chip to set how far the macro moves it (double-click removes it). Macros add to the knobs rather than move them, so automating one macro leaves the patch as it is. LFOs and the mod envelopes can drive a macro.
 - **The piano** lights up with the notes Ableton plays. Notes come only from the host.
 
@@ -103,7 +103,7 @@ Double-click a knob's value to type one. After Randomize or a preset, **Undo** a
 - Synced LFOs and the delay follow the project's tempo.
 - MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
 - The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.
-- Changing Grain or the activity rebuilds the wavetables in the background (50–80 ms); offline renders (Freeze, Export) wait for them, so bounces are exact.
+- Changing Grain or the activity rebuilds the wavetables in the background (about a tenth of a second); offline renders (Freeze, Export) wait for them, so bounces are exact.
 
 ## What's here
 

@@ -8,8 +8,8 @@
 (() => {
   "use strict";
   const MIX = "How much of the effect you hear against the dry sound.";
-  const SYNC_RATE = "How fast it cycles, as a note length at the project's tempo. Turn Sync off for a rate in Hz.";
-  const LFO_SYNC_RATE = "How fast it cycles, as a note length at the project's tempo, or all the way down, Activity: one cycle over the activity's moving time, as long as it took you. Turn Sync off for a rate in Hz.";
+  const SYNC_RATE = "How fast it cycles, as a note length at the tempo. Turn Sync off for a rate in Hz.";
+  const LFO_SYNC_RATE = "How fast it cycles, as a note length at the tempo, or all the way down, Activity: one cycle over the activity's moving time, as long as it took you. Turn Sync off for a rate in Hz.";
   const TIPS = {
     // The header
     "g.Position": "Where along the activity the section starts, from the start (0%) to the finish (100%), and the phase of the activity oscillators. Turn it while a note plays to travel the route.",
@@ -27,7 +27,7 @@
     "o.Uni": "Unison: how many copies of this oscillator play together, tuned slightly apart.",
     "o.Detune": "How far apart the unison copies are tuned. It needs Uni above 1.",
     "o.Width": "How widely the unison copies spread across the stereo field. It needs Uni above 1.",
-    "o.Warp": "Bends the wave; its menu picks how. Sync replays it up to 8 times a cycle, Bend squeezes it toward the middle, Mirror plays its first half forward then back, Quantize steps it. FM, Ring mod and AM let another oscillator (or the sub) modulate it, even one that's switched off.",
+    "o.Warp": "Bends the wave; its menu picks how. Sync replays it up to 8 times a cycle, Bend squeezes it toward the middle, Mirror plays its first half forward, then backward and upside down, Quantize steps it. FM, Ring mod and AM let another oscillator (or the sub) modulate it, even one that's switched off.",
     // Sub and noise
     "s.Sub": "A sine one or two octaves below the note, for weight.",
     "s.Sub oct": "How far below the note the sub plays: one octave (−1) or two (−2).",
@@ -52,12 +52,12 @@
     "m.Amount": "How far the envelope moves its target, and which way. On Pitch it's in semitones, on Cutoff in octaves.",
     "m.target": "What this envelope moves. Choose a macro to reach any knob through it.",
     // The LFOs
-    "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the project's tempo.",
+    "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the tempo.",
     "l.RateSync": LFO_SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
     "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
-    "l.Sync": "Locks the rate to the project's tempo, as a note length.",
+    "l.Sync": "Locks the rate to the tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
     // The effects
     "x.dist.Drive": "How hard the sound is pushed, from warm to nearly square.",
@@ -67,17 +67,17 @@
     "x.chorus.Depth": "How far they sway, from a subtle shimmer to a warble.",
     "x.chorus.Mix": MIX,
     "x.delay.Time": "The time between echoes. Turn Sync on to set it as a note length.",
-    "x.delay.TimeSync": "The time between echoes, as a note length at the project's tempo.",
+    "x.delay.TimeSync": "The time between echoes, as a note length at the tempo.",
     "x.delay.Feedback": "How many echoes you hear: low gives one or two, high keeps them repeating.",
     "x.delay.Mix": MIX,
-    "x.delay.Sync": "Sets the delay time as a note length at the project's tempo.",
+    "x.delay.Sync": "Sets the delay time as a note length at the tempo.",
     "x.delay.Ping-pong": "Bounces the echoes between left and right.",
     "x.reverb.Size": "How big the space is: larger rooms have longer tails.",
     "x.reverb.Damp": "How quickly the high frequencies die away in the tail.",
     "x.reverb.Mix": MIX,
-    "x.eq.Low": "Boosts or cuts the lows, below about 120 Hz.",
-    "x.eq.Mid": "Boosts or cuts the middle, around 1 kHz: cut it to scoop chords, boost it to push them forward.",
-    "x.eq.High": "Boosts or cuts the highs, above about 6 kHz.",
+    "x.eq.Low": "Boosts or cuts the lows, below the band's frequency (120 Hz to start; click Low to change it).",
+    "x.eq.Mid": "Boosts or cuts the middle, around the band's frequency (1 kHz to start; click Mid to change it): cut it to scoop chords, boost it to push them forward.",
+    "x.eq.High": "Boosts or cuts the highs, above the band's frequency (6 kHz to start; click High to change it).",
     "x.phaser.Rate": "How fast the phaser sweeps.",
     "x.phaser.Color": "Feeds the phaser back on itself: higher is more pronounced and whistly.",
     "x.phaser.Mix": "How much phaser: at 100% it's the classic half-and-half sweep.",
@@ -100,11 +100,11 @@
     "x.reverb.Pre": "Pre-delay: how long after the sound the tail starts (up to 200 ms), so the chord stays clear in front of it. Drag it up or down; double-click to type a value.",
     "x.eq.Freq": "The chosen band's frequency (click Low, Mid or High below to choose). Drag it up or down; double-click to type a value.",
     "x.eq.Q": "How wide the middle band is: low is broad, high is narrow.",
-    "x.phaser.Sync": "Sets the phaser's rate as a note length at the project's tempo.",
+    "x.phaser.Sync": "Sets the phaser's rate as a note length at the tempo.",
     "x.phaser.Stages": "How many allpass stages: more gives more notches, a denser sweep.",
-    "x.phaser.RateSync": "How fast it sweeps, as a note length at the project's tempo.",
-    "x.flanger.Sync": "Sets the flanger's rate as a note length at the project's tempo.",
-    "x.flanger.RateSync": "How fast it sweeps, as a note length at the project's tempo.",
+    "x.phaser.RateSync": "How fast it sweeps, as a note length at the tempo.",
+    "x.flanger.Sync": "Sets the flanger's rate as a note length at the tempo.",
+    "x.flanger.RateSync": "How fast it sweeps, as a note length at the tempo.",
     "x.comp.Mix": "Blends the compressed sound with the dry one (parallel compression).",
     "x.type": "Which effect this slot holds. Choosing one that's in another slot swaps the two; each effect keeps its own settings.",
     "x.pow": "Switches this effect on or off. Drag the card by its header to change where it sits in the chain.",
