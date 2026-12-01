@@ -4,7 +4,7 @@
   "name": "Elastic Bass",
   "author": "Kev's Kitchen",
   "category": "Bass",
-  "notes": "Mod envelope 2 kicks the Boing macro on every note, so the wave bends and springs back.",
+  "notes": "Mod envelope 2 kicks Boing on every note, so the wave bends and springs back.",
   "activity": {"id": "lake-serene"},
   "macros": {"map": [[{"id": "osc1WarpAmt", "amt": 0.55}, {"id": "cutoff", "amt": 0.12}], [{"id": "distDrive", "amt": 0.4}, {"id": "distMix", "amt": 0.3}], [{"id": "sub", "amt": 0.3}], [{"id": "cutoff", "amt": 0.2}, {"id": "res", "amt": 0.1}]], "values": [0.0, 0.15, 0.1, 0.1], "names": ["Boing", "Fold", "Sub", "Open"]},
   "patch": {

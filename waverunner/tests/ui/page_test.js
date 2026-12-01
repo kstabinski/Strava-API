@@ -722,6 +722,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.selectOption("#syn-preset", { index: 2 });
   const presetName = await page.$eval("#syn-preset", (s) => s.selectedOptions[0].textContent);
   check(await page.isVisible("#undo") && (await page.textContent("#status-text")).includes(presetName), "loading a preset offers Undo (" + presetName + ")");
+  const presetNote = (factory.find((f) => f.name === presetName) || {}).notes || "";
+  check(presetNote && (await page.textContent("#status-text")).includes(presetNote), "and the status line shows the preset's notes (" + presetNote.slice(0, 30) + "...)");
   await page.click("#undo");
   check(Math.abs(await posOf() - posBefore) < 1e-9 && await page.inputValue("#syn-preset") === "", "Undo puts the patch and the preset menu back");
   // It goes by itself, but not while the pointer is on it.

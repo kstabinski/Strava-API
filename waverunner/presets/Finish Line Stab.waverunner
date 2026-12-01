@@ -4,7 +4,7 @@
   "name": "Finish Line Stab",
   "author": "Kev's Kitchen",
   "category": "Stabs and plucks",
-  "notes": "A house chord stab with a synced edge from the Eugene finish.",
+  "notes": "A house chord stab with a synced edge, from the Eugene Marathon's finish.",
   "activity": {"id": "eugene"},
   "macros": {"map": [[{"id": "env2Amt", "amt": 0.12}, {"id": "env2D", "amt": -0.1}], [{"id": "osc2WarpAmt", "amt": 0.4}], [{"id": "env1D", "amt": 0.18}, {"id": "env2D", "amt": 0.12}], [{"id": "reverbMix", "amt": 0.3}, {"id": "reverbSize", "amt": 0.2}]], "values": [0.2, 0.25, 0.0, 0.15], "names": ["Snap", "Sync", "Length", "Room"]},
   "patch": {

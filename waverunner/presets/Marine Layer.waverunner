@@ -4,7 +4,7 @@
   "name": "Marine Layer",
   "author": "Kev's Kitchen",
   "category": "Pads",
-  "notes": "Wide, warm and slow. Your heart rate over the marathon opens and closes the filter, once every 25 seconds.",
+  "notes": "Wide and slow. The Wander wave moves Position, which reshapes Wander, so it never quite repeats.",
   "activity": {"id": "marine-corps"},
   "macros": {"map": [[{"id": "cutoff", "amt": 0.22}, {"id": "env2Amt", "amt": 0.1}, {"id": "res", "amt": 0.1}], [{"id": "analog", "amt": 0.4}, {"id": "osc1Detune", "amt": 0.25}], [{"id": "lfo2Amt", "amt": 0.2}], [{"id": "reverbMix", "amt": 0.25}, {"id": "reverbSize", "amt": 0.1}]], "values": [0.2, 0.2, 0.2, 0.2], "names": ["Bloom", "Drift", "Travel", "Space"]},
   "patch": {

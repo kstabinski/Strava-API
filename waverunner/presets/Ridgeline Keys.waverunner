@@ -4,7 +4,7 @@
   "name": "Ridgeline Keys",
   "author": "Kev's Kitchen",
   "category": "Keys",
-  "notes": "Electric piano: a near-sine tine with a touch of FM on the octave above. Play harder for a brighter bark.",
+  "notes": "Electric piano: a near-sine tine with FM an octave up. Play harder for more bark.",
   "activity": {"id": "cherry-blossom"},
   "macros": {"map": [[{"id": "osc3WarpAmt", "amt": 0.35}, {"id": "drive", "amt": 0.35}, {"id": "cutoff", "amt": 0.12}], [{"id": "lfo1Amt", "amt": 0.32}, {"id": "lfo4Amt", "amt": 0.2}], [{"id": "tapeWow", "amt": 0.45}, {"id": "tapeTone", "amt": -0.3}], [{"id": "reverbMix", "amt": 0.3}, {"id": "reverbSize", "amt": 0.25}]], "values": [0.15, 0.3, 0.0, 0.2], "names": ["Bark", "Tremolo", "Wear", "Space"]},
   "patch": {

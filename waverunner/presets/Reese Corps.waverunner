@@ -4,7 +4,7 @@
   "name": "Reese Corps",
   "author": "Kev's Kitchen",
   "category": "Bass",
-  "notes": "A detuned Reese with an FM grind from Latitude.",
+  "notes": "A detuned Reese with an FM grind from the Marine Corps Marathon's latitude.",
   "activity": {"id": "marine-corps"},
   "macros": {"map": [[{"id": "osc1WarpAmt", "amt": 0.35}, {"id": "distDrive", "amt": 0.3}], [{"id": "osc1Detune", "amt": 0.2}, {"id": "osc2Detune", "amt": 0.2}], [{"id": "lfo1Amt", "amt": 0.15}, {"id": "phaserColor", "amt": 0.3}], [{"id": "cutoff", "amt": 0.2}]], "values": [0.2, 0.15, 0.2, 0.1], "names": ["Grind", "Width", "Move", "Open"]},
   "patch": {

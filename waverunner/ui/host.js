@@ -1115,7 +1115,12 @@
         sel().addEventListener("change", () => {
           wholePatch = false;
           const o = sel().selectedOptions[0], name = o && o.value ? o.textContent : "";
-          if (before && name) { before.what = `loading \u201c${name}\u201d`; did(before); say(`Loaded \u201c${name}\u201d.`); }
+          if (before && name) {
+            // A preset's notes (what it is, what its macros do) show in the status line as it loads.
+            const v = sel().value, mineNow = v.startsWith("u:") ? mine()[v.slice(2)] : null;
+            const note = String((v.startsWith("b:") && host.presetNotes ? host.presetNotes(v.slice(2)) : mineNow && mineNow.notes) || "").trim();
+            before.what = `loading \u201c${name}\u201d`; did(before); say(note ? `\u201c${name}\u201d: ${note}` : `Loaded \u201c${name}\u201d.`);
+          }
           before = null; presetNow = sel().value;
         });
         // Delete, and Save under a name you already have: note the preset first, offer Undo after.

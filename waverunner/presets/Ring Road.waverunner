@@ -4,7 +4,7 @@
   "name": "Ring Road",
   "author": "Kev's Kitchen",
   "category": "Leads",
-  "notes": "A metallic ring-mod lead with a slow flanger, from the ride around DC.",
+  "notes": "A metallic ring-mod lead around DC. The ride's elevation moves the filter.",
   "activity": {"id": "dc-border"},
   "macros": {"map": [[{"id": "osc3WarpAmt", "amt": 0.35}], [{"id": "flangerFb", "amt": 0.25}, {"id": "flangerMix", "amt": 0.3}], [{"id": "lfo1Amt", "amt": 0.06}], [{"id": "delayMix", "amt": 0.25}, {"id": "delayFb", "amt": 0.2}]], "values": [0.15, 0.15, 0.15, 0.1], "names": ["Ring", "Jet", "Vibrato", "Echo"]},
   "patch": {

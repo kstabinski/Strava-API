@@ -4,7 +4,7 @@
   "name": "Kiso Rain",
   "author": "Kev's Kitchen",
   "category": "Textures",
-  "notes": "Noise through a comb tuned to the note: rain on the Kiso valley that still plays in key.",
+  "notes": "Rain on the Nakasendo: noise through a comb tuned to the note, so it stays in key.",
   "activity": {"id": "nakasendo"},
   "macros": {"map": [[{"id": "res", "amt": 0.15}, {"id": "osc1Level", "amt": 0.2}], [{"id": "lfo1Amt", "amt": 0.12}, {"id": "lfo2Amt", "amt": 0.15}], [{"id": "noise", "amt": 0.2}, {"id": "reverbMix", "amt": 0.15}], [{"id": "delayMix", "amt": 0.3}, {"id": "delayFb", "amt": 0.2}]], "values": [0.2, 0.2, 0.15, 0.1], "names": ["Pitch", "Drops", "Mist", "Echo"]},
   "patch": {

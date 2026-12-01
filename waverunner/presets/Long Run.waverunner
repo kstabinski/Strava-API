@@ -4,7 +4,7 @@
   "name": "Long Run",
   "author": "Kev's Kitchen",
   "category": "Textures",
-  "notes": "Hold a chord and the marathon runs past every 40 seconds: Position sweeps the route while heart rate, pace and power move the filter, pan and level.",
+  "notes": "Hold a chord: the marathon sweeps past, heart rate on the filter, pace on pan, power on level.",
   "activity": {"id": "marine-corps"},
   "macros": {"map": [[{"id": "lfo2Amt", "amt": 0.15}, {"id": "lfo4Amt", "amt": 0.15}], [{"id": "phaserMix", "amt": 0.3}, {"id": "phaserColor", "amt": 0.3}], [{"id": "osc2Level", "amt": 0.3}, {"id": "cutoff", "amt": 0.12}], [{"id": "reverbMix", "amt": 0.2}, {"id": "delayMix", "amt": 0.15}]], "values": [0.2, 0.15, 0.1, 0.15], "names": ["Body", "Swirl", "Shimmer", "Space"]},
   "patch": {
