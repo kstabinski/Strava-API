@@ -7,6 +7,7 @@
 //   - GPX files (watch extensions, namespaces, gaps, bad files) and your saved activities
 //   - presets as files, and the interface bridge's messages
 #include <cmath>
+#include <memory>
 #include <cstdio>
 #include <cstring>
 #include <map>
@@ -192,7 +193,8 @@ int main() {
             const auto viaPlugin = renderPhrase(*p, 320, 128);
 
             // The same thing straight into the engine, with the patch as the parameters hold it.
-            Engine e(48000, 99);
+            auto ePtr = std::make_unique<Engine>(48000, 99);   // (half a megabyte: too big for some stacks)
+            Engine& e = *ePtr;
             Params params = paramsFrom(p->state());
             p->macros().apply(params);   // a preset's macros may start partway up
             params.cap = 8;
@@ -535,7 +537,8 @@ int main() {
 
     std::printf("The modulation in silence, for the pictures\n");
     {
-        Engine e(48000, 3);
+        auto ePtr = std::make_unique<Engine>(48000, 3);   // (half a megabyte: too big for some stacks)
+        Engine& e = *ePtr;
         Params x = Params::init();
         x.lfo[0].dest = Dest::Pos; x.lfo[0].amt = 0.3; x.lfo[0].rate = 2;
         x.lfo[1].dest = Dest::Cutoff; x.lfo[1].amt = 0.4; x.lfo[1].rate = 3; x.lfo[1].shape = Shape::Saw;
@@ -561,7 +564,8 @@ int main() {
         const Track& run = owner->builtInActivities().front();
         const auto tables = tb.build(run, run.id, 0.05);
         auto render = [&](std::array<FxType, 4> slots) {
-            Engine e(48000, 7);
+            auto ePtr = std::make_unique<Engine>(48000, 7);   // (half a megabyte: too big for some stacks)
+            Engine& e = *ePtr;
             Params x = Params::init();
             x.cap = 8; x.fx.dist.on = true; x.fx.dist.drive = 0.9; x.fx.reverb.on = true; x.fx.reverb.mix = 0.6; x.fx.slots = slots;
             x.fx.phaser.on = true; x.fx.tape.on = true;

@@ -21,6 +21,7 @@
 //   stabs  short chords on a swung sixteenth-note groove, Am9 and Dm9 a bar each (no bass)
 #include <algorithm>
 #include <cstdio>
+#include <memory>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -116,7 +117,8 @@ int main(int argc, char** argv) {
         if (posArg >= 0) p.pos = posArg;
         p.bpm = bpm;
         TableBuilder builder;
-        Engine engine(sr, 1);
+        auto enginePtr = std::make_unique<Engine>(sr, 1);   // (half a megabyte: too big for some stacks)
+        Engine& engine = *enginePtr;
         engine.setParams(p);
         engine.setTables(builder.build(*run, run->id, p.grain));
         const auto b = bodyCurves(*run, 512);
