@@ -1,8 +1,16 @@
 # Waverunner
 
-A wavetable synth made from your runs, rides and hikes, as a VST3 and Audio Unit instrument. The same synth plays on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+A wavetable synth made from your runs, rides and hikes, as a VST3 and Audio Unit instrument. The same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+
+**Download:** [Mac](https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-mac.zip) (VST3 and AU, macOS 11+) or [Windows](https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-windows.zip) (VST3), with install notes in each zip. Free software under the [GNU AGPLv3](../LICENSE).
 
 Six oscillators are built from an activity's GPS track. Three (Wander, Heading, Hills) measure a section of the route against the straight line between its ends: how far it strays, how it turns, how it climbs. Three (Latitude, Longitude, Elevation) play the whole activity as one cycle. **Position** picks where the section is and **Grain** how long it is, so turning Position sweeps through the activity.
+
+## Releases
+
+`.github/workflows/waverunner.yml` builds and tests Waverunner on Mac, Windows and Linux for every push and pull request. When main has a version (the `project(... VERSION ...)` line in `CMakeLists.txt`) with no release yet, it publishes `waverunner-v<version>` with `Waverunner-mac.zip` and `Waverunner-windows.zip`. So to release an update: raise the version and merge to main.
+
+The Mac build isn't signed by Apple, so its install notes give the Terminal command that lets macOS load it (`packaging/INSTALL-mac.txt`). The Windows build has Edge WebView2 and the C++ runtime built in.
 
 ## Build it on a Mac
 
@@ -110,12 +118,15 @@ src/plugin/   the JUCE plugin
   ActivityFiles     your saved activities;  PresetFiles: your saved presets;  Gpx: GPX reading
   WebEditor         the window: a web view of ui/ and web/, served from inside the plugin
   UiBridge          the messages between the window and the plugin (testable without a web view)
-web/          the synth interface and the JavaScript engine, shared with the website
+web/          the synth interface and the JavaScript engine (the website plays this engine)
 ui/           the plugin's own page around it: host.js (the bridge, header, effects' pictures and
-              order, presets as files, Undo), macros.js, tooltips.js, route3d.js, explainer.js, plugin.css
+              order, presets as files, Undo), macros.js, tooltips.js, route3d.js, explainer.js, plugin.css;
+              browser.js stands in for the plugin when the page runs in a browser (the website);
+              macro-targets.js lists what a macro can drive
 data/         the built-in activities (waverunner.json)
 presets/      the factory presets
 tests/        parity.cpp, plugin_tests.cpp, host_check.cpp, ui/page_test.js (see Tests)
+packaging/    the install notes that go in the downloads
 tools/        render.cpp (wr_render), publish_site.js, make_waverunner_data.py
 ```
 
@@ -127,15 +138,15 @@ tools/        render.cpp (wr_render), publish_site.js, make_waverunner_data.py
 - **host-vst3** (and **host-au** on a Mac): `wr_host_check` loads the built plugin as a host does and plays it at several sample rates and block sizes, restores its state into a new instance, and creates and deletes it 20 times. `wr_host_check <plugin> --show-editor 20` also opens its window for 20 seconds (on Linux, that needs a display with a window manager).
 - **ui-page** (with Playwright): the window's page in Chromium, with a stand-in for the plugin.
 
-## Updating the website
+## The website
 
-`web/`, `data/` and `presets/` are the source of the website's synth too. After changing them:
+kevinstabinski.com shows the plugin's own window, running in the browser: `ui/index.html` and `host.js` as in the plugin, with `ui/browser.js` in the plugin's place. It answers the window's messages as the plugin does, plays the JavaScript engine (`web/`), applies the macros in it, and keeps presets and your activities in the browser. In a browser the window also has the computer keyboard, Connect MIDI and a BPM knob. After changing `ui/`, `web/`, `data/` or `presets/`:
 
 ```bash
 node tools/publish_site.js ../../kevinstabinski.com
 ```
 
-It copies the scripts, styles, activities and presets into the site and updates the synth's section and explainer in `waverunner.html`. The website keeps its own extras: a BPM knob, presets saved in the browser, share links and the computer keyboard. A change to the sound goes in both engines (`web/waverunner-synth-worklet.js` and `src/core/`), and the parity test holds them together.
+It writes the whole app into the site's `waverunner-app/` folder; `waverunner.html` shows it in a frame. A change to the sound goes in both engines (`web/waverunner-synth-worklet.js` and `src/core/`), and the parity test holds them together.
 
 To rebuild `data/waverunner.json` from Strava, see the top of `tools/make_waverunner_data.py`.
 

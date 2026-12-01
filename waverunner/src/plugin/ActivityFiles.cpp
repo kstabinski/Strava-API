@@ -111,7 +111,15 @@ juce::String ActivityFiles::rename(const juce::String& from, const juce::String&
             if (!f.replaceWithText(juce::String(a.dump()))) return "Couldn't rename " + f.getFullPathName();
         } catch (const std::exception&) {}
     }
-    if (f != target && !f.moveFileTo(target)) return "Couldn't rename " + f.getFullPathName();
+    if (f.getFullPathName() == target.getFullPathName()) return {};
+    // Only the capitals changing: on a Mac or Windows disk that's the same file (and JUCE says so),
+    // so it goes by way of another name.
+    if (f == target) {
+        const auto step = f.getNonexistentSibling(false).getSiblingFile(f.getFileNameWithoutExtension() + " (renaming)" + f.getFileExtension());
+        if (!f.moveFileTo(step) || !step.moveFileTo(target)) return "Couldn't rename " + f.getFullPathName();
+        return {};
+    }
+    if (!f.moveFileTo(target)) return "Couldn't rename " + f.getFullPathName();
     return {};
 }
 

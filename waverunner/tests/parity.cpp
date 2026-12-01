@@ -6,6 +6,7 @@
 // Checks the band-limited wavetables, the metric curves, and the audio of every factory preset
 // plus scenarios that cover the rest of the engine. Exits non-zero if anything is off.
 #include <cmath>
+#include <memory>
 #include <cstdio>
 #include <fstream>
 #include <map>
@@ -130,7 +131,8 @@ int main(int argc, char** argv) {
         for (const auto& sc : spec["scenarios"].items()) {
             const Track& run = *byId.at(sc["run"].asString());
             TableBuilder builder;
-            Engine engine(sr, uint32_t(sc["seed"].asNumber()));
+            auto enginePtr = std::make_unique<Engine>(sr, uint32_t(sc["seed"].asNumber()));   // (half a megabyte: too big for some stacks)
+            Engine& engine = *enginePtr;
             Params p = Params::fromJson(sc["patch"]);
             engine.setParams(p);
             engine.setTables(builder.build(run, run.id, p.grain));

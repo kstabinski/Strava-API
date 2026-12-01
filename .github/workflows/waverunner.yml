@@ -1,0 +1,152 @@
+# Builds and tests Waverunner on Mac, Windows and Linux. On main, when the version in
+# waverunner/CMakeLists.txt has no release yet, it publishes one with the Mac and Windows downloads
+# (Waverunner-mac.zip, Waverunner-windows.zip), which kevinstabinski.com links to.
+name: Waverunner
+
+on:
+  push:
+    branches: [main]
+    paths: ["waverunner/**", ".github/workflows/waverunner.yml"]
+  pull_request:
+    paths: ["waverunner/**", ".github/workflows/waverunner.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  WEBVIEW2_VERSION: 1.0.3485.44
+
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build (universal, macOS 11+)
+        working-directory: waverunner
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+                -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 -DWR_COPY_PLUGIN=OFF
+          cmake --build build --config Release -j 4
+      - name: Install the Audio Unit (macOS only finds installed ones)
+        working-directory: waverunner
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          cp -R build/Waverunner_artefacts/Release/AU/Waverunner.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          auval -a > /dev/null
+      - name: Test
+        working-directory: waverunner
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Apple's Audio Unit validation
+        run: auval -v aumu Wvrn Kevk
+      - name: Package
+        working-directory: waverunner
+        run: |
+          art=build/Waverunner_artefacts/Release
+          mkdir -p pkg/Waverunner
+          cp -R "$art/VST3/Waverunner.vst3" "$art/AU/Waverunner.component" pkg/Waverunner/
+          # Unsigned builds still need an ad-hoc signature to load on Apple silicon.
+          codesign --force --deep --sign - pkg/Waverunner/Waverunner.vst3 pkg/Waverunner/Waverunner.component
+          cp packaging/INSTALL-mac.txt pkg/Waverunner/INSTALL.txt
+          cp ../LICENSE pkg/Waverunner/LICENSE.txt
+          (cd pkg && ditto -c -k --keepParent Waverunner ../Waverunner-mac.zip)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Waverunner-mac
+          path: waverunner/Waverunner-mac.zip
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: WebView2 SDK
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\nuget\Microsoft.Web.WebView2.$env:WEBVIEW2_VERSION"
+          Invoke-WebRequest "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/$env:WEBVIEW2_VERSION" -OutFile "$env:RUNNER_TEMP\webview2.zip"
+          Expand-Archive "$env:RUNNER_TEMP\webview2.zip" -DestinationPath $dir
+      - name: Build
+        working-directory: waverunner
+        shell: pwsh
+        run: |
+          cmake -S . -B build -A x64 -DWR_DEBUG_INFO=ON "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$env:RUNNER_TEMP\nuget"
+          cmake --build build --config Release --parallel
+      - name: Test
+        working-directory: waverunner
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Where a test crashed
+        if: failure()
+        working-directory: waverunner
+        shell: pwsh
+        run: |
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          if (-not (Test-Path $cdb)) { "cdb isn't installed"; exit 0 }
+          $env:_NT_SYMBOL_PATH = "$PWD\build\Release"
+          & $cdb -g -G -lines -c "r; kb 60; lm; q" build\Release\wr_plugin_tests.exe
+      - name: Package
+        working-directory: waverunner
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg\Waverunner | Out-Null
+          Copy-Item -Recurse build\Waverunner_artefacts\Release\VST3\Waverunner.vst3 pkg\Waverunner\
+          Copy-Item packaging\INSTALL-windows.txt pkg\Waverunner\INSTALL.txt
+          Copy-Item ..\LICENSE pkg\Waverunner\LICENSE.txt
+          Compress-Archive -Path pkg\Waverunner -DestinationPath Waverunner-windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Waverunner-windows
+          path: waverunner/Waverunner-windows.zip
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
+            libxext-dev libfontconfig1-dev libfreetype-dev libwebkit2gtk-4.1-dev libgtk-3-dev
+      - name: Build
+        working-directory: waverunner
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4
+      - name: Test
+        working-directory: waverunner
+        run: ctest --test-dir build --output-on-failure
+
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [mac, windows, linux]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        run: |
+          v=$(sed -n 's/^project(Waverunner VERSION \([0-9.]*\).*/\1/p' waverunner/CMakeLists.txt)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "waverunner-v$v" >/dev/null 2>&1; then echo "new=false" >> "$GITHUB_OUTPUT"; else echo "new=true" >> "$GITHUB_OUTPUT"; fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        if: steps.v.outputs.new == 'true'
+        with:
+          merge-multiple: true
+      - name: Publish
+        if: steps.v.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=${{ steps.v.outputs.version }}
+          cat > notes.md <<NOTES
+          Waverunner $v: a wavetable synth made from runs, rides and hikes.
+
+          - **Mac** (macOS 11+, Apple silicon or Intel): VST3 and Audio Unit. Unsigned: see INSTALL.txt in the zip for the one Terminal command it needs.
+          - **Windows** (64-bit Windows 10 or 11): VST3.
+
+          Free software under the GNU AGPLv3.
+          NOTES
+          gh release create "waverunner-v$v" Waverunner-mac.zip Waverunner-windows.zip \
+            --target "$GITHUB_SHA" --title "Waverunner $v" --notes-file notes.md

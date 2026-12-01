@@ -495,7 +495,7 @@
       knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
       knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: reads((x) => (x < 0.001 ? "Off" : sec(x)), (t, shown) => (only(t, "off") ? [0] : sec.read(t, shown === "Off" ? " ms" : shown))) }),
       // In the plugin, the project's tempo sets the BPM.
-      HOST ? null : knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: int }),
+      HOST && !HOST.bpmKnob ? null : knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: int }),
       knob({ label: "Master", min: 0, max: 1, def: INIT.master, get: () => P.master, set: (v) => { P.master = v; }, fmt: pct }),
       select("Voices", VOICES, () => P.voices, (v) => { P.voices = v; if (engine.node) engine.node.port.postMessage({ type: "allOff" }); }),
     ].filter(Boolean));
@@ -1267,7 +1267,7 @@
   build();
   buildKeys();
   // In the plugin, MIDI comes from the host, and the engine is there from the start.
-  if (HOST) { $("syn-midi").hidden = true; startEngine(); }
+  if (HOST) { if (!HOST.midi) $("syn-midi").hidden = true; startEngine(); }
   else { loadFromLink(); window.addEventListener("hashchange", loadFromLink); }
   if (window.waverunnerRun) useRun(window.waverunnerRun);
 })();

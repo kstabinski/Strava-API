@@ -1,10 +1,19 @@
 cmake_minimum_required(VERSION 3.22)
-project(Waverunner VERSION 0.1.0 LANGUAGES C CXX)
+# The version: raising it and pushing to main publishes a new release (.github/workflows/waverunner.yml).
+project(Waverunner VERSION 1.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Release)
+endif()
+# Windows: the C++ runtime is built in, so the plugin needs no Visual C++ redistributable.
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# Symbols in a release build (CI turns this on, so a crash in the tests names its functions).
+option(WR_DEBUG_INFO "Build release binaries with debug symbols" OFF)
+if(WR_DEBUG_INFO AND MSVC)
+  add_compile_options(/Zi)
+  add_link_options(/DEBUG /OPT:REF /OPT:ICF)
 endif()
 
 # The synth core: no dependencies, shared by the plugin and the tests.
@@ -81,6 +90,7 @@ if(WR_PLUGIN)
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS TRUE   # for typing names and values in the window
     NEEDS_WEB_BROWSER TRUE
+    NEEDS_WEBVIEW2 TRUE                # Windows: Edge's WebView2, linked in (see the README)
     VST3_CATEGORIES Instrument Synth
     AU_MAIN_TYPE kAudioUnitType_MusicDevice
     COPY_PLUGIN_AFTER_BUILD ${WR_COPY_PLUGIN})
@@ -112,7 +122,8 @@ if(WR_PLUGIN)
     JUCE_WEB_BROWSER=1          # the window is a web view
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
-    JUCE_REPORT_APP_USAGE=0)
+    JUCE_REPORT_APP_USAGE=0
+    $<$<PLATFORM_ID:Windows>:JUCE_USE_WIN_WEBVIEW2_WITH_STATIC_LINKING=1>)
   target_link_libraries(Waverunner
     PRIVATE WaverunnerData waverunner_core juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_lto_flags juce::juce_recommended_warning_flags)

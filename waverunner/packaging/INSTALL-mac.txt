@@ -1,0 +1,21 @@
+Waverunner for Mac (VST3 and Audio Unit)
+========================================
+
+1. Copy the plug-ins to where your music software looks for them:
+     Waverunner.vst3       ->  ~/Library/Audio/Plug-Ins/VST3/
+     Waverunner.component  ->  ~/Library/Audio/Plug-Ins/Components/
+   (In the Finder, choose Go > Go to Folder... and type ~/Library/Audio/Plug-Ins)
+
+2. These builds aren't signed by Apple, so macOS blocks them when they come from the
+   internet. Open Terminal and run this once:
+
+     xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/Waverunner.vst3 ~/Library/Audio/Plug-Ins/Components/Waverunner.component
+
+3. In Ableton Live: Settings > Plug-Ins, turn on "Use VST3 Plug-in System Folders"
+   and/or "Use Audio Units v2", then click Rescan. Waverunner is under Kev's Kitchen.
+   (If the Audio Unit doesn't show up in another app, restart the Mac once.)
+
+Needs macOS 11 or later, on Apple silicon or Intel.
+
+Waverunner is free software under the GNU Affero General Public License v3
+(LICENSE.txt). The source code: https://github.com/kstabinski/kevs-kitchen

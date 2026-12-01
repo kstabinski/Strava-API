@@ -28,6 +28,10 @@
   const first = (k) => (Array.isArray(init[k]) ? init[k][0] : undefined);
   const toPlugin = (msg) => { if (backend) backend.emitEvent("waverunner", msg); };
   const $ = (id) => document.getElementById(id);
+  // In a web browser (the website), browser.js stands in for the plugin: the sound is the
+  // JavaScript engine, and the computer keyboard, MIDI and a BPM knob play and time it.
+  const BROWSER = !!(J && J.browser);
+  if (BROWSER) document.documentElement.classList.add("browser");
 
   const STORE = "waverunner-synth-v1";   // the website's key for the current patch
   let stored = {};                       // user presets, kept by the plugin in a file
@@ -69,7 +73,9 @@
     macroDests: true,   // the LFOs and the mod envelope can turn the macros
     typedValues: true,  // double-click a knob's value to type one
     oscOrder: [0, 1, 2, 5, 3, 4],   // the cards as shown here: Latitude before Longitude (lists follow it)
-    computerKeyboard: false,   // notes come only from the host (Ableton's own computer keyboard included)
+    computerKeyboard: BROWSER,   // in the plugin, notes come only from the host (Ableton's own computer keyboard included)
+    midi: BROWSER,               // Connect MIDI (the plugin gets MIDI from the host)
+    bpmKnob: BROWSER,            // the plugin follows the host's tempo
     // A parameter as the engine plays it, with the macros (and any LFO on them): the wave pictures use it.
     modulated: (id, base) => (window.WaverunnerMacros ? window.WaverunnerMacros.modulated(id, base) : base),
     send(m) {
@@ -78,7 +84,7 @@
         lastPatch = p; queuePictures(); toPlugin({ type: "params", json: JSON.stringify(m.p) });
         if (edited) undo.forget();   // a knob turned since: Undo would lose it, so it's withdrawn
       }
-      else if (m.type !== "tables" && m.type !== "curves") toPlugin(m);   // the plugin builds its own
+      else if (BROWSER || (m.type !== "tables" && m.type !== "curves")) toPlugin(m);   // the plugin builds its own
     },
     storage: {
       getItem: (k) => (k === STORE ? patchJson : k === USER_PRESETS ? userPresetsJson() : Object.prototype.hasOwnProperty.call(stored, k) ? stored[k] : null),
@@ -112,7 +118,7 @@
     postMessage(data) { this.ready.then(() => setTimeout(() => this.deliver(data), 0)); }
     terminate() {}
   }
-  window.Worker = InlineWorker;
+  if (!BROWSER) window.Worker = InlineWorker;
 
   // ---- the activity --------------------------------------------------------------------------------
   // current: "id:<built-in id>", or "gpx" for your own (saved: its name among your activities).
@@ -791,6 +797,13 @@
   function fit() {
     fitQueued = false;
     const main = document.querySelector("main"), w = main.offsetWidth, h = main.offsetHeight;
+    if (BROWSER) {
+      // On a web page the synth fills the frame's width, and the page sizes the frame to its height.
+      const z = Math.min(2, (window.innerWidth - 2) / w);
+      main.style.transform = `scale(${z.toFixed(4)})`;
+      if (window.parent !== window) window.parent.postMessage({ type: "waverunner-height", height: Math.ceil(h * z) + 2 }, "*");
+      return;
+    }
     const z = Math.max(0.4, Math.min(2, (window.innerWidth - 2) / w, (window.innerHeight - 2) / h));
     main.style.transform = `translate(${Math.max(0, (window.innerWidth - w * z) / 2).toFixed(1)}px, 0) scale(${z.toFixed(4)})`;
     uiSize.show(Math.round(z * 100) / 100);
@@ -872,9 +885,12 @@
       go.textContent = saved ? "Rename" : "Save";
       del.hidden = !saved;
       show.textContent = saved ? "Show the file" : "Show the folder";
-      $("act-note").textContent = saved
-        ? "Saved in Documents/Waverunner/Activities, with the GPX files you load. A preset made on it carries the track, so sending the preset sends it too."
-        : "This activity came with a preset or a project. Save it to keep it in your activities.";
+      show.hidden = BROWSER;   // there are no files to show in a browser
+      $("act-note").textContent = BROWSER
+        ? (saved ? "Saved in this browser, with the GPX files you load." : "This activity came with a preset. Save it to keep it in your activities.")
+        : saved
+          ? "Saved in Documents/Waverunner/Activities, with the GPX files you load. A preset made on it carries the track, so sending the preset sends it too."
+          : "This activity came with a preset or a project. Save it to keep it in your activities.";
       name.focus(); name.select();
     }
     const close = (refocus) => { pop.hidden = true; if (refocus) $("activity").focus(); };
@@ -898,7 +914,7 @@
 
   // The preset menu ends with the presets' folder (or the chosen preset's file) in the Finder.
   const REVEAL = "x:reveal";
-  host.presetMenuExtras = (sel) => {
+  if (!BROWSER) host.presetMenuExtras = (sel) => {
     const g = document.createElement("optgroup"); g.label = "Files";
     const o = document.createElement("option"); o.value = REVEAL; o.textContent = "Show in the presets folder\u2026";
     g.appendChild(o); sel.appendChild(g);
@@ -1192,7 +1208,8 @@
       patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
       $("syn-preset").before(patch);
       patch.append($("syn-preset"), $("syn-del"), $("syn-save"));
-      document.querySelector(".syn-title-row").append($("explain-open"), uiSize.select);
+      document.querySelector(".syn-title-row").append($("explain-open"));
+      if (!BROWSER) document.querySelector(".syn-title-row").append(uiSize.select);   // a web page sizes itself
       $("explain-body").innerHTML = await (await fetch("explainer.html")).text();
       $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();
