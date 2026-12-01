@@ -75,6 +75,34 @@ jobs:
       - name: Test
         working-directory: waverunner
         run: ctest --test-dir build -C Release --output-on-failure
+      # The tests never open the window. Open it as a host does, and check its WebView2 page loads
+      # and reaches the plugin (the plugin writes WR_UI_READY_FILE when it does), with a screenshot.
+      - name: Open the window (WebView2)
+        working-directory: waverunner
+        shell: pwsh
+        env:
+          WR_UI_READY_FILE: ${{ runner.temp }}\wr-ui-ready.txt
+        run: |
+          $check = Start-Process -PassThru -NoNewWindow -FilePath build\wr_host_check_artefacts\Release\wr_host_check.exe `
+            -ArgumentList 'build\Waverunner_artefacts\Release\VST3\Waverunner.vst3', '--show-editor', '20' -RedirectStandardOutput host-check.txt
+          $null = $check.Handle   # so ExitCode is kept
+          Start-Sleep 15
+          try {
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\window-windows.png")
+          } catch { "No screenshot: $_" }
+          $check.WaitForExit()
+          Get-Content host-check.txt
+          exit $check.ExitCode
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-windows
+          path: waverunner/window-windows.png
+          if-no-files-found: ignore
       - name: Where a test crashed
         if: failure()
         working-directory: waverunner

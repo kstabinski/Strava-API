@@ -657,6 +657,8 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("The \u24d8 opens the explainer, drawn live");
   await page.click("#explain-open");
   check(await page.isVisible("#explain") && await page.getAttribute("#explain-open", "aria-expanded") === "true", "the \u24d8 opens How an activity becomes a wavetable");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "about", version: "1.2.3", format: "VST3", host: "Ableton Live", os: "Windows 11" }));
+  check(await page.isVisible("#explain-about") && (await page.textContent("#explain-about")) === "Waverunner 1.2.3 \u00b7 VST3 \u00b7 Ableton Live \u00b7 Windows 11", "the explainer shows which Waverunner it is, in what, on what (for bug reports)");
   const drawn = () => page.evaluate(() => ["ing-bend", "ing-turn", "ing-hill", "axis-lon", "axis-ele", "axis-lat"].map((id) => document.getElementById(id).querySelectorAll("path").length));
   check((await drawn()).every((n) => n > 0), "all six oscillators' figures are drawn: " + (await drawn()).join(","));
   // "Where in the activity" is the activity in 3D, framed on the section, lit, with the dashed line.

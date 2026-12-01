@@ -225,6 +225,13 @@ void UiBridge::handle(const juce::var& m) {
         if (!f.existsAsFile()) say("Couldn't save to " + f.getFullPathName(), true);
     } else if (type == "ready") {
         // The page has (re)loaded: give it everything.
+        // For CI: proof that the window's page loaded and reached the plugin (a blank web view never says ready).
+        const auto readyFile = juce::SystemStats::getEnvironmentVariable("WR_UI_READY_FILE", {});
+        if (readyFile.isNotEmpty()) juce::File(readyFile).replaceWithText("ready");
+        emit_(object({{"type", "about"}, {"version", JucePlugin_VersionString},
+                      {"format", juce::AudioProcessor::getWrapperTypeDescription(proc_.wrapperType)},
+                      {"host", juce::PluginHostType().getHostDescription()},
+                      {"os", juce::SystemStats::getOperatingSystemName()}}));
         known_ = currentPatch(proc_.state());
         emit_(object({{"type", "patch"}, {"json", juce::String(known_)}}));
         sendActivities();

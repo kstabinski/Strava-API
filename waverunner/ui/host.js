@@ -859,6 +859,10 @@
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
     else if (m.type === "activity") { if (runs.length) showActivity(m); else pendingActivity = m; }
     else if (m.type === "status") say(m.text, m.error);
+    else if (m.type === "about") {   // which Waverunner, in which host, on what: shown in the explainer, for bug reports
+      const el = $("explain-about"), text = ["Waverunner " + m.version, m.format, m.host, m.os].filter(Boolean).join(" \u00b7 ");
+      if (el) { el.textContent = text; el.title = "Include this line when you report a problem"; el.hidden = !m.version; }
+    }
   }
   if (backend) backend.addEventListener("waverunner", fromPlugin);
   host.receive = fromPlugin;   // for tests without the plugin
