@@ -9,6 +9,12 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 # Windows: the C++ runtime is built in, so the plugin needs no Visual C++ redistributable.
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+# Symbols in a release build (CI turns this on, so a crash in the tests names its functions).
+option(WR_DEBUG_INFO "Build release binaries with debug symbols" OFF)
+if(WR_DEBUG_INFO AND MSVC)
+  add_compile_options(/Zi)
+  add_link_options(/DEBUG /OPT:REF /OPT:ICF)
+endif()
 
 # The synth core: no dependencies, shared by the plugin and the tests.
 add_library(waverunner_core STATIC

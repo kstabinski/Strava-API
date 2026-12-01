@@ -19,7 +19,7 @@ env:
 
 jobs:
   mac:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
       - name: Build (universal, macOS 11+)
@@ -61,7 +61,7 @@ jobs:
         working-directory: waverunner
         shell: pwsh
         run: |
-          cmake -S . -B build -A x64 "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$env:RUNNER_TEMP\nuget"
+          cmake -S . -B build -A x64 -DWR_DEBUG_INFO=ON "-DJUCE_WEBVIEW2_PACKAGE_LOCATION=$env:RUNNER_TEMP\nuget"
           cmake --build build --config Release --parallel
       - name: Test
         working-directory: waverunner

@@ -120,7 +120,15 @@ std::vector<float> renderPhrase(WaverunnerProcessor& p, int blocks, int block) {
 
 int main() {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    std::printf("Starting\n");
+    // A crash says where it happened (on Windows, with the symbols CI builds in).
+    juce::SystemStats::setApplicationCrashHandler([](void*) {
+        std::printf("\nCRASHED. Stack:\n%s\n", juce::SystemStats::getStackBacktrace().toRawUTF8());
+        std::fflush(stdout);
+        std::_Exit(3);
+    });
     juce::ScopedJuceInitialiser_GUI juce;
+    std::printf("JUCE is up\n");
     // Loading a GPX saves it to your activities: here, a folder of the tests' own.
     const auto activityDir = juce::File::getSpecialLocation(juce::File::tempDirectory).getChildFile("wr-test-activities-" + juce::String(juce::Time::currentTimeMillis()));
     ActivityFiles::folderOverride() = activityDir;

@@ -313,6 +313,9 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    keyboard still plays (Z/X move the octave, C/V the velocity). */
 .syn-play { gap: 0; }
 .syn-play > .row, #syn-status { display: none; }
+/* In a web browser (the website), the computer keyboard and MIDI play it: their row shows above the piano. */
+html.browser .syn-play > .row { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; font-size: 12px; color: var(--ink-soft); }
+html.browser .syn-play > .row button { padding: 3px 10px; font-size: 12px; }
 .keys { height: 50px; }
 .key.white span { font-size: 11px; }
 

@@ -110,6 +110,11 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     this.voices = Array.from({ length: MAX_VOICES }, () => new Voice());
     this.lfoPh = new Float64Array(8); this.lfoSH = new Float64Array(8); this.lastNote = -1; this.stack = [];
     this.dc = new Float64Array(8);   // DC blockers: [x1, y1] per channel, before and after the effects
+    // Macros (the plugin's window in a browser): the knobs as set, what each macro drives, and the
+    // LFOs' and mod envelopes' last outputs, which can turn a macro. The C++ engine has none of
+    // this: there the plugin applies the macros around it.
+    this.knobs = null; this.mac = null; this.macNow = [0, 0, 0, 0];
+    this.lfoOut = new Float64Array(4); this.env2Out = 0; this.env3Out = 0; this.peak = [0, 0];
     this.pos = 0.35; this.shapePos = -1; this.bend = 0; this.wheel = 0; this.clock = 0; this.lastPost = 0;
     this.bufL = new Float64Array(128); this.bufR = new Float64Array(128);
     this.modBuf = Array.from({ length: 7 }, () => new Float64Array(128));   // Warp: this block's modulators
@@ -197,8 +202,39 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     return lfoValue(L.shape, ph, sh);
   }
 
+  // The patch as played: the knobs, plus each macro's value (with any LFO or mod envelope on it)
+  // times its amount, on the knob's own curve, clamped to its range. As the plugin does it.
+  applyMacros() {
+    const k = this.knobs, mac = this.mac;
+    if (!k) return;
+    if (!mac || !mac.targets.length) { this.p = k; this.macNow = mac ? mac.values.slice() : [0, 0, 0, 0]; return; }
+    const v = mac.values.slice(), dest = (d) => (/^m[1-4]$/.test(d) ? +d[1] - 1 : -1);
+    k.lfo.forEach((Lf, i) => { const m = dest(Lf.dest); if (m >= 0) v[m] += Lf.amt * this.lfoOut[i]; });
+    if (k.env2 && dest(k.env2.dest) >= 0) v[dest(k.env2.dest)] += k.env2.amt * this.env2Out;
+    if (k.env3 && dest(k.env3.dest) >= 0) v[dest(k.env3.dest)] += k.env3.amt * this.env3Out;
+    for (let m = 0; m < 4; m++) v[m] = Math.min(1, Math.max(0, v[m]));
+    this.macNow = v;
+    if (this.p === k) this.p = JSON.parse(JSON.stringify(k));
+    const to01 = (x, lo, hi, c) => { x = Math.min(hi, Math.max(lo, x)); return c === 1 ? Math.log(x / lo) / Math.log(hi / lo) : c === 2 ? 0.5 + 0.5 * Math.sign(x) * Math.sqrt(Math.abs(x) / hi) : (x - lo) / (hi - lo); };
+    const from01 = (n, lo, hi, c) => { if (c === 1) return lo * Math.pow(hi / lo, n); if (c === 2) { const u = 2 * n - 1; return Math.sign(u) * u * u * hi; } return lo + (hi - lo) * n; };
+    for (const t of mac.targets) {
+      let base = k, into = this.p;
+      for (let i = 0; i < t.path.length - 1; i++) { base = base[t.path[i]]; into = into[t.path[i]]; }
+      const key = t.path[t.path.length - 1];
+      let sum = 0;
+      for (let m = 0; m < 4; m++) sum += v[m] * t.amts[m];
+      into[key] = sum ? from01(Math.min(1, Math.max(0, to01(base[key], t.lo, t.hi, t.curve) + sum)), t.lo, t.hi, t.curve) : base[key];
+    }
+  }
+
   onMessage(m) {
-    if (m.type === "params") { this.p = m.p; }
+    if (m.type === "params" || m.type === "macros") {
+      if (m.type === "params") this.knobs = m.p; else this.mac = m.mac;
+      this.p = this.knobs;
+      const k = this.knobs, onMacro = (x) => !!x && /^m[1-4]$/.test(x.dest) && !!x.amt;
+      this.macMoving = !!(this.mac && k && (k.lfo.some(onMacro) || onMacro(k.env2) || onMacro(k.env3)));
+      this.applyMacros();
+    }
     else if (m.type === "tables") {
       m.oscs.forEach((t, k) => { this.old[k] = this.tables[k]; this.tables[k] = t; this.fade[k] = this.old[k] ? 1 : 0; });
     } else if (m.type === "curves") this.curves = m.curves;
@@ -267,6 +303,8 @@ class WaverunnerSynth extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
+    // An LFO or mod envelope on a macro: follow it every block (as the plugin does).
+    if (this.macMoving) this.applyMacros();
     const out = outputs[0], L = out[0], R = out[1] || out[0], N = L.length, p = this.p;
     if (!p) return true;
     const blockSec = N / sampleRate, bpm = p.bpm || 120, actSecs = (this.curves && this.curves.totalSecs) || 0;
@@ -559,6 +597,14 @@ class WaverunnerSynth extends AudioWorkletProcessor {
     const m = p.master;
     for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * m); if (R !== L) R[i] = Math.tanh(R[i] * m); }
     this.shapePos = shownPos;   // the activity-wave LFOs read the next block here
+    if (this.mac) {   // for the macros (the plugin's window) and its meter
+      p.lfo.forEach((Lf, i) => {
+        const shown = !Lf.retrig || newestV, ph = Lf.retrig ? (newestV ? newestV.lfoPh[i] : 0) : this.lfoPh[i], sh = Lf.retrig ? (newestV ? newestV.lfoSH[i] : 0) : this.lfoSH[i];
+        this.lfoOut[i] = shown ? this.shapeValue(Lf, ph, sh) : 0;
+      });
+      this.env2Out = newestV ? newestV.e2.level : 0; this.env3Out = newestV ? newestV.e3.level : 0;
+      for (let i = 0; i < N; i++) { this.peak[0] = Math.max(this.peak[0], Math.abs(L[i])); this.peak[1] = Math.max(this.peak[1], Math.abs(R[i])); }
+    }
 
     // Tell the page what's happening, for the map, displays and the explainer.
     this.lastPost += blockSec;
@@ -571,7 +617,9 @@ class WaverunnerSynth extends AudioWorkletProcessor {
         // or the free-running LFOs'), and the free-running LFOs on Cutoff (x 6 octaves) and Resonance.
         posMod: shownPos - this.pos, cutMod: globalMod.cutoff, resMod: globalMod.res,
         env1: newestV ? [newestV.e1.stage, newestV.e1.level] : [0, 0], env2: newestV ? [newestV.e2.stage, newestV.e2.level] : [0, 0],
-        env3: newestV ? [newestV.e3.stage, newestV.e3.level] : [0, 0] });
+        env3: newestV ? [newestV.e3.stage, newestV.e3.level] : [0, 0],
+        ...(this.mac ? { macrosNow: this.macNow, peak: this.peak } : {}) });
+      this.peak = [0, 0];
     }
     return true;
   }
