@@ -63,14 +63,6 @@ int buildModes(const float* p, const HitShape& h, float sr, Mode* out) {
       const float t60 = p[ResDecay] * 0.001f * h.decayMul * std::pow(ratio, -2.2f * p[ResDamp]);
       out[n++] = {f, a, t60};
     }
-  } else if (mode == ResPeaks) {
-    for (int k = 0; k < kPeaks; ++k) {
-      const float g = p[Pk1Gain + 3 * k];
-      if (g <= -35.9f) continue;
-      const float f = p[Pk1Freq + 3 * k] * h.tuneMul;
-      if (f > sr * 0.45f) continue;
-      out[n++] = {f, dbToGain(g), p[Pk1Decay + 3 * k] * 0.001f * h.decayMul};
-    }
   }
   return n;
 }
@@ -260,7 +252,7 @@ void Voice::start(const float* p, const Sample* smp, float vel, uint32_t seed, f
   tuneMul_ = h.tuneMul;
   sweep_ = h.sweep;
   sweepK16_ = std::exp(-80.0f / (std::max(p[ResSTime], 1.0f) * 0.001f * sr));
-  tension_ = mode_ == ResMembrane ? p[ResTension] : p[ResTension] * 0.5f;
+  tension_ = p[ResTension];
   follow_ = 0;
   followA_ = msCoef(1.0f, sr);
   followR_ = msCoef(40.0f, sr);

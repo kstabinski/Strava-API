@@ -10,13 +10,13 @@
   const noteName = n => NOTE_NAMES[n % 12] + (Math.floor(n / 12) - 2);
   // Keys of the computer keyboard, drawer 1 to 16: the bottom row first, as the cabinet is laid out.
   const KEYS = ['z', 'x', 'c', 'v', 'a', 's', 'd', 'f', 'q', 'w', 'e', 'r', '1', '2', '3', '4'];
-  const SAVE_KEY = 'spicedrawer.kit.v1';
+  const SAVE_KEY = 'spicedrawer.kit.v2';   // v2: the Peaks resonator is gone
   const FX_LETTERS = 'abcdef';
   const dpr = () => Math.min(2, window.devicePixelRatio || 1);
   const semis = st => Math.pow(2, st / 12);
 
   let host, T;
-  const S = { kitName: '', drawers: [], sel: 0, selPeak: 0 };
+  const S = { kitName: '', drawers: [], sel: 0 };
   const hitAt = new Array(16).fill(-1e9);   // when each drawer last played (performance.now)
   const peaks = new Float32Array(16);
   let gr = new Float32Array(64);
@@ -279,30 +279,6 @@
       g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), x + 2, hgt - 3);
     }
   }
-  // Magnitude spectrum of a signal, in dB, on n log-spaced points.
-  function spectrum(sig, sr, n) {
-    const N = 8192, re = new Float32Array(N), im = new Float32Array(N);
-    const len = Math.min(sig.length, N);
-    for (let i = 0; i < len; i++) re[i] = sig[i] * (len > N / 2 ? 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (len - 1)) : 1);
-    for (let i = 1, j = 0; i < N; i++) { let b = N >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
-    for (let size = 2; size <= N; size <<= 1) {
-      const half = size >> 1, step = -2 * Math.PI / size;
-      for (let i = 0; i < N; i += size) for (let k = 0; k < half; k++) {
-        const c = Math.cos(step * k), s = Math.sin(step * k), a = i + k, b = a + half;
-        const tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c;
-        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-      }
-    }
-    const out = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const f0 = FMIN * Math.pow(FMAX / FMIN, i / n), f1 = FMIN * Math.pow(FMAX / FMIN, (i + 1) / n);
-      let b0 = Math.floor(f0 / sr * N), b1 = Math.max(b0 + 1, Math.ceil(f1 / sr * N));
-      let m = 0;
-      for (let b = b0; b < Math.min(b1, N / 2); b++) m = Math.max(m, Math.hypot(re[b], im[b]));
-      out[i] = 20 * Math.log10(m + 1e-9);
-    }
-    return out;
-  }
   function wave(g, sig, x0, y0, w, hgt, color, from, to) {
     from = from || 0; to = to || sig.length;
     const n = to - from;
@@ -341,10 +317,10 @@
     });
   }
 
-  // ---- heat fields: every stage drawn as energy over time and frequency -------------------
-  // The membrane's picture set the look: a dark ground that glows amber where there is energy.
-  // Spectrograms run time to the right; waterfalls (resonator, EQ) run frequency to the right
-  // and time downward, so each mode or band rings down the screen.
+  // ---- pictures of the physical things ---------------------------------------------------
+  // Every stage is drawn as the object it models, in the drum head's colours: amber where it
+  // moves one way, teal the other, on a dark ground. Everything moves on a hit, slowed down
+  // about fourfold so it can be seen.
   function lut(stops) {
     const out = new Uint8ClampedArray(256 * 3);
     const rgb = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
@@ -357,171 +333,189 @@
     }
     return out;
   }
-  const EMBER = lut([[0, '#0d0a08'], [0.3, '#2e1b10'], [0.58, '#a5531f'], [0.8, '#eb9a4f'], [1, '#fff0da']]);
-  const LILAC = lut([[0, '#0d0a08'], [0.35, '#251d45'], [0.68, '#7466cf'], [1, '#efebff']]);
-
-  const fftTables = {};
-  function tables(N) {
-    if (fftTables[N]) return fftTables[N];
-    const rev = new Uint32Array(N), cs = new Float32Array(N / 2), sn = new Float32Array(N / 2), win = new Float32Array(N);
-    const bits = Math.log2(N);
-    for (let i = 0; i < N; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
-    for (let k = 0; k < N / 2; k++) { cs[k] = Math.cos(-2 * Math.PI * k / N); sn[k] = Math.sin(-2 * Math.PI * k / N); }
-    for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
-    return (fftTables[N] = { rev, cs, sn, win, re: new Float32Array(N), im: new Float32Array(N), mag: new Float32Array(N / 2) });
-  }
-  function frameMag(sig, center, N) {
-    const T_ = tables(N), { re, im, rev, win, cs, sn, mag } = T_;
-    const start = center - N / 2;
-    for (let i = 0; i < N; i++) { const j = start + i; re[rev[i]] = j >= 0 && j < sig.length ? sig[j] * win[i] : 0; im[rev[i]] = 0; }
-    for (let size = 2; size <= N; size <<= 1) {
-      const half = size >> 1, step = N / size;
-      for (let i = 0; i < N; i += size) for (let k = 0; k < half; k++) {
-        const c = cs[k * step], s = sn[k * step], a = i + k, b = a + half;
-        const tr = re[b] * c - im[b] * s, ti = re[b] * s + im[b] * c;
-        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
-      }
-    }
-    for (let k = 0; k < N / 2; k++) mag[k] = Math.hypot(re[k], im[k]);
-    return mag;
-  }
-  // Energy in `steps` moments from t0 to t1 (seconds) by `bands` log-spaced bands, in dB below
-  // its loudest point.
-  function heatField(sig, sr, o) {
-    const { t0 = 0, t1, steps, bands, fmin, fmax, N } = o;
-    const data = new Float32Array(steps * bands);
-    let mx = -300;
-    for (let s = 0; s < steps; s++) {
-      const mag = frameMag(sig, Math.round((t0 + (s + 0.5) / steps * (t1 - t0)) * sr), N);
-      for (let b = 0; b < bands; b++) {
-        const fl = fmin * Math.pow(fmax / fmin, b / bands), fh = fmin * Math.pow(fmax / fmin, (b + 1) / bands);
-        const bl = fl / sr * N, bh = fh / sr * N;
-        let m;
-        if (bh - bl < 1) {   // narrower than a bin: read between bins
-          const x = (bl + bh) / 2, i = Math.floor(x), f = x - i;
-          m = (mag[i] || 0) * (1 - f) + (mag[i + 1] || 0) * f;
-        } else { m = 0; for (let i = Math.floor(bl); i < Math.min(Math.ceil(bh), N / 2); i++) m = Math.max(m, mag[i]); }
-        const db = 20 * Math.log10(m + 1e-9);
-        data[s * bands + b] = db;
-        if (db > mx) mx = db;
-      }
-    }
-    for (let i = 0; i < data.length; i++) data[i] -= mx;
-    return { data, steps, bands };
-  }
-  // The field as a small picture: 'time' puts time across and frequency up; 'fall' puts
-  // frequency across and time down.
-  function heatImage(f, map, floor, orient) {
-    const W = orient === 'fall' ? f.bands : f.steps, H = orient === 'fall' ? f.steps : f.bands;
+  const EMBER = lut([[0, '#2a1c12'], [0.45, '#a5531f'], [0.75, '#eb9a4f'], [1, '#fff0da']]);
+  const SLOW = 4;   // how much slower than real time the pictures move
+  const ringOf = (m, k, t) => t >= 0 && t < 5 ? Math.exp(-6.9 * t / Math.max(0.05, m.t60 * SLOW)) * Math.cos(2 * Math.PI * 1.4 * (MEMBRANE[k][1] / MEMBRANE[0][1]) * t) : 0;
+  const lineThrough = (g, pts, color, width) => { g.strokeStyle = color; g.lineWidth = width; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); };
+  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+  // A pixel field to a canvas: v in -1..1, amber above zero, teal below (as the head).
+  function fieldImage(W, H, at, colours) {
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'), img = g.createImageData(W, H), px = img.data;
-    for (let s = 0; s < f.steps; s++) for (let b = 0; b < f.bands; b++) {
-      const v = Math.max(0, Math.min(1, 1 + f.data[s * f.bands + b] / floor));
-      const k = Math.round(Math.pow(v, 1.15) * 255) * 3;
-      const x = orient === 'fall' ? b : s, y = orient === 'fall' ? s : H - 1 - b, p = (y * W + x) * 4;
-      px[p] = map[k]; px[p + 1] = map[k + 1]; px[p + 2] = map[k + 2]; px[p + 3] = 255;
+    const [pos, neg, base] = colours || [[224, 138, 60], [127, 182, 179], [30, 22, 16]];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const v = at(x, y), p = (y * W + x) * 4;
+      if (v !== v) { px[p + 3] = 0; continue; }
+      const a = Math.min(1, Math.abs(v)), col = v > 0 ? pos : neg;
+      px[p] = base[0] + (col[0] - base[0]) * a; px[p + 1] = base[1] + (col[1] - base[1]) * a; px[p + 2] = base[2] + (col[2] - base[2]) * a; px[p + 3] = 255;
     }
     g.putImageData(img, 0, 0);
     return c;
   }
-  function blit(g, img, x, y, w, hh) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(img, x, y, w, hh); }
-  function playheadH(g, y, w) {
-    g.fillStyle = 'rgba(255,240,218,.9)'; g.fillRect(0, y, w, 1.5);
-    g.fillStyle = 'rgba(255,240,218,.12)'; g.fillRect(0, y - 4, w, 4);
-  }
-  function freqLabels(g, w, y) {
-    g.fillStyle = 'rgba(194,171,148,.75)'; g.font = '9px ui-monospace, Menlo, monospace';
-    for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), fx2x(f, w) + 2, y);
-  }
-  function lineThrough(g, pts, color, width, shadow) {
-    if (shadow) { g.strokeStyle = 'rgba(13,10,8,.75)'; g.lineWidth = width + 2.5; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
-    g.strokeStyle = color; g.lineWidth = width; g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke();
-  }
 
   // ---- drawing the open drawer -----------------------------------------------------------
-  const V = {};   // the selected drawer's renders and pictures, recomputed when its settings change
+  const V = {};   // the selected drawer's renders, recomputed when its settings change
   let edT = 0;
   function editorDirty() { clearTimeout(edT); edT = setTimeout(computeEditor, 40); }
   function computeEditor() {
     const d = S.sel, st = cur();
     if (st.gen === 'Empty') return;
-    const v = st.values;
     V.full = host.render(d, 1, 2, 8);
-    V.exc = host.render(d, 1, 0, 2);
-    V.res = host.render(d, 1, 1, 8);
     V.eqOut = host.render(d, 1, 3, 8);
-    // the click and the noise on their own (the drawing copy only)
-    host.draw.set(d, 'nz_level', 0); V.click = host.draw.render(d, 1, 0, 2); host.draw.set(d, 'nz_level', v.nz_level);
-    host.draw.set(d, 'clk_level', 0); host.draw.set(d, 'nz_level', Math.max(v.nz_level, 0.5));
-    V.noise = host.draw.render(d, 1, 0, 2);
-    host.draw.set(d, 'clk_level', v.clk_level); host.draw.set(d, 'nz_level', v.nz_level);
     V.env = host.envelope(d, 0, 400);
     V.nenv = host.envelope(d, 1, 400);
-    V.modes = host.modes(d);
-    V.excSpec = spectrum(V.exc.L, V.exc.sr, 220);
-    V.resSpec = spectrum(V.res.L, V.res.sr, 220);
+    V.modes = st.values.res_mode === 0 ? host.modes(d) : [];
     const freqs = new Float32Array(220); for (let i = 0; i < 220; i++) freqs[i] = FMIN * Math.pow(FMAX / FMIN, i / 219);
     V.eq = host.eq(d, freqs);
     let pkv = 0; for (const x of V.full.L) pkv = Math.max(pkv, Math.abs(x)); for (const x of V.full.R) pkv = Math.max(pkv, Math.abs(x));
     V.peak = pkv;
-    const sr = V.full.sr;
-    // the pictures
-    const times = envTimes();
-    V.clickT = Math.max(times[4] * 1.08, (V.click.L.length / sr) * 1000, 8);
-    V.clickImg = heatImage(heatField(V.click.L, sr, { t1: V.clickT / 1000, steps: 96, bands: 48, fmin: 60, fmax: 20000, N: 256 }), EMBER, 72, 'time');
-    V.noiseT = Math.max(0.03, Math.min(1.2, (v.nz_attack + v.nz_decay) / 1000 * 1.05));
-    V.noiseImg = heatImage(heatField(V.noise.L, sr, { t1: V.noiseT, steps: 96, bands: 36, fmin: 40, fmax: 20000, N: 512 }), LILAC, 54, 'time');
-    V.resT = Math.max(0.15, Math.min(1.6, V.res.L.length / sr));
-    V.resImg = heatImage(heatField(V.res.L, sr, { t1: V.resT, steps: 48, bands: 120, fmin: FMIN, fmax: FMAX, N: 2048 }), EMBER, 66, 'fall');
-    V.eqT = Math.max(0.15, Math.min(1.6, V.eqOut.L.length / sr));
-    V.eqImg = heatImage(heatField(V.eqOut.L, sr, { t1: V.eqT, steps: 48, bands: 120, fmin: FMIN, fmax: FMAX, N: 2048 }), EMBER, 66, 'fall');
-    V.hitT = Math.max(0.25, V.full.L.length / sr);
-    const mid = new Float32Array(V.full.L.length); for (let i = 0; i < mid.length; i++) mid[i] = 0.5 * (V.full.L[i] + V.full.R[i]);
-    V.hitImg = heatImage(heatField(mid, sr, { t1: V.hitT, steps: 180, bands: 64, fmin: 30, fmax: 20000, N: 1024 }), EMBER, 66, 'time');
-    // the level going into the effects, for Glue's picture
-    const n = 160, span = Math.min(V.eqOut.L.length, Math.round(1.2 * sr)), lv = new Float32Array(n);
-    for (let i = 0; i < n; i++) { let m = 0; for (let j = Math.floor(i / n * span); j < Math.floor((i + 1) / n * span); j++) m = Math.max(m, Math.abs(V.eqOut.L[j])); lv[i] = 20 * Math.log10(m + 1e-6); }
-    V.level = { db: lv, T: span / sr };
+    let pe = 0; for (const x of V.eqOut.L) pe = Math.max(pe, Math.abs(x));
+    V.eqPeak = pe;
+    V.f0 = V.modes[0] ? V.modes[0].freq : Math.max(30, st.values.clk_freq * semis(st.values.tune));
+    // each mode's shape as a small disc, and along the head's diameter (for the beater's view)
+    if (!headBasis) buildHeadBasis();
+    const mx = Math.max(1e-6, ...V.modes.map(m => m.amp));
+    V.rel = V.modes.map(m => m.amp / mx);
+    V.discs = V.modes.map((m, k) => {
+      const [mm, j] = MEMBRANE[k], D = 44;
+      let peak = 1e-6; const vals = new Float32Array(D * D);
+      for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+        const dx = (x + 0.5) / D * 2 - 1, dy = (y + 0.5) / D * 2 - 1, r = Math.hypot(dx, dy);
+        const v = r > 1 ? NaN : besselJ(mm, j * r) * Math.cos(mm * (Math.atan2(dy, dx) + 5 * Math.PI / 6));
+        vals[y * D + x] = v; if (v === v) peak = Math.max(peak, Math.abs(v));
+      }
+      const at = s => (x, y) => { const v = vals[y * D + x]; return v !== v ? NaN : s * Math.sign(v) * Math.pow(Math.abs(v) / peak, 0.7); };
+      return [fieldImage(D, D, at(1)), fieldImage(D, D, at(-1))];
+    });
+    V.cross = V.modes.map((m, k) => {
+      const [mm, j] = MEMBRANE[k], out = new Float32Array(97);
+      for (let i = 0; i < 97; i++) { const u = i / 48 - 1; out[i] = besselJ(mm, j * Math.abs(u)) * Math.cos(mm * (u < 0 ? 0 : Math.PI)); }
+      return out;
+    });
+    let crossMax = 1e-6;
+    for (let i = 0; i < 97; i++) { let s = 0; V.modes.forEach((m, k) => { s += m.amp * V.cross[k][i]; }); crossMax = Math.max(crossMax, Math.abs(s)); }
+    V.crossMax = crossMax;
+    // the level going into the effects, for Glue
+    const n = 160, sr = V.eqOut.sr, span = Math.min(V.eqOut.L.length, Math.round(1.2 * sr)), lv = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let m = 0; for (let q = Math.floor(i / n * span); q < Math.floor((i + 1) / n * span); q++) m = Math.max(m, Math.abs(V.eqOut.L[q])); lv[i] = 20 * Math.log10(m + 1e-6); }
+    V.level = { db: lv, T: Math.max(1e-3, span / sr) };
     drawEditor();
   }
   function drawEditor(now) {
     if (cur().gen === 'Empty' || !V.full) return;
     now = now || performance.now();
     const t = (now - hitAt[S.sel]) / 1000;
-    drawClick(t); drawNoise(t); drawResonator(t); drawHead(t); drawBars(t); drawEq(t); drawFx(t); drawHit(t);
+    drawBeater(t); drawClick(t); drawNoise(t); drawHead(t); drawModes(t); drawEq(t); drawFx(t); drawHit(t);
   }
 
+  // ---- exciter: the beater ----------------------------------------------------------------
+  // From the side: the beater comes down on the head and the head's cross-section ripples with
+  // the modes it really has. A pulse is a strike: the wider the pulse, the longer the contact,
+  // so the beater is softer (felt), bigger and squashes more. An oscillator wave drives the
+  // beater instead: it buzzes against the head, faster for a higher pitch, and FM shakes it.
+  function envAt(e, ms) { const i = Math.round(ms / Math.max(1e-6, e.ms) * (e.v.length - 1)); return i >= 0 && i < e.v.length ? e.v[i] : 0; }
+  function drawBeater(t) {
+    const c = $('#g-beater'); if (!c) return;
+    const { g, w, h: hh } = ctxFor(c);
+    const v = cur().values, pulse = v.clk_wave === 0, off = v.res_mode !== 0;
+    const ym = hh * 0.62, x0 = 10, x1 = w - 10, half = (x1 - x0) / 2, cx = (x0 + x1) / 2;
+    const us = -Math.min(0.9, v.res_strike), xs = cx + us * half;
+    const contactMs = 1000 / Math.max(20, v.clk_freq * semis(v.tune));
+    const soft = Math.min(1, Math.max(0, Math.log(contactMs / 0.08) / Math.log(60)));   // 0.08 ms: hard plastic; 5 ms: soft felt
+    const rb = 5 + 8 * soft;
+    // the strike over time
+    let force = 0, lift = 26;
+    const hitOn = t >= 0 && t < 5;
+    if (hitOn && pulse) {
+      const cv = 0.06 + 0.3 * soft;
+      if (t < cv) { force = Math.sin(Math.PI * t / cv); lift = 0; }
+      else lift = 26 * (1 - Math.exp(-(t - cv) / 0.12));
+    } else if (hitOn) {
+      const e = envAt(V.env, t / SLOW * 1000), pe = semis(v.clk_pitch * Math.exp(-5 * t / SLOW * 1000 / Math.max(1, v.clk_ptime)));
+      const fv = (2 + 5 * Math.min(1, Math.log(Math.max(20, v.clk_freq) / 20) / Math.log(400))) * Math.min(3, pe);
+      const jit = v.clk_fm * e * (mulberry(Math.floor(t * 60) + 3)() - 0.5) * 10;
+      const y = Math.sin(2 * Math.PI * fv * t);
+      force = e * Math.max(0, y);
+      lift = e > 0.02 ? 3 + (1 - y) * 8 * e + jit : 26 * (1 - Math.exp(-t * 3));
+    }
+    // the head's cross-section: the modes ringing, and the dent under the beater
+    const N = 97, pts = [];
+    for (let i = 0; i < N; i++) {
+      const u = i / 48 - 1;
+      let d = 0;
+      if (!off) V.modes.forEach((m, k) => { d += m.amp * ringOf(m, k, t) * V.cross[k][i]; });
+      d = d / V.crossMax * hh * 0.3;
+      d -= force * hh * 0.11 * Math.exp(-Math.pow((u - us) / (0.07 + 0.14 * soft), 2));
+      pts.push([cx + u * half, ym - d, d]);
+    }
+    // shell walls and the space inside the drum
+    const gr = g.createLinearGradient(0, ym, 0, hh);
+    gr.addColorStop(0, '#1d140d'); gr.addColorStop(1, '#0d0a08');
+    g.fillStyle = gr; g.fillRect(x0, ym, x1 - x0, hh - ym);
+    g.fillStyle = '#4a3626'; g.fillRect(x0 - 6, ym - 3, 6, hh - ym + 3); g.fillRect(x1, ym - 3, 6, hh - ym + 3);
+    // light under the moving head, as in the head picture
+    for (let i = 1; i < N; i++) {
+      const [xa, ya, da] = pts[i - 1], [xb, yb] = pts[i];
+      const a = Math.min(1, Math.abs(da) / (hh * 0.08));
+      g.fillStyle = da > 0 ? `rgba(224,138,60,${(0.55 * a).toFixed(3)})` : `rgba(127,182,179,${(0.55 * a).toFixed(3)})`;
+      g.beginPath(); g.moveTo(xa, ym); g.lineTo(xa, ya); g.lineTo(xb, yb); g.lineTo(xb, ym); g.fill();
+    }
+    lineThrough(g, pts.map(p => [p[0], p[1]]), off ? 'rgba(194,171,148,.5)' : '#f3e6d6', 2);
+    // the beater: shaft from a pivot up and to the right, ball at the strike point
+    const dent = force * hh * 0.11;
+    const by = ym - rb + dent * 0.7 - lift, bx = xs;
+    const px = Math.min(w - 6, bx + w * 0.42), py = 6;
+    g.strokeStyle = '#8a6440'; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(px, py); g.lineTo(bx, by); g.stroke();
+    g.fillStyle = '#5a4029'; g.beginPath(); g.arc(px, py, 3.5, 0, 7); g.fill();
+    const sq = force * soft * 0.35;
+    if (force > 0.05) { const glow = g.createRadialGradient(bx, ym, 0, bx, ym, rb * 2.4); glow.addColorStop(0, `rgba(235,154,79,${(0.6 * force).toFixed(3)})`); glow.addColorStop(1, 'rgba(235,154,79,0)'); g.fillStyle = glow; g.fillRect(bx - rb * 2.4, ym - rb * 2.4, rb * 4.8, rb * 4.8); }
+    const ball = g.createRadialGradient(bx - rb * 0.35, by - rb * 0.4, rb * 0.1, bx, by, rb * (1 + sq));
+    if (soft > 0.5) { ball.addColorStop(0, '#efe0c8'); ball.addColorStop(0.7, '#c9ad86'); ball.addColorStop(1, 'rgba(160,130,95,.85)'); }
+    else { ball.addColorStop(0, '#ffffff'); ball.addColorStop(0.35, '#f3e6d6'); ball.addColorStop(1, '#9a8670'); }
+    g.fillStyle = ball;
+    g.beginPath(); g.ellipse(bx, by, rb * (1 + sq), rb * (1 - sq * 0.8), 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '9px ui-monospace, Menlo, monospace';
+    g.fillText(pulse ? (soft > 0.55 ? 'felt' : soft > 0.25 ? 'wood' : 'plastic') + ' · ' + fmt('ms', contactMs) : 'driven · ' + fmt('Hz', v.clk_freq), 4, hh - 4);
+    if (off) { g.fillStyle = 'rgba(194,171,148,.85)'; g.fillText('no head', w - 46, hh - 4); }
+  }
+
+  // The click's envelope (the shape of the sketch's DAHDSR), with handles to drag.
   const env = { dragging: null, T: 0 };
   function envTimes() {
     const v = cur().values;
     const a = v.env_delay, b = a + v.env_attack, c = b + v.env_hold, d = c + v.env_decay, e = d + v.env_release;
     return [a, b, c, d, e];
   }
-  // The click: its spectrogram (the pitch drop and the FM sidebands show), the envelope over it.
   function drawClick(t) {
     const c = $('#g-click'); if (!c) return;
     const { g, w, h: hh } = ctxFor(c);
-    if (!env.dragging) env.T = V.clickT;
+    const times = envTimes();
+    if (!env.dragging) env.T = Math.max(times[4] * 1.08, 8);
     const X = ms => ms / env.T * w;
-    const top = 8, base = hh - 14;
-    blit(g, V.clickImg, 0, 0, X(V.clickT), hh);
-    const e = V.env.v, len = V.env.ms, pts = [];
-    for (let i = 0; i < e.length; i++) pts.push([X(i / (e.length - 1) * len), base - e[i] * (base - top)]);
-    lineThrough(g, pts, '#7fb6b3', 1.6, true);
-    const v = cur().values, times = envTimes();
-    const hy = [base, top, top, base - v.env_sustain * (base - top), base];
+    const top = 10, base = hh - 14;
+    const e = V.env.v, len = V.env.ms;
+    g.beginPath(); g.moveTo(0, base);
+    for (let i = 0; i < e.length; i++) g.lineTo(X(i / (e.length - 1) * len), base - e[i] * (base - top));
+    g.lineTo(X(len), base); g.closePath();
+    const fill = g.createLinearGradient(0, top, 0, base); fill.addColorStop(0, 'rgba(127,182,179,.45)'); fill.addColorStop(1, 'rgba(127,182,179,.05)');
+    g.fillStyle = fill; g.fill();
+    const pts = []; for (let i = 0; i < e.length; i++) pts.push([X(i / (e.length - 1) * len), base - e[i] * (base - top)]);
+    lineThrough(g, pts, '#7fb6b3', 1.8);
+    const v = cur().values, hy = [base, top, top, base - v.env_sustain * (base - top), base];
     g.fillStyle = '#f3e6d6'; g.strokeStyle = '#1a0f07'; g.lineWidth = 1.5;
-    times.forEach((ms, i) => { g.beginPath(); g.arc(X(ms), hy[i], 3.8, 0, 7); g.fill(); g.stroke(); });
+    times.forEach((ms, i) => { g.beginPath(); g.arc(X(ms), hy[i], 4, 0, 7); g.fill(); g.stroke(); });
     g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '9px ui-monospace, Menlo, monospace';
     g.fillText(fmt('ms', env.T), w - 46, hh - 3); g.fillText('0', 2, hh - 3);
-    if (t >= 0 && t * 1000 < env.T) { g.fillStyle = 'rgba(255,240,218,.9)'; g.fillRect(X(t * 1000), 0, 1.5, hh); }
+    const tm = t / SLOW * 1000;   // the playhead moves at the pictures' pace
+    if (t >= 0 && tm < env.T) { g.fillStyle = 'rgba(255,240,218,.9)'; g.fillRect(X(tm), 0, 1.5, hh); }
   }
   function clickGraphDrag(c) {
     const ids = ['env_delay', 'env_attack', 'env_hold', 'env_decay', 'env_release'];
     let i = -1, x0 = 0, v0 = 0, s0 = 0, y0 = 0;
     c.addEventListener('pointerdown', e => {
       const r = c.getBoundingClientRect(), x = e.clientX - r.left;
-      const times = envTimes(), y = e.clientY - r.top, top = 8, base = r.height - 14;
+      const times = envTimes(), y = e.clientY - r.top, top = 10, base = r.height - 14;
       const hy = [base, top, top, base - val('env_sustain') * (base - top), base];
       let best = 1e9;
       times.forEach((ms, k) => { const d = Math.hypot(ms / env.T * r.width - x, hy[k] - y); if (d < best - 0.5) { best = d; i = k; } });
@@ -534,133 +528,99 @@
       if (i < 0 || !env.dragging) return;
       const r = c.getBoundingClientRect();
       const p = P(ids[i]);
-      const dms = (e.clientX - x0) / r.width * env.T;
-      setParam(S.sel, ids[i], Math.min(p.max, Math.max(p.min, v0 + dms)));
-      if (i === 3) setParam(S.sel, 'env_sustain', Math.min(1, Math.max(0, s0 - (e.clientY - y0) / (r.height - 22))));
+      setParam(S.sel, ids[i], Math.min(p.max, Math.max(p.min, v0 + (e.clientX - x0) / r.width * env.T)));
+      if (i === 3) setParam(S.sel, 'env_sustain', Math.min(1, Math.max(0, s0 - (e.clientY - y0) / (r.height - 24))));
       refreshKnobs();
     });
     const up = () => { if (i >= 0) { env.dragging = false; i = -1; endChange(); editorDirty(); } };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   }
-  // The noise: its spectrogram in lilac (its colour, its grain, the glitch fragments).
+
+  // ---- exciter: the noise -----------------------------------------------------------------
+  // A field of grain whose texture is the noise's colour: white is fine and even, pink mixes
+  // every size, brown is big slow swells, crackle is sparse sparks, glitch is blocks and
+  // stripes. Tone softens it (highs gone), Low cut takes the big swells away. It flickers while
+  // the noise sounds, as bright as its envelope.
+  const NZ_W = 96, NZ_H = 24;
+  function valueNoise(rng, cell) {
+    const gw = Math.ceil(NZ_W / cell) + 2, gh = Math.ceil(NZ_H / cell) + 2, grid = new Float32Array(gw * gh);
+    for (let i = 0; i < grid.length; i++) grid[i] = rng() * 2 - 1;
+    const out = new Float32Array(NZ_W * NZ_H);
+    for (let y = 0; y < NZ_H; y++) for (let x = 0; x < NZ_W; x++) {
+      const fx = x / cell, fy = y / cell, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
+      const s = q => q * q * (3 - 2 * q), a = grid[iy * gw + ix], b = grid[iy * gw + ix + 1], c2 = grid[(iy + 1) * gw + ix], d = grid[(iy + 1) * gw + ix + 1];
+      out[y * NZ_W + x] = (a + (b - a) * s(u)) + ((c2 + (d - c2) * s(u)) - (a + (b - a) * s(u))) * s(v);
+    }
+    return out;
+  }
+  function blur(f, r) {
+    if (r <= 0) return f;
+    const out = new Float32Array(f.length);
+    for (let y = 0; y < NZ_H; y++) for (let x = 0; x < NZ_W; x++) {
+      let s = 0, n = 0;
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < NZ_W && yy < NZ_H) { s += f[yy * NZ_W + xx]; n++; } }
+      out[y * NZ_W + x] = s / n;
+    }
+    return out;
+  }
+  function noiseField(v, seed) {
+    const rng = mulberry(seed * 7919 + 13), type = v.nz_type;
+    let f = new Float32Array(NZ_W * NZ_H);
+    if (type === 0) for (let i = 0; i < f.length; i++) f[i] = rng() * 2 - 1;
+    else if (type === 1 || type === 2) {
+      const cells = type === 1 ? [1, 2, 4, 8, 16] : [3, 6, 12, 24];
+      for (const c of cells) { const o = c === 1 ? Float32Array.from(f, () => rng() * 2 - 1) : valueNoise(rng, c), wgt = type === 1 ? 0.55 : c / 24; for (let i = 0; i < f.length; i++) f[i] += o[i] * wgt; }
+    } else if (type === 3) {
+      const p = Math.min(0.3, Math.max(0.006, v.nz_rate / 1800));
+      for (let i = 0; i < f.length; i++) f[i] = rng() < p ? (rng() < 0.5 ? -1 : 1) * (0.6 + 0.4 * rng()) : (rng() - 0.5) * 0.06;
+    } else if (type === 4) {
+      for (let y = 0; y < NZ_H; y++) {
+        let x = 0;
+        while (x < NZ_W) {
+          const len = 2 + Math.floor(rng() * rng() * 30 * 60 / Math.max(8, v.nz_rate)), mode = Math.floor(rng() * 5), a = 0.35 + 0.65 * rng(), hold = rng() * 2 - 1;
+          for (let k = 0; k < len && x < NZ_W; k++, x++) {
+            f[y * NZ_W + x] = mode === 0 ? hold * a : mode === 1 ? 0 : mode === 2 ? ((k >> 1) & 1 ? a : -a) * 0.8 : mode === 3 ? Math.round((rng() * 2 - 1) * 2) / 2 * a : (rng() * 2 - 1) * a;
+          }
+        }
+        if (rng() < 0.35 && y > 0) for (let x2 = 0; x2 < NZ_W; x2++) f[y * NZ_W + x2] = f[(y - 1) * NZ_W + x2];   // rows repeat, as a stutter
+      }
+    }
+    // Tone: the highs go, so the grain softens. Low cut: the big swells go.
+    const tone = Math.min(1, Math.max(0, Math.log(v.nz_tone / 100) / Math.log(200)));
+    if (type !== 4) f = blur(f, Math.round((1 - tone) * 2.4));
+    const lc = Math.min(1, Math.max(0, Math.log(v.nz_hp / 20) / Math.log(250)));
+    if (lc > 0.05 && type !== 3) { const big = blur(f, 4); for (let i = 0; i < f.length; i++) f[i] -= big[i] * lc; }
+    let mx = 1e-6; for (const x of f) mx = Math.max(mx, Math.abs(x));
+    for (let i = 0; i < f.length; i++) f[i] /= mx;
+    return f;
+  }
   function drawNoise(t) {
     const c = $('#g-noise'); if (!c) return;
     const { g, w, h: hh } = ctxFor(c);
-    blit(g, V.noiseImg, 0, 0, w, hh);
-    const e = V.nenv.v, pts = [];
-    for (let i = 0; i < e.length; i++) pts.push([(i / (e.length - 1)) * (V.nenv.ms / 1000) / V.noiseT * w, hh - 3 - e[i] * (hh - 8)]);
-    lineThrough(g, pts, 'rgba(239,235,255,.85)', 1.2, true);
-    if (t >= 0 && t < V.noiseT) { g.fillStyle = 'rgba(239,235,255,.9)'; g.fillRect(t / V.noiseT * w, 0, 1.5, hh); }
-    if (cur().values.nz_level < 0.001) { g.fillStyle = 'rgba(239,235,255,.9)'; g.font = '10px Figtree, sans-serif'; g.fillText(cur().values.clk_fm > 0 ? 'level 0: FM only' : 'level 0: silent', 6, 12); }
-  }
-
-  // The resonator. Above: every mode as a resonance (its height its strength, its width its
-  // decay) with handles, over what the exciter feeds it (lilac). Below: the waterfall of what
-  // rings, each mode a streak as long as it sounds.
-  function resGeom(H) { const st = Math.round(H * 0.36); return { top: 6, bot: st - 4, wfTop: st, wfBot: H - 12 }; }
-  function modeDb(m) { return 20 * Math.log10(m.amp + 1e-6) + cur().values.res_level; }
-  function drawResonator(t) {
-    const c = $('#g-res'); if (!c) return;
-    const { g, w, h: hh } = ctxFor(c);
-    const v = cur().values, G = resGeom(hh);
-    const Y = db => G.top + (24 - Math.max(-48, Math.min(24, db))) / 72 * (G.bot - G.top);
-    // waterfall
-    blit(g, V.resImg, 0, G.wfTop, w, G.wfBot - G.wfTop);
-    g.fillStyle = 'rgba(13,10,8,.85)'; g.fillRect(0, G.wfBot, w, hh - G.wfBot);
-    freqLabels(g, w, hh - 2);
-    g.fillStyle = 'rgba(194,171,148,.8)'; g.font = '9px ui-monospace, Menlo, monospace';
-    g.fillText(fmt('ms', V.resT * 1000) + ' ↓', 4, G.wfBot - 4);
-    if (t >= 0 && t < V.resT) playheadH(g, G.wfTop + t / V.resT * (G.wfBot - G.wfTop), w);
-    // the modes above
-    g.strokeStyle = 'rgba(147,124,102,.14)'; g.lineWidth = 1;
-    for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = Math.round(fx2x(f, w)) + 0.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, G.bot); g.stroke(); }
-    const sp = V.excSpec; let mx = -200; for (const x of sp) mx = Math.max(mx, x);
-    lineThrough(g, Array.from(sp, (x, i) => [i / (sp.length - 1) * w, Y(x - mx + 6)]), 'rgba(155,140,242,.6)', 1);
-    if (v.res_mode === 2) {
-      g.fillStyle = 'rgba(194,171,148,.9)'; g.font = '12px Figtree, sans-serif';
-      g.fillText('Off: the exciter is the sound.', 10, 20);
+    const v = cur().values, smp = host.samples[S.sel];
+    const tm = t / SLOW * 1000, sounding = t >= 0 && tm < V.nenv.ms;
+    const e = sounding ? envAt(V.nenv, tm) : 0;
+    if (v.nz_type === 5) {   // a sample: its own waveform, lit as it plays
+      g.fillStyle = '#120c08'; g.fillRect(0, 0, w, hh);
+      if (!smp) { g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '11px Figtree, sans-serif'; g.fillText('No sound loaded', 8, hh / 2 + 4); return; }
+      const d = smp.data, start = Math.floor(v.nz_start * d.length), n = Math.min(d.length - start, Math.round(0.5 * smp.sr));
+      g.fillStyle = `rgba(155,140,242,${(0.45 + 0.55 * e).toFixed(3)})`;
+      for (let x = 0; x < w; x++) {
+        let lo = 0, hi = 0; for (let i = start + Math.floor(x / w * n); i < start + Math.floor((x + 1) / w * n); i++) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); }
+        g.fillRect(x, hh / 2 - hi * hh / 2, 1, Math.max(1, (hi - lo) * hh / 2));
+      }
+      if (sounding) { g.fillStyle = '#efebff'; g.fillRect(Math.min(w - 2, tm / 500 * w), 0, 1.5, hh); }
       return;
     }
-    const N = 240, sum = new Float32Array(N), modes = V.modes;
-    for (const m of modes) {
-      const q = Math.PI * m.freq * m.t60 / 6.9, a = Math.pow(10, modeDb(m) / 20);
-      for (let i = 0; i < N; i++) { const f = x2f(i / (N - 1) * w, w), r = f / m.freq - m.freq / f; sum[i] += a / Math.sqrt(1 + q * q * r * r); }
-    }
-    g.beginPath(); g.moveTo(0, G.bot);
-    for (let i = 0; i < N; i++) g.lineTo(i / (N - 1) * w, Y(20 * Math.log10(sum[i] + 1e-9)));
-    g.lineTo(w, G.bot); g.closePath(); g.fillStyle = 'rgba(127,182,179,.14)'; g.fill();
-    lineThrough(g, Array.from(sum, (s, i) => [i / (N - 1) * w, Y(20 * Math.log10(s + 1e-9))]), '#7fb6b3', 1.6);
-    const peaksMode = v.res_mode === 1, live = [];
-    for (let k = 0; k < 6; k++) if (v[`pk${k + 1}_gain`] > -35.9) live.push(k);
-    modes.forEach((m, i) => {
-      const x = fx2x(m.freq, w), y = Y(modeDb(m));
-      const glow = t >= 0 ? Math.exp(-6.9 * t / Math.max(0.01, m.t60)) : 0;
-      if (glow > 0.01) { g.fillStyle = `rgba(235,154,79,${(0.8 * glow).toFixed(3)})`; g.fillRect(x - 1.5, y, 3, G.bot - y); }
-      const k = peaksMode ? live[i] : -1;
-      g.beginPath(); g.arc(x, y, peaksMode ? 6.5 : 3.5, 0, 7);
-      g.fillStyle = peaksMode && k === S.selPeak ? '#e08a3c' : glow > 0.05 ? '#fff0da' : '#c27b3c';
-      g.fill();
-      if (peaksMode) { g.fillStyle = '#1a0f07'; g.font = 'bold 9px Figtree, sans-serif'; g.fillText(String(k + 1), x - 2.6, y + 3.2); }
-    });
-    if (peaksMode) for (let k = 0; k < 6; k++) if (!live.includes(k)) {
-      const x = fx2x(v[`pk${k + 1}_freq`], w);
-      g.strokeStyle = 'rgba(147,124,102,.8)'; g.lineWidth = 1; g.beginPath(); g.arc(x, G.bot - 6, 5.5, 0, 7); g.stroke();
-      g.fillStyle = 'rgba(147,124,102,.9)'; g.font = '9px Figtree, sans-serif'; g.fillText(String(k + 1), x - 2.6, G.bot - 3);
-    }
-  }
-  function resGraphDrag(c) {
-    let k = -1, x0 = 0, y0 = 0, f0 = 0, g0 = 0;
-    c.addEventListener('pointerdown', e => {
-      const v = cur().values, r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      const G = resGeom(r.height), Y = db => G.top + (24 - Math.max(-48, Math.min(24, db))) / 72 * (G.bot - G.top);
-      if (v.res_mode === 0) {   // membrane: drag the lowest mode to retune the head
-        const m = V.modes[0]; if (!m) return;
-        if (Math.abs(fx2x(m.freq, r.width) - x) > 16) return;
-        k = 99; x0 = e.clientX; f0 = v.res_pitch;
-      } else if (v.res_mode === 1) {
-        let best = 1e9;
-        for (let i = 0; i < 6; i++) {
-          const on = v[`pk${i + 1}_gain`] > -35.9;
-          const px = fx2x(v[`pk${i + 1}_freq`], r.width), py = on ? Y(v[`pk${i + 1}_gain`] + v.res_level) : G.bot - 6;
-          const d = Math.hypot(px - x, py - y);
-          if (d < best) { best = d; k = i; }
-        }
-        if (best > 16) { k = -1; return; }
-        S.selPeak = k; x0 = e.clientX; y0 = e.clientY; f0 = v[`pk${k + 1}_freq`];
-        g0 = v[`pk${k + 1}_gain`] > -35.9 ? v[`pk${k + 1}_gain`] : -20;
-        buildResonatorKnobs();
-      } else return;
-      c.setPointerCapture(e.pointerId); beginChange(); e.preventDefault();
-    });
-    c.addEventListener('pointermove', e => {
-      if (k < 0) return;
-      const r = c.getBoundingClientRect(), G = resGeom(r.height);
-      const f = Math.min(16000, Math.max(20, f0 * Math.pow(FMAX / FMIN, (e.clientX - x0) / r.width)));
-      if (k === 99) setParam(S.sel, 'res_pitch', Math.min(1000, f));
-      else {
-        setParam(S.sel, `pk${k + 1}_freq`, f);
-        setParam(S.sel, `pk${k + 1}_gain`, Math.min(24, Math.max(-35, g0 - (e.clientY - y0) / (G.bot - G.top) * 72)));
-      }
-      refreshKnobs();
-    });
-    const up = () => { if (k >= 0) { k = -1; endChange(); } };
-    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
-    c.addEventListener('wheel', e => {   // a peak's decay
-      const v = cur().values; if (v.res_mode !== 1) return;
-      e.preventDefault();
-      const id = `pk${S.selPeak + 1}_decay`, p = P(id);
-      change(() => setParam(S.sel, id, Math.min(p.max, Math.max(p.min, v[id] * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))));
-      refreshKnobs();
-    }, { passive: false });
-    c.addEventListener('dblclick', () => {   // a peak on or off
-      const v = cur().values; if (v.res_mode !== 1) return;
-      const id = `pk${S.selPeak + 1}_gain`;
-      change(() => setParam(S.sel, id, v[id] > -35.9 ? -36 : 0));
-      refreshKnobs();
-    });
+    const f = noiseField(v, sounding ? Math.floor(t * 24) + 2 : 1);
+    const bright = sounding ? 0.3 + 0.7 * e : 0.55;
+    const img = fieldImage(NZ_W, NZ_H, (x, y) => f[y * NZ_W + x] * bright, [[183, 170, 255], [70, 56, 140], [16, 12, 22]]);
+    g.imageSmoothingEnabled = v.nz_type === 1 || v.nz_type === 2;
+    g.drawImage(img, 0, 0, w, hh);
+    if (v.nz_level < 0.001) { g.fillStyle = 'rgba(239,235,255,.95)'; g.font = '10px Figtree, sans-serif'; g.fillText(v.clk_fm > 0 ? 'level 0: FM only' : 'level 0: silent', 6, 12); }
   }
 
-  // The drum head from above: the modes' shapes, ringing after a hit (slowed down to be seen).
+  // ---- resonator: the head and its modes --------------------------------------------------
   function drawHead(t) {
     const c = $('#g-head'); if (!c) return;
     const { g, w, h: hh } = ctxFor(c);
@@ -669,16 +629,12 @@
     const size = Math.min(w, hh), ox = (w - size) / 2, oy = (hh - size) / 2;
     const img = g.createImageData(HEAD, HEAD), px = img.data;
     const count = Math.min(V.modes.length, 12);
-    const ringing = t >= 0 && t < 4;
-    // each mode rings slowed down about fourfold, over a faint picture of the modes at rest
     const field = new Float32Array(HEAD * HEAD), still = new Float32Array(HEAD * HEAD);
     for (let k = 0; k < count; k++) {
-      const m = V.modes[k], ratio = MEMBRANE[k][1] / MEMBRANE[0][1], b = headBasis[k];
-      const ring = ringing ? Math.exp(-6.9 * t / Math.max(0.05, m.t60 * 4)) * Math.cos(2 * Math.PI * 1.4 * ratio * t) : 0;
+      const m = V.modes[k], b = headBasis[k], ring = ringOf(m, k, t);
       for (let i = 0; i < field.length; i++) { still[i] += m.amp * b[i]; field[i] += m.amp * b[i] * ring; }
     }
-    // full contrast in every frame; how strongly it still rings sets the brightness
-    const energy = ringing && V.modes[0] ? Math.exp(-6.9 * t / Math.max(0.05, V.modes[0].t60 * 4)) : 0;
+    const energy = t >= 0 && t < 5 && V.modes[0] ? Math.exp(-6.9 * t / Math.max(0.05, V.modes[0].t60 * SLOW)) : 0;
     let mx = 1e-6;
     for (let i = 0; i < field.length; i++) { const f = field[i] + 0.15 * still[i]; if (f === f) mx = Math.max(mx, Math.abs(f)); }
     const bright = 0.4 + 0.6 * energy;
@@ -712,76 +668,70 @@
     const up = () => { if (on) { on = false; endChange(); play(S.sel, 0.9); } };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   }
-
-  // Peaks as a set of tuned bars, seen from above, as on a glockenspiel: a free bar's pitch goes
-  // as one over its length squared, so lower peaks are longer bars. Each bar is held at its two
-  // nodes (22.4% in from each end) and glows as it rings.
-  function drawBars(t) {
-    const c = $('#g-bars'); if (!c) return;
+  // Each mode on its own: its shape, lit as strongly as the strike excites it, ringing for its
+  // own decay (Damping makes the higher ones fall silent first).
+  function drawDisc(g, k, x, y, size, t, gain) {
+    const m = V.modes[k], ring = ringOf(m, k, t), rel = V.rel[k] * (gain == null ? 1 : gain);
+    const restA = 0.18 + 0.4 * Math.min(1, rel), live = Math.min(1, Math.abs(ring) * Math.min(1, rel) * 1.3);
+    g.imageSmoothingEnabled = true;
+    g.globalAlpha = restA; g.drawImage(V.discs[k][0], x, y, size, size);
+    if (live > 0.01) { g.globalAlpha = live; g.drawImage(V.discs[k][ring >= 0 ? 0 : 1], x, y, size, size); }
+    g.globalAlpha = 1;
+    g.strokeStyle = live > 0.15 ? '#c27b3c' : '#4a3626'; g.lineWidth = 1.5;
+    g.beginPath(); g.arc(x + size / 2, y + size / 2, size / 2, 0, 7); g.stroke();
+  }
+  function drawModes(t) {
+    const c = $('#g-modes'); if (!c) return;
     const { g, w, h: hh } = ctxFor(c);
-    const v = cur().values, live = [];
-    for (let k = 0; k < 6; k++) if (v[`pk${k + 1}_gain`] > -35.9) live.push(k);
-    if (!live.length) { g.fillStyle = 'rgba(194,171,148,.8)'; g.font = '11px Figtree, sans-serif'; g.fillText('All peaks are off', 8, 18); return; }
-    const fmin = Math.min(...live.map(k => v[`pk${k + 1}_freq`]));
-    const gap = 6, bw = Math.min(26, (w - gap * (live.length + 1)) / live.length), x0 = (w - (bw * live.length + gap * (live.length - 1))) / 2;
-    live.forEach((k, i) => {
-      const f = v[`pk${k + 1}_freq`] * semis(v.tune), len = Math.sqrt(fmin / f) * (hh - 26), x = x0 + i * (bw + gap), y = (hh - 14 - len) / 2;
-      const t60 = v[`pk${k + 1}_decay`] / 1000;
-      const ringA = t >= 0 && t < 5 ? Math.exp(-6.9 * t / Math.max(0.05, t60 * 2)) * Math.abs(Math.cos(2 * Math.PI * 1.3 * Math.sqrt(f / fmin) * t)) : 0;
-      const rest = Math.min(1, Math.pow(10, (v[`pk${k + 1}_gain`] + 36) / 20) / 30) * 0.4;
-      const a = Math.max(rest, ringA);
-      const kk = Math.round(Math.pow(Math.min(1, 0.25 + 0.75 * a), 1.1) * 255) * 3;
-      g.fillStyle = `rgb(${EMBER[kk]},${EMBER[kk + 1]},${EMBER[kk + 2]})`;
-      g.fillRect(x, y, bw, len);
-      g.strokeStyle = k === S.selPeak ? '#e08a3c' : '#4a3626'; g.lineWidth = k === S.selPeak ? 2 : 1; g.strokeRect(x + 0.5, y + 0.5, bw - 1, len - 1);
-      g.fillStyle = '#1a0f07';
-      for (const p of [0.224, 0.776]) { g.beginPath(); g.arc(x + bw / 2, y + p * len, 2.2, 0, 7); g.fill(); }
-      g.fillStyle = 'rgba(194,171,148,.9)'; g.font = '9px Figtree, sans-serif'; g.textAlign = 'center';
-      g.fillText(String(k + 1), x + bw / 2, hh - 3); g.textAlign = 'left';
-    });
-  }
-  function barsClick(c) {
-    c.addEventListener('pointerdown', e => {
-      const v = cur().values, live = [];
-      for (let k = 0; k < 6; k++) if (v[`pk${k + 1}_gain`] > -35.9) live.push(k);
-      if (!live.length) return;
-      const r = c.getBoundingClientRect(), gap = 6, bw = Math.min(26, (r.width - gap * (live.length + 1)) / live.length);
-      const x0 = (r.width - (bw * live.length + gap * (live.length - 1))) / 2;
-      const i = Math.floor((e.clientX - r.left - x0 + gap / 2) / (bw + gap));
-      if (i < 0 || i >= live.length) return;
-      S.selPeak = live[i]; buildResonatorKnobs(); drawEditor(); play(S.sel, 0.9);
-    });
+    const n = V.modes.length; if (!n) return;
+    let cols = 1, size = 0;   // as many columns as make the discs largest
+    for (let c2 = 1; c2 <= Math.min(4, n); c2++) { const s2 = Math.min(w / c2 - 8, hh / Math.ceil(n / c2) - 16); if (s2 > size) { size = s2; cols = c2; } }
+    const rows = Math.ceil(n / cols), cw = w / cols, ch = hh / rows;
+    for (let k = 0; k < n; k++) {
+      const col = k % cols, row = Math.floor(k / cols), x = col * cw + (cw - size) / 2, y = row * ch + (ch - size - 12) / 2;
+      drawDisc(g, k, x, y, size, t);
+      g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '9px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+      g.fillText(Math.round(V.modes[k].freq) + ' Hz', col * cw + cw / 2, y + size + 11); g.textAlign = 'left';
+    }
   }
 
-  // EQ. Above: the curve and its handles over the resonator's spectrum. Below: the waterfall
-  // after the EQ, so a cut or a boost shows as it sounds.
+  // ---- EQ: the curve, with the head's modes sitting on it -----------------------------------
+  // Each mode's disc sits where the EQ curve is at its frequency, brighter where the EQ lifts
+  // it and darker where it cuts, so you see which parts of the drum each band changes.
   const EQ_BANDS = [
     { f: 'eq_hp', label: 'HP' }, { f: 'eq_ls_freq', g: 'eq_ls_gain', label: 'L' }, { f: 'eq_pk_freq', g: 'eq_pk_gain', q: 'eq_pk_q', label: 'M' },
     { f: 'eq_hs_freq', g: 'eq_hs_gain', label: 'H' }, { f: 'eq_lp', label: 'LP' },
   ];
-  function eqGeom(H) { const st = Math.round(H * 0.5); return { top: 8, bot: st - 6, wfTop: st, wfBot: H - 12 }; }
+  function eqGeom(H) { return { top: 12, bot: H - 18 }; }
   function eqY(db, top, bot) { return top + (24 - Math.max(-24, Math.min(24, db))) / 48 * (bot - top); }
+  function eqAt(f) { const i = Math.log(f / FMIN) / Math.log(FMAX / FMIN) * (V.eq.length - 1); const a = Math.max(0, Math.min(V.eq.length - 1, Math.floor(i))), b = Math.min(V.eq.length - 1, a + 1), u = i - a; return V.eq[a] * (1 - u) + V.eq[b] * u; }
   function drawEq(t) {
     const c = $('#g-eq'); if (!c) return;
     const { g, w, h: hh } = ctxFor(c);
     const G = eqGeom(hh), v = cur().values;
-    blit(g, V.eqImg, 0, G.wfTop, w, G.wfBot - G.wfTop);
-    g.fillStyle = 'rgba(13,10,8,.85)'; g.fillRect(0, G.wfBot, w, hh - G.wfBot);
-    freqLabels(g, w, hh - 2);
-    if (t >= 0 && t < V.eqT) playheadH(g, G.wfTop + t / V.eqT * (G.wfBot - G.wfTop), w);
     g.strokeStyle = 'rgba(147,124,102,.14)'; g.lineWidth = 1;
-    for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = Math.round(fx2x(f, w)) + 0.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, G.bot + 4); g.stroke(); }
-    g.strokeStyle = 'rgba(147,124,102,.4)'; g.beginPath(); g.moveTo(0, eqY(0, G.top, G.bot) + 0.5); g.lineTo(w, eqY(0, G.top, G.bot) + 0.5); g.stroke();
-    const sp = V.resSpec; let mx = -200; for (const x of sp) mx = Math.max(mx, x);
-    g.beginPath(); g.moveTo(0, G.bot + 4);
-    for (let i = 0; i < sp.length; i++) g.lineTo(i / (sp.length - 1) * w, G.top + (6 - Math.max(-60, sp[i] - mx)) / 66 * (G.bot + 4 - G.top));
-    g.lineTo(w, G.bot + 4); g.closePath(); g.fillStyle = 'rgba(165,83,31,.28)'; g.fill();
-    lineThrough(g, Array.from(V.eq, (db, i) => [i / (V.eq.length - 1) * w, eqY(db, G.top, G.bot)]), '#eb9a4f', 1.8);
+    g.fillStyle = 'rgba(194,171,148,.75)'; g.font = '9px ui-monospace, Menlo, monospace';
+    for (const f of [50, 100, 200, 500, 1000, 2000, 5000, 10000]) { const x = Math.round(fx2x(f, w)) + 0.5; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, G.bot); g.stroke(); g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), x + 2, hh - 4); }
+    const zero = eqY(0, G.top, G.bot);
+    g.strokeStyle = 'rgba(147,124,102,.45)'; g.beginPath(); g.moveTo(0, zero + 0.5); g.lineTo(w, zero + 0.5); g.stroke();
+    const pts = Array.from(V.eq, (db, i) => [i / (V.eq.length - 1) * w, eqY(db, G.top, G.bot)]);
+    g.beginPath(); g.moveTo(0, zero); pts.forEach(([x, y]) => g.lineTo(x, y)); g.lineTo(w, zero); g.closePath();
+    g.fillStyle = 'rgba(224,138,60,.16)'; g.fill();
+    lineThrough(g, pts, '#eb9a4f', 2);
+    // the modes on the curve
+    // the modes, each on a stem from the curve, staggered so neighbours don't cover each other
+    V.modes.forEach((m, k) => {
+      if (m.freq > FMAX) return;
+      const db = eqAt(m.freq), gain = Math.pow(10, db / 20), size = 9 + 9 * Math.min(1, V.rel[k] * gain);
+      const x = fx2x(m.freq, w), y = eqY(db, G.top, G.bot), up = 16 + (k % 4) * 15, yy = Math.max(G.top + size / 2, y - up);
+      g.strokeStyle = 'rgba(194,171,148,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x, yy + size / 2); g.stroke();
+      drawDisc(g, k, x - size / 2, yy - size / 2, size, t, gain);
+    });
     for (const b of EQ_BANDS) {
-      const x = Math.min(w - 7, Math.max(7, fx2x(v[b.f], w))), y = b.g ? eqY(v[b.g], G.top, G.bot) : eqY(0, G.top, G.bot);
+      const x = Math.min(w - 8, Math.max(8, fx2x(v[b.f], w))), y = b.g ? eqY(v[b.g], G.top, G.bot) : zero;
       const off = (b.f === 'eq_hp' && v.eq_hp <= 20.5) || (b.f === 'eq_lp' && v.eq_lp >= 19900);
       g.fillStyle = off ? 'rgba(147,124,102,.6)' : '#f3e6d6'; g.strokeStyle = '#e08a3c'; g.lineWidth = 1.5;
-      g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); if (!off) g.stroke();
+      g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill(); if (!off) g.stroke();
       g.fillStyle = '#1a0f07'; g.font = 'bold 8px Figtree, sans-serif'; g.textAlign = 'center';
       g.fillText(b.label, x, y + 3); g.textAlign = 'left';
     }
@@ -792,7 +742,7 @@
       const v = cur().values, r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, G = eqGeom(r.height);
       let best = 1e9;
       for (const band of EQ_BANDS) {
-        const px = Math.min(r.width - 7, Math.max(7, fx2x(v[band.f], r.width))), py = band.g ? eqY(v[band.g], G.top, G.bot) : eqY(0, G.top, G.bot);
+        const px = Math.min(r.width - 8, Math.max(8, fx2x(v[band.f], r.width))), py = band.g ? eqY(v[band.g], G.top, G.bot) : eqY(0, G.top, G.bot);
         const d = Math.hypot(px - x, py - y); if (d < best) { best = d; b = band; }
       }
       if (best > 16) { b = null; return; }
@@ -816,8 +766,9 @@
     }, { passive: false });
   }
 
-  // The effects, each as the physical thing it imitates. They show the sound coming out of the
-  // EQ (an effect later in the chain also hears the ones before it).
+  // ---- effects, each as the thing it imitates ------------------------------------------------
+  // They show the sound coming out of the EQ (an effect later in the chain also hears the ones
+  // before it).
   function fxValues(s) {
     const v = cur().values, kind = v[`fx${s + 1}_kind`], def = T.fx[kind];
     return { kind, name: def.id, k: def.knobs.map((k, j) => denorm(k, v[`fx${s + 1}_${FX_LETTERS[j]}`])) };
@@ -835,139 +786,157 @@
       const c = document.getElementById('g-fx' + s); if (!c) continue;
       const { g, w, h: hh } = ctxFor(c);
       const f = fxValues(s), k = f.k;
-      if (f.name === 'saturate' || f.name === 'drive') drawShaper(g, w, hh, satFn(f.name, k), t);
-      else if (f.name === 'glue') drawGlue(g, w, hh, k, t, s);
+      if (f.name === 'saturate' || f.name === 'drive') drawRibbon(g, w, hh, satFn(f.name, k), t);
+      else if (f.name === 'glue') drawPress(g, w, hh, k, t, s);
       else if (f.name === 'punch') drawCone(g, w, hh, k, t);
       else if (f.name === 'room') drawRoom(g, w, hh, k, t);
     }
   }
-  // A shaping curve; while the hit plays, the last few milliseconds of the signal trace it, so
-  // you see how far into the bend the sound goes.
-  function drawShaper(g, w, hh, fn, t) {
-    const X = x => (x + 1.25) / 2.5 * w, Y = y => hh / 2 - y / 1.25 * (hh / 2 - 3);
-    g.strokeStyle = 'rgba(147,124,102,.25)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(0, hh / 2 + 0.5); g.lineTo(w, hh / 2 + 0.5); g.moveTo(w / 2 + 0.5, 0); g.lineTo(w / 2 + 0.5, hh); g.stroke();
-    const pts = []; for (let i = 0; i <= 80; i++) { const x = -1.25 + 2.5 * i / 80; pts.push([X(x), Y(Math.max(-1.25, Math.min(1.25, fn(x))))]); }
-    lineThrough(g, pts, '#7fb6b3', 1.5);
-    const sig = V.eqOut.L, sr = V.eqOut.sr, i1 = Math.floor(t * sr);
-    if (t >= 0 && i1 < sig.length) {
-      const i0 = Math.max(0, i1 - Math.round(0.02 * sr));
-      for (let i = i0; i < i1; i += 2) {
-        const x = Math.max(-1.25, Math.min(1.25, sig[i])), a = (i - i0) / (i1 - i0 + 1);
-        g.fillStyle = `rgba(235,154,79,${(0.15 + 0.7 * a).toFixed(3)})`;
-        g.fillRect(X(x) - 1.5, Y(Math.max(-1.25, Math.min(1.25, fn(x)))) - 1.5, 3, 3);
-      }
-      const x = Math.max(-1.25, Math.min(1.25, sig[i1]));
-      g.fillStyle = '#fff0da'; g.beginPath(); g.arc(X(x), Y(Math.max(-1.25, Math.min(1.25, fn(x)))), 3.5, 0, 7); g.fill();
+  // Saturate and Drive: the wave as a ribbon pressed between two rails. Where the curve squashes
+  // it, it flattens and runs hot; the dashed line is where it would have gone.
+  function drawRibbon(g, w, hh, fn, t) {
+    const mid = hh / 2, A = hh / 2 - 9;
+    for (const y of [mid - A - 4, mid + A]) { const gr = g.createLinearGradient(0, y, 0, y + 4); gr.addColorStop(0, '#6b5340'); gr.addColorStop(1, '#2a1c12'); g.fillStyle = gr; g.fillRect(0, y, w, 4); }
+    const slope = (fn(1e-3) - fn(-1e-3)) / 2e-3 || 1;
+    const sig = V.eqOut.L, sr = V.eqOut.sr, span = 2.5 / V.f0;
+    const playing = t >= 0 && t / SLOW < sig.length / sr;
+    const at = x => {
+      if (playing) { const i = Math.floor((t / SLOW - span * (1 - x / w)) * sr); return i >= 0 && i < sig.length ? sig[i] : 0; }
+      return V.eqPeak * Math.sin(2 * Math.PI * 2.5 * x / w);
+    };
+    const ghost = [], ribbon = [];
+    for (let x = 0; x <= w; x += 2) {
+      const i = at(x), o = fn(i), lin = slope * i;
+      ghost.push([x, mid - Math.max(-1.3, Math.min(1.3, lin)) * A]);
+      ribbon.push([x, mid - Math.max(-1.05, Math.min(1.05, o)) * A, Math.min(1, Math.max(0, (Math.abs(lin) - Math.abs(o)) / Math.max(Math.abs(lin), 0.02)) * 1.6)]);
+    }
+    g.setLineDash([3, 3]); lineThrough(g, ghost, 'rgba(127,182,179,.5)', 1); g.setLineDash([]);
+    g.lineWidth = 3.5; g.lineCap = 'round';
+    for (let i = 1; i < ribbon.length; i++) {
+      const q = Math.round(Math.min(1, 0.3 + ribbon[i][2]) * 255) * 3;
+      g.strokeStyle = `rgb(${EMBER[q]},${EMBER[q + 1]},${EMBER[q + 2]})`;
+      g.beginPath(); g.moveTo(ribbon[i - 1][0], ribbon[i - 1][1]); g.lineTo(ribbon[i][0], ribbon[i][1]); g.stroke();
     }
   }
-  // Glue: the level going in over time, the threshold, and what is pressed down (amber).
-  function drawGlue(g, w, hh, k, t, s) {
+  // Glue: a press on a spring. The column is the level going in; when it rises past the
+  // threshold the plate comes down on it, as far as the ratio says, and the squeezed part glows.
+  function drawPress(g, w, hh, k, t, s) {
     const thr = k[0], ratio = k[1], L = V.level, n = L.db.length;
-    const Y = db => 3 + (0 - Math.max(-48, Math.min(0, db))) / 48 * (hh - 6);
-    const ty = Y(thr);
-    for (let i = 0; i < n; i++) {
-      const x = i / n * w, bw = w / n + 0.5, db = L.db[i];
-      g.fillStyle = 'rgba(127,182,179,.35)'; g.fillRect(x, Y(db), bw, hh - Y(db));
-      if (db > thr) {
-        const out = thr + (db - thr) / ratio;
-        g.fillStyle = 'rgba(235,154,79,.85)'; g.fillRect(x, Y(db), bw, Y(out) - Y(db));
-      }
+    const Y = db => 4 + (0 - Math.max(-48, Math.min(0, db))) / 48 * (hh - 8);
+    const playing = t >= 0 && t / SLOW < L.T;
+    let db = playing ? L.db[Math.min(n - 1, Math.floor(t / SLOW / L.T * n))] : Math.max(...L.db);
+    const out = db > thr ? thr + (db - thr) / ratio : db;
+    const cx = w * 0.42, cw = Math.min(46, w * 0.3);
+    g.fillStyle = '#120c08'; g.fillRect(cx - cw / 2 - 3, 2, cw + 6, hh - 4);
+    const col = g.createLinearGradient(0, Y(out), 0, hh);
+    col.addColorStop(0, '#7fb6b3'); col.addColorStop(1, '#1f3a39');
+    g.fillStyle = col; g.fillRect(cx - cw / 2, Y(out), cw, hh - 4 - Y(out));
+    if (db > out) {   // the part pressed down, squeezed into the plate
+      const hot = Math.min(1, (out - db) / -12 + 0.3);
+      g.fillStyle = `rgba(235,154,79,${(0.35 + 0.5 * hot).toFixed(3)})`;
+      const yy = Y(out), hgt = Math.max(2, (Y(out) - Y(db)) / ratio);
+      for (let i = 0; i < 4; i++) g.fillRect(cx - cw / 2, yy + i * hgt / 4, cw, Math.max(1, hgt / 8));
     }
-    g.strokeStyle = 'rgba(255,240,218,.75)'; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, ty + 0.5); g.lineTo(w, ty + 0.5); g.stroke(); g.setLineDash([]);
-    if (t >= 0 && t < L.T) { g.fillStyle = '#fff0da'; g.fillRect(t / L.T * w, 0, 1.5, hh); }
-    const r = Math.min(24, gr[S.sel * 4 + s] || 0);
-    g.fillStyle = '#e08a3c'; g.fillRect(w - 6, 2, 4, r / 24 * (hh - 4));
+    const py = Math.min(Y(out), Y(thr));
+    // spring from the top to the plate
+    g.strokeStyle = '#a58a6a'; g.lineWidth = 1.5; g.beginPath();
+    const coils = 7, top = 3, bot = py - 4;
+    g.moveTo(cx, top);
+    for (let i = 0; i <= coils * 2; i++) g.lineTo(cx + (i % 2 ? 1 : -1) * cw * 0.28, top + (bot - top) * (i + 0.5) / (coils * 2 + 1));
+    g.lineTo(cx, bot); g.stroke();
+    const plate = g.createLinearGradient(0, py - 5, 0, py);
+    plate.addColorStop(0, '#d8c3a5'); plate.addColorStop(1, '#6b5340');
+    g.fillStyle = plate; g.fillRect(cx - cw / 2 - 6, py - 5, cw + 12, 5);
+    g.strokeStyle = 'rgba(255,240,218,.7)'; g.setLineDash([2, 2]); g.beginPath(); g.moveTo(cx - cw / 2 - 12, Y(thr) + 0.5); g.lineTo(cx + cw / 2 + 12, Y(thr) + 0.5); g.stroke(); g.setLineDash([]);
+    g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '9px ui-monospace, Menlo, monospace';
+    g.fillText(Math.round(thr) + ' dB', cx + cw / 2 + 10, Y(thr) - 2);
+    const r = Math.min(24, Math.max(gr[S.sel * 4 + s] || 0, db - out));
+    g.fillText('−' + r.toFixed(1), w - 30, hh - 4);
+    g.fillStyle = '#e08a3c'; g.fillRect(w - 6, 3, 4, r / 24 * (hh - 6));
   }
-  // Punch: a speaker cone from above. Boom rings it at its frequency (slowed), Transients flash
-  // the attack, Crunch throws sparks off the edge.
+  // Punch: a speaker cone from above. Boom rings it at its frequency, Transients flash the
+  // attack, Crunch throws sparks off the edge.
   function drawCone(g, w, hh, k, t) {
     const R = Math.min(w, hh) / 2 - 3, cx = w / 2, cy = hh / 2;
-    const ringing = t >= 0 && t < 3;
-    const dec = k[3] / 1000;
-    const move = ringing ? Math.sin(2 * Math.PI * (k[2] / 22) * t) * Math.exp(-6.9 * t / Math.max(0.05, dec * 3)) * (0.25 + 0.75 * k[1]) : 0;
-    const flash = ringing ? Math.max(0, k[4]) * Math.exp(-t * 14) : 0;
-    const grad = g.createRadialGradient(cx, cy, R * 0.15, cx, cy, R);
-    const a = Math.min(1, Math.abs(move) + flash);
-    const col = move >= 0 ? [224, 138, 60] : [127, 182, 179];
-    const mix = (c0, c1, u) => c0.map((v, i) => Math.round(v + (c1[i] - v) * u));
-    grad.addColorStop(0, `rgb(${mix([46, 33, 24], col, a).join(',')})`);
-    grad.addColorStop(1, `rgb(${mix([26, 19, 13], col, a * 0.35).join(',')})`);
-    g.fillStyle = '#120c08'; g.beginPath(); g.arc(cx, cy, R + 2, 0, 7); g.fill();
-    g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, R * (1 + 0.04 * move), 0, 7); g.fill();
+    const ringing = t >= 0 && t < 4, dec = k[3] / 1000;
+    const move = ringing ? Math.sin(2 * Math.PI * (k[2] / 22) * t) * Math.exp(-6.9 * t / Math.max(0.05, dec * SLOW)) * (0.25 + 0.75 * k[1]) : 0;
+    const flash = ringing ? Math.max(0, k[4]) * Math.exp(-t * 10) : 0;
+    const img = fieldImage(48, 48, (x, y) => {
+      const dx = (x + 0.5) / 24 - 1, dy = (y + 0.5) / 24 - 1, r = Math.hypot(dx, dy);
+      if (r > 1) return NaN;
+      const rib = 0.06 * Math.cos(Math.atan2(dy, dx) * 16) * r;
+      if (r > 0.86) return 0.12 + 0.1 * Math.cos(r * 60) + move * 0.4;            // the surround
+      return (move * (1 - r * 0.6) + flash * (1 - r)) + rib + 0.1 * (1 - r);      // the cone, lit from the centre
+    });
+    g.imageSmoothingEnabled = true;
+    g.drawImage(img, cx - R, cy - R, 2 * R, 2 * R);
     g.strokeStyle = '#5a4029'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
-    g.fillStyle = `rgb(${mix([60, 44, 32], [255, 240, 218], Math.min(1, flash + a * 0.5)).join(',')})`;
-    g.beginPath(); g.arc(cx, cy, R * 0.28, 0, 7); g.fill();
-    if (ringing && k[0] > 0.01 && t < 0.4) {
-      const n = Math.round(k[0] * 26), rng = mulberry(Math.floor(t * 30) + 7);
-      g.fillStyle = `rgba(255,240,218,${(0.9 * Math.exp(-t * 6)).toFixed(3)})`;
-      for (let i = 0; i < n; i++) { const an = rng() * 6.283, rr = R * (0.85 + rng() * 0.35); g.fillRect(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr, 1.6, 1.6); }
+    const cap = g.createRadialGradient(cx - R * 0.08, cy - R * 0.08, 1, cx, cy, R * 0.26);
+    cap.addColorStop(0, flash > 0.1 ? '#fff0da' : '#7a5c42'); cap.addColorStop(1, '#2a1c12');
+    g.fillStyle = cap; g.beginPath(); g.arc(cx, cy, R * 0.26, 0, 7); g.fill();
+    if (ringing && k[0] > 0.01 && t < 0.6) {
+      const n = Math.round(k[0] * 30), rng = mulberry(Math.floor(t * 30) + 7);
+      g.fillStyle = `rgba(255,240,218,${(0.9 * Math.exp(-t * 5)).toFixed(3)})`;
+      for (let i = 0; i < n; i++) { const an = rng() * 6.283, rr = R * (0.9 + rng() * 0.3); g.fillRect(cx + Math.cos(an) * rr, cy + Math.sin(an) * rr, 1.8, 1.8); }
     }
     g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '9px ui-monospace, Menlo, monospace';
     g.fillText(fmt('Hz', k[2]), 3, hh - 3);
   }
-  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
-  // Room: the room from above, its size from Size. The sound and its mirror images in the walls
-  // (the first and second reflections) send out wavefronts after a hit; Decay sets how long they
-  // last and Damping how quickly they dull. The listener's two ears are Width apart.
+  // Room: the room from above, sized by Size. The sound and its images in the walls (the first
+  // and second reflections) send out real wavefronts that meet and interfere; Decay sets how
+  // long they last, Damping how soft and dull they get. The two ears are Width apart.
   function drawRoom(g, w, hh, k, t) {
     const size = k[0], t60 = k[1], damp = k[2], pre = k[3] / 1000, width = k[4];
-    const rw = w * (0.45 + 0.5 * size), rh = hh * (0.5 + 0.45 * size), ox = (w - rw) / 2, oy = (hh - rh) / 2;
-    g.fillStyle = '#120c08'; g.fillRect(ox, oy, rw, rh);
-    const sx = 0.3 * rw, sy = 0.58 * rh, lx = 0.72 * rw, ly = 0.42 * rh;
+    const rw = w * (0.5 + 0.48 * size), rh = hh * (0.55 + 0.42 * size), ox = (w - rw) / 2, oy = (hh - rh) / 2;
+    const sx = 0.3 * rw, sy = 0.6 * rh, lx = 0.72 * rw, ly = 0.4 * rh;
     const srcs = [];
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      const x = i === 0 ? sx : i < 0 ? -sx : 2 * rw - sx, y = j === 0 ? sy : j < 0 ? -sy : 2 * rh - sy;
-      srcs.push({ x, y, order: Math.abs(i) + Math.abs(j) });
+      if (Math.abs(i) + Math.abs(j) > 2) continue;
+      srcs.push({ x: i === 0 ? sx : i < 0 ? -sx : 2 * rw - sx, y: j === 0 ? sy : j < 0 ? -sy : 2 * rh - sy, order: Math.abs(i) + Math.abs(j) });
     }
-    g.save(); g.beginPath(); g.rect(ox, oy, rw, rh); g.clip();
-    // first reflections, at rest: the paths by each wall
-    g.strokeStyle = 'rgba(127,182,179,.25)'; g.lineWidth = 1;
-    for (const s of srcs) if (s.order === 1) {
-      const wx = Math.max(0, Math.min(rw, s.x)), wy = Math.max(0, Math.min(rh, s.y));
-      const u = s.x !== sx ? (wx - lx) / (s.x - lx) : (wy - ly) / (s.y - ly), px = lx + (s.x - lx) * u, py = ly + (s.y - ly) * u;
-      g.beginPath(); g.moveTo(ox + sx, oy + sy); g.lineTo(ox + px, oy + py); g.lineTo(ox + lx, oy + ly); g.stroke();
-    }
-    if (t >= 0 && t < Math.min(6, t60 * 1.5)) {
-      const vis = t / 3, speed = rw * 1.6;          // slowed down: the wavefront crosses in about a third of a second
-      const dull = Math.max(0, Math.min(1, (16000 - damp) / 15000));
+    const dull = Math.max(0, Math.min(1, (16000 - damp) / 15000));
+    const tv = t / SLOW - pre, sounding = t >= 0 && tv > 0 && t < Math.min(8, t60 * SLOW * 1.2);
+    const FW = 72, FH = Math.max(16, Math.round(72 * rh / rw));
+    const life = sounding ? Math.exp(-6.9 * (t / SLOW) / Math.max(0.1, t60)) : 0;
+    const speed = rw * 3.2, sigma = (2.5 + 5 * dull) * rw / FW, refl = 0.8 - 0.35 * dull;
+    const img = fieldImage(FW, FH, (x, y) => {
+      if (!sounding) return 0;
+      const px = (x + 0.5) / FW * rw, py = (y + 0.5) / FH * rh;
+      let p = 0;
       for (const s of srcs) {
-        const tv = vis - pre / 3;
-        if (tv <= 0) continue;
-        const life = Math.exp(-6.9 * t / Math.max(0.1, t60)) * Math.pow(0.55 + 0.4 * (1 - dull), s.order);
-        if (life < 0.02) continue;
-        for (let r = 0; r < 3; r++) {
-          const rad = speed * tv - r * 9;
-          if (rad <= 0) continue;
-          const col = s.order === 0 ? '255,240,218' : s.order === 1 ? '235,154,79' : dull > 0.5 ? '127,182,179' : '165,83,31';
-          g.strokeStyle = `rgba(${col},${(life * (1 - r * 0.3)).toFixed(3)})`; g.lineWidth = s.order === 0 ? 2 : 1.4;
-          g.beginPath(); g.arc(ox + s.x, oy + s.y, rad, 0, 7); g.stroke();
-        }
+        const d = Math.hypot(px - s.x, py - s.y), q = (d - speed * tv) / sigma;
+        if (q > 3 || q < -9) continue;
+        const a = Math.pow(refl, s.order) / (1 + d / (rw * 0.25));
+        p += a * (q > 0 ? Math.exp(-q * q) * Math.cos(q * 1.8) : Math.exp(q * 0.45) * Math.cos(q * 1.8) * 0.5);   // the front, and the ringing behind it
+      }
+      return p * life * 1.4;
+    });
+    g.fillStyle = '#120c08'; g.fillRect(ox, oy, rw, rh);
+    g.imageSmoothingEnabled = true;
+    if (sounding) g.drawImage(img, ox, oy, rw, rh);
+    else {   // at rest: the first reflections' paths
+      g.strokeStyle = 'rgba(127,182,179,.3)'; g.lineWidth = 1;
+      for (const s of srcs) if (s.order === 1) {
+        const wx = Math.max(0, Math.min(rw, s.x)), wy = Math.max(0, Math.min(rh, s.y));
+        const u = s.x !== sx ? (wx - lx) / (s.x - lx) : (wy - ly) / (s.y - ly), qx = lx + (s.x - lx) * u, qy = ly + (s.y - ly) * u;
+        g.beginPath(); g.moveTo(ox + sx, oy + sy); g.lineTo(ox + qx, oy + qy); g.lineTo(ox + lx, oy + ly); g.stroke();
       }
     }
-    g.restore();
-    g.strokeStyle = '#5a4029'; g.lineWidth = 2; g.strokeRect(ox, oy, rw, rh);
+    g.strokeStyle = '#6b5340'; g.lineWidth = 3; g.strokeRect(ox - 1.5, oy - 1.5, rw + 3, rh + 3);
     g.fillStyle = '#e08a3c'; g.beginPath(); g.arc(ox + sx, oy + sy, 3.5, 0, 7); g.fill();
     g.fillStyle = '#f3e6d6';
-    for (const e of [-1, 1]) { g.beginPath(); g.arc(ox + lx + e * (2 + 6 * width), oy + ly, 2.3, 0, 7); g.fill(); }
+    for (const e of [-1, 1]) { g.beginPath(); g.arc(ox + lx + e * (2 + 7 * width), oy + ly, 2.4, 0, 7); g.fill(); }
   }
-  // The hit: its spectrogram, with the level over it.
+  // The hit: its waveform, as it will sound.
   function drawHit(t) {
     const c = $('#g-hit'); if (!c) return;
     const { g, w, h: hh } = ctxFor(c);
     const L = V.full.L, R = V.full.R, len = L.length, sr = V.full.sr;
-    const cw = len / sr / V.hitT * w;
-    blit(g, V.hitImg, 0, 0, w, hh);
-    const pts = [];
-    for (let x = 0; x <= cw; x += 2) {   // the level, over 10 ms windows
-      let m = 0; const c0 = Math.floor(x / cw * len);
-      for (let i = Math.max(0, c0 - Math.round(0.005 * sr)); i < Math.min(len, c0 + Math.round(0.005 * sr)); i++) m = Math.max(m, Math.abs(L[i]), Math.abs(R[i]));
-      pts.push([x, hh - 2 - Math.max(0, (20 * Math.log10(m + 1e-6) + 60) / 60) * (hh - 6)]);
-    }
-    lineThrough(g, pts, 'rgba(127,182,179,.9)', 1.2, true);
-    g.fillStyle = 'rgba(194,171,148,.85)'; g.font = '9px ui-monospace, Menlo, monospace';
-    for (const f of [100, 1000, 10000]) { const y = hh - Math.log(f / 30) / Math.log(20000 / 30) * hh; g.fillText(f >= 1000 ? f / 1000 + 'k' : String(f), 3, y + 3); }
-    if (t >= 0 && t * sr < len) { g.fillStyle = '#fff0da'; g.fillRect(t / V.hitT * w, 0, 1.5, hh); }
+    const span = Math.max(len, 0.25 * sr), cw = len / span * w;
+    g.strokeStyle = 'rgba(147,124,102,.25)'; g.beginPath(); g.moveTo(0, hh / 2 + 0.5); g.lineTo(w, hh / 2 + 0.5); g.stroke();
+    wave(g, R, 0, 2, cw, hh - 4, 'rgba(127,182,179,.55)');
+    wave(g, L, 0, 2, cw, hh - 4, 'rgba(224,138,60,.85)');
+    if (t >= 0 && t * sr < len) { g.fillStyle = '#fff0da'; g.fillRect(t * sr / span * w, 0, 1.5, hh); }
     $('#hit-facts').textContent = `${fmt('ms', len / sr * 1000)} · peak ${(20 * Math.log10(V.peak + 1e-9)).toFixed(1)} dBFS · velocity 1`;
   }
 
@@ -1016,7 +985,7 @@
   }
   function select(d) {
     if (S.sel === d) return;
-    S.sel = d; S.selPeak = 0;
+    S.sel = d;
     document.querySelectorAll('.drawer').forEach(el => el.classList.toggle('sel', Number(el.dataset.d) === d));
     buildEditor();
   }
@@ -1088,18 +1057,20 @@
     const v = cur().values;
     const lane = h('section', { class: 'lane exc-lane' }, h('h3', null, 'Exciter', h('span', { class: 'tag', text: 'the strike' })));
     // Click
-    const clickWave = h('div', { class: 'graph', id: 'w-click' }, h('span', { class: 'hint', text: 'drag the points' }));
+    const clickWave = h('div', { class: 'graph', id: 'w-click', title: 'The click’s envelope: drag the points' }, h('span', { class: 'hint', text: 'drag the points' }));
+    const beater = h('div', { class: 'graph', id: 'w-beater', title: 'The beater on the head, from the side. A wider pulse is a softer beater that stays on the head longer.' });
     const click = h('div', { class: 'sub fm-target' },
       h('h4', null, 'Click', seg('clk_wave', () => buildEditor())),
-      clickWave,
+      h('div', { class: 'pic-row' }, beater, clickWave),
       h('div', { class: 'knobs grid6' }, pk('env_delay', 'Delay'), pk('env_attack', 'Attack'), pk('env_hold', 'Hold'), pk('env_decay', 'Decay'), pk('env_sustain', 'Sustain'), pk('env_release', 'Release')),
       h('div', { class: 'knobs grid4' }, pk('clk_freq', v.clk_wave === 0 ? 'Width' : 'Freq', { title: v.clk_wave === 0 ? 'The pulse lasts one period of this frequency: higher is shorter and brighter' : null }), pk('clk_pitch'), pk('clk_ptime'), pk('clk_level')));
     const c = canvasIn(clickWave); c.id = 'g-click'; clickGraphDrag(c);
+    canvasIn(beater).id = 'g-beater';
     // FM, from the noise up into the click
     const fm = h('div', { class: 'fm-link' }, h('div', { class: 'wire' }), h('span', { class: 'fm-box', text: 'FM' }), h('span', { class: 'fm-note', text: 'the noise moves the click’s phase' }), pk('clk_fm', 'Amount', { color: '#9b8cf2', title: 'The noise modulates the click’s phase' }));
     // Noise
     const t = v.nz_type, smp = host.samples[S.sel];
-    const noiseWave = h('div', { class: 'graph drop-target', id: 'w-noise', style: 'height:72px' });
+    const noiseWave = h('div', { class: 'graph drop-target', id: 'w-noise', style: 'height:64px', title: 'The noise as grain: its colour is its texture' });
     const sampleRow = t === 5 ? h('div', { class: 'sample-row' },
       h('button', { type: 'button', text: 'Load…', onclick: () => fileIn.click() }),
       h('span', { class: 'name', text: smp ? smp.name : (cur().sampleName ? cur().sampleName + ' (load it again)' : 'Drop an audio file here') }),
@@ -1139,54 +1110,23 @@
 
   function buildResonator() {
     const v = cur().values, mode = v.res_mode;
-    const lane = h('section', { class: 'lane res-lane' }, h('h3', null, 'Resonator', seg('res_mode', () => buildEditor()), h('span', { class: 'tag', id: 'res-tag' })));
-    const row = h('div', { style: 'display:grid;grid-template-columns:' + (mode < 2 ? '150px minmax(0,1fr)' : 'minmax(0,1fr)') + ';gap:6px' });
+    const lane = h('section', { class: 'lane res-lane' }, h('h3', null, 'Resonator', seg('res_mode', () => buildEditor())));
     if (mode === 0) {
-      const head = h('div', { class: 'graph tall', id: 'w-head', title: 'The head from above. Drag the white point to strike nearer the edge.' });
-      row.append(head);
+      const head = h('div', { class: 'graph head', id: 'w-head', title: 'The head from above. Drag the white point to strike nearer the edge.' });
+      const modes = h('div', { class: 'graph head', id: 'w-modes', title: 'Each mode on its own: lit as strongly as the strike excites it, ringing for its own decay.' });
+      lane.append(h('div', { class: 'res-row' }, head, modes));
       const c = canvasIn(head); c.id = 'g-head'; headDrag(c);
-    } else if (mode === 1) {
-      const bars = h('div', { class: 'graph tall', id: 'w-bars', title: 'Each peak as a tuned bar: lower is longer. Click one to choose it and play.' });
-      row.append(bars);
-      const c = canvasIn(bars); c.id = 'g-bars'; barsClick(c);
-    }
-    const g = h('div', { class: 'graph tall', id: 'w-res', title: mode === 1 ? 'Drag a peak to move it; scroll for its decay; double-click to switch it on or off' : mode === 0 ? 'Drag the lowest mode to tune the head. Below: what rings, over time.' : null }, h('span', { class: 'hint', text: mode === 1 ? 'drag a peak' : mode === 0 ? 'drag the lowest mode' : '' }));
-    row.append(g);
-    const c = canvasIn(g); c.id = 'g-res'; resGraphDrag(c);
-    lane.append(row);
-    const box = h('div', { id: 'res-knobs' });
-    lane.append(box);
-    buildResonatorKnobs(box);
-    return lane;
-  }
-  function buildResonatorKnobs(box) {
-    const inPlace = !box;
-    box = box || $('#res-knobs'); if (!box) return;
-    box.innerHTML = '';
-    const v = cur().values, mode = v.res_mode;
-    // rebuilt in place: forget the knobs that just went
-    if (inPlace) for (let i = knobs.length - 1; i >= 0; i--) if (!knobs[i].el.isConnected) knobs.splice(i, 1);
-    if (mode === 0) {
-      box.append(h('div', { class: 'knobs grid5' }, pk('res_pitch'), pk('res_decay'), pk('res_damp'), pk('res_modes'), pk('res_strike'),
+      canvasIn(modes).id = 'g-modes';
+      lane.append(h('div', { class: 'knobs grid5' }, pk('res_pitch'), pk('res_decay'), pk('res_damp'), pk('res_modes'), pk('res_strike'),
         pk('res_tension', null, { title: 'The head stretches when struck hard: pitch rises with its amplitude' }), pk('res_sweep'), pk('res_stime'), pk('res_dry'), pk('res_level')));
-    } else if (mode === 1) {
-      const k = S.selPeak;
-      const tabs = h('div', { class: 'seg', style: 'margin-bottom:4px' });
-      for (let i = 0; i < 6; i++) {
-        const b = h('button', { type: 'button', 'aria-pressed': String(i === k), text: 'Peak ' + (i + 1) + (v[`pk${i + 1}_gain`] > -35.9 ? '' : ' ·off') });
-        b.addEventListener('click', () => { S.selPeak = i; buildResonatorKnobs(); drawEditor(); });
-        tabs.append(b);
-      }
-      box.append(tabs, h('div', { class: 'knobs grid5' },
-        pk(`pk${k + 1}_freq`, 'Freq'), pk(`pk${k + 1}_gain`, 'Gain', { title: 'At the bottom (−36 dB) the peak is off' }), pk(`pk${k + 1}_decay`, 'Decay'),
-        pk('res_tension'), pk('res_sweep'), pk('res_stime'), pk('res_dry'), pk('res_level')));
     } else {
-      box.append(h('p', { style: 'margin:2px 0;color:var(--ink-soft)' }, 'No resonator: the click and the noise go straight to the EQ. Useful for synth kicks built from a falling sine.'));
+      lane.append(h('p', { style: 'margin:2px 0;color:var(--ink-soft)' }, 'No resonator: the click and the noise go straight to the EQ. Useful for synth kicks built from a falling sine.'));
     }
+    return lane;
   }
   function buildEq() {
     const lane = h('section', { class: 'lane eq-lane' }, h('h3', null, 'EQ'));
-    const g = h('div', { class: 'graph tall', id: 'w-eq' }, h('span', { class: 'hint', text: 'drag · scroll: mid Q' }));
+    const g = h('div', { class: 'graph tall', id: 'w-eq', title: 'Drag the bands; scroll for the mid band’s Q. The discs are the head’s modes, lit by what the EQ does to them.' }, h('span', { class: 'hint', text: 'drag · scroll: mid Q' }));
     lane.append(g);
     const c = canvasIn(g); c.id = 'g-eq'; eqDrag(c);
     lane.append(h('div', { class: 'knobs grid3' }, pk('eq_hp', 'Low cut'), pk('eq_ls_gain', 'Low'), pk('eq_ls_freq', 'Low freq'), pk('eq_pk_gain', 'Mid'), pk('eq_pk_freq', 'Mid freq'), pk('eq_pk_q', 'Mid Q'), pk('eq_hs_gain', 'High'), pk('eq_hs_freq', 'High freq'), pk('eq_lp', 'High cut')));
@@ -1285,10 +1225,10 @@
     });
     const about = h('section', { class: 'about', id: 'about', hidden: true },
       h('h3', null, 'How a drawer makes its sound'),
-      h('p', null, 'Each drawer is a small physical model. The ', h('b', null, 'exciter'), ' is the strike: a click (a pulse, or an oscillator with its own envelope and pitch drop) and a noise source, which can also frequency-modulate the click. The ', h('b', null, 'resonator'), ' is what rings: a membrane, whose modes follow a real drum head’s and are excited according to where you strike it, or up to six peaks you place yourself, like resonant EQ bands. Then the ', h('b', null, 'EQ'), ' and four ', h('b', null, 'effects'), '.'),
+      h('p', null, 'Each drawer is a small physical model. The ', h('b', null, 'exciter'), ' is the strike: a click (a pulse, or an oscillator with its own envelope and pitch drop) and a noise source, which can also frequency-modulate the click. The ', h('b', null, 'resonator'), ' is what rings: a membrane, whose modes follow a real drum head’s and are excited according to where you strike it. Then the ', h('b', null, 'EQ'), ' and four ', h('b', null, 'effects'), '.'),
       h('p', null, 'Velocity strikes harder rather than just louder: brighter, with more pitch drop, and with Tension the head stretches and rises in pitch. Variation makes each hit slightly different, as a player would.'),
       h('p', null, 'Play with the mouse (higher on a drawer is harder), the keys ', h('kbd', null, 'Z X C V'), ' ', h('kbd', null, 'A S D F'), ' ', h('kbd', null, 'Q W E R'), ' ', h('kbd', null, '1 2 3 4'), ' (drawer 1 is bottom left, as on a Drum Rack), or a MIDI controller (notes C1 to D#2). Double-click a knob to type a value; Alt-click returns it to its default. ', h('kbd', null, 'Ctrl/⌘ Z'), ' undoes.'),
-      h('p', null, 'Every stage is drawn as energy over time and frequency, from the engine itself: the click and the noise as spectrograms, the resonator and the EQ as waterfalls where each mode rings down the screen, the head or the bars from above, and each effect as the thing it imitates: a curve the signal traces, a compressor pressing the level down, a speaker cone, a room with its reflections. Play a drawer to watch them move.'),
+      h('p', null, 'Every stage is drawn as the thing it models, moving on each hit (slowed down about fourfold so you can follow it): the beater coming down on the head, the noise as grain, the head from above and each of its modes on its own, the modes sitting on the EQ curve, and the effects as a ribbon squashed between rails, a press on a spring, a speaker cone and a room with its reflections.'),
       h('p', null, 'This is the first prototype: Kick and Impact. Tom, 808, Snare, Clap, Hat, Cymbal and Perc come next, then the VST3 and Audio Unit plugin, with its 16 separate outputs.'));
     const top = h('header', { class: 'top' },
       h('h1', { class: 'logo' }, 'Spice ', h('b', null, 'Drawer')),

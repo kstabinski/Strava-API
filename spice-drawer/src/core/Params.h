@@ -34,8 +34,6 @@ enum P : int {
   NzType, NzLevel, NzAttack, NzDecay, NzTone, NzHp, NzRate, NzStart,
   // Resonator
   ResMode, ResPitch, ResDecay, ResDamp, ResStrike, ResModes, ResTension, ResSweep, ResSTime, ResDry, ResLevel,
-  Pk1Freq, Pk1Gain, Pk1Decay, Pk2Freq, Pk2Gain, Pk2Decay, Pk3Freq, Pk3Gain, Pk3Decay,
-  Pk4Freq, Pk4Gain, Pk4Decay, Pk5Freq, Pk5Gain, Pk5Decay, Pk6Freq, Pk6Gain, Pk6Decay,
   // EQ
   EqHp, EqLsFreq, EqLsGain, EqPkFreq, EqPkGain, EqPkQ, EqHsFreq, EqHsGain, EqLp,
   // Four effect slots: a kind and six knobs each (the knobs are 0..1; the kind gives their meaning)
@@ -45,7 +43,6 @@ enum P : int {
   Fx4Kind, Fx4A, Fx4B, Fx4C, Fx4D, Fx4E, Fx4F,
   NumParams
 };
-constexpr int kPeaks = 6;
 constexpr int kFxSlots = 4;
 constexpr int kFxKnobs = 6;
 constexpr int kDrawers = 16;
@@ -53,7 +50,7 @@ constexpr int kFirstNote = 36;   // C1: drawer 1, as in a Drum Rack
 
 enum ClkWaveKind { WavePulse, WaveSine, WaveTriangle, WaveSaw, WaveSquare };
 enum NoiseKind { NoiseWhite, NoisePink, NoiseBrown, NoiseCrackle, NoiseGlitch, NoiseSample };
-enum ResModeKind { ResMembrane, ResPeaks, ResOff };
+enum ResModeKind { ResMembrane, ResOff };
 
 const ParamDef& paramDef(int i);
 int paramIndex(const char* id);   // -1 if unknown
