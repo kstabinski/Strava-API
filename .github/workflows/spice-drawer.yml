@@ -1,0 +1,59 @@
+# Builds and tests Spice Drawer's engine (native and WebAssembly) and its window.
+name: Spice Drawer
+
+on:
+  push:
+    branches: [main]
+    paths: ["spice-drawer/**", ".github/workflows/spice-drawer.yml"]
+  pull_request:
+    paths: ["spice-drawer/**", ".github/workflows/spice-drawer.yml"]
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools (WASI libraries for the WebAssembly build, Playwright for the window)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
+          npm install -g playwright@1.49.1
+          npx -y playwright@1.49.1 install --with-deps chromium
+      - name: Engine in WebAssembly
+        working-directory: spice-drawer
+        run: CXX=clang++-18 tools/build_wasm.sh
+      - name: Build
+        working-directory: spice-drawer
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4
+      - name: Test
+        working-directory: spice-drawer
+        run: ctest --test-dir build --output-on-failure
+
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: spice-drawer
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j 4
+      - name: Test (engine)
+        working-directory: spice-drawer
+        run: ctest --test-dir build -R core --output-on-failure
+
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        working-directory: spice-drawer
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release --parallel
+      - name: Test (engine)
+        working-directory: spice-drawer
+        run: ctest --test-dir build -C Release -R core --output-on-failure
