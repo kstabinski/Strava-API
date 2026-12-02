@@ -1,10 +1,20 @@
 // The factory kits. A drawer lists only the settings that differ from the defaults (the table in
 // src/core/Params.cpp); effect knobs are given by name, in their own units.
 (function (root) {
+  // Where a new drawer of each generator starts (anything not listed: the table's defaults).
+  const IMPACT = {
+    clk_freq: 500, nz_type: 'Brown', nz_level: 0.5, nz_decay: 900, nz_tone: 3000, nz_hp: 40,
+    res_pitch: 38, res_decay: 2500, res_damp: 0.35, res_strike: 0.45, res_modes: 12, res_tension: 0.5,
+    res_sweep: 24, res_stime: 300, res_dry: 0.3, res_level: -4, variation: 0.1 };
+  const IMPACT_FX = [
+    { kind: 'Saturate', Drive: 6, Shape: 0.2, Color: 0.3, Output: -4, Mix: 1 },
+    { kind: 'Glue', Threshold: -16, Ratio: 3, Attack: 10, Release: 400, Makeup: 3, Mix: 1 },
+    { kind: 'Room', Size: 0.9, Decay: 3.5, Damping: 4000, Predelay: 15, Width: 1, Mix: 0.35 } ];
+  const inits = { Impact: { set: IMPACT, fx: IMPACT_FX } };
   const kits = [
     {
       name: 'Kick Drawer',
-      notes: 'Eight kicks, from the exciter-resonator sketch to a sine drop.',
+      notes: 'Eight kicks, from the exciter-resonator sketch to a sine drop, and two impacts.',
       drawers: [
         { gen: 'Kick', name: 'Glitch FM', notes: 'A pulse, frequency-modulated by glitch noise, rung through tuned peaks.', set: {
           clk_wave: 'Pulse', clk_freq: 900, clk_fm: 0.6, env_decay: 9, env_release: 30,
@@ -51,9 +61,20 @@
           res_pitch: 50, res_strike: 0.5, res_decay: 500, res_tension: 0.2, res_level: 5, level: -5 },
           fx: [ { kind: 'Punch', Crunch: 0.4, Boom: 0.15, 'Boom freq': 50, 'Boom decay': 250, Transients: 0.5, Mix: 1 },
                 { kind: 'Room', Size: 0.2, Decay: 0.5, Damping: 4000, Predelay: 4, Width: 0.7, Mix: 0.15 } ] },
+        { gen: 'Impact', name: 'Boom', notes: 'A huge, loose head falling two octaves, in a hall.', set: IMPACT, fx: IMPACT_FX },
+        { gen: 'Impact', name: 'Metal Slam', notes: 'Inharmonic peaks that ring like a struck plate, driven.', set: {
+          clk_freq: 1200, clk_fm: 0.3, nz_type: 'White', nz_level: 0.35, nz_decay: 300, nz_tone: 9000, nz_hp: 300,
+          res_mode: 'Peaks', res_sweep: 5, res_stime: 120, res_dry: 0.2, res_tension: 0.1, res_level: 3,
+          pk1_freq: 46, pk1_gain: 9, pk1_decay: 1400, pk2_freq: 183, pk2_gain: -2, pk2_decay: 1800,
+          pk3_freq: 417, pk3_gain: -6, pk3_decay: 1500, pk4_freq: 1130, pk4_gain: -10, pk4_decay: 1100,
+          pk5_freq: 2710, pk5_gain: -14, pk5_decay: 700 },
+          fx: [ { kind: 'Drive', Drive: 0.45, Tone: 7000, Body: 80, Dynamics: 0.6, Output: -6, Mix: 0.6 },
+                { kind: 'Glue', Threshold: -18, Ratio: 4, Attack: 2, Release: 300, Makeup: 3, Mix: 1 },
+                { kind: 'Room', Size: 0.85, Decay: 2.8, Damping: 6000, Predelay: 20, Width: 1, Mix: 0.3 } ] },
       ],
     },
   ];
+  kits.inits = inits;
   if (typeof module !== 'undefined' && module.exports) module.exports = kits;
-  else root.SD_KITS = kits;
+  else { root.SD_KITS = kits; root.SD_INITS = inits; }
 })(typeof self !== 'undefined' ? self : this);

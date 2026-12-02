@@ -64,6 +64,20 @@ const server = http.createServer((req, res) => {
     for (const kind of ['Saturate', 'Punch', 'Glue', 'Drive', 'Room']) await page.selectOption('.fx-lane select >> nth=0', { label: kind });
     await page.waitForTimeout(200);
 
+    // the impacts, and every picture animating through a hit without errors
+    await page.click('.drawer[data-d="9"]', { position: { x: 30, y: 12 } });
+    check(await page.evaluate(() => window.spiceDrawer.S.drawers[9].gen) === 'Impact', 'drawer 10 is an Impact');
+    await page.waitForSelector('#g-bars');
+    await page.click('.drawer[data-d="8"]', { position: { x: 30, y: 12 } });
+    await page.waitForSelector('#g-head');
+    await page.waitForTimeout(600);
+    const lit = await page.evaluate(() => {
+      const c = document.getElementById('g-hit'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i];
+      return s / (d.length / 4);
+    });
+    check(lit > 20, `the hit's spectrogram shows energy (${lit.toFixed(1)})`);
+
     // narrow: no sideways scroll
     await page.setViewportSize({ width: 400, height: 900 });
     await page.waitForTimeout(200);

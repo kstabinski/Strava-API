@@ -21,7 +21,7 @@ constexpr int kMaxModes = 12;
 struct Mode { float freq, amp, t60; };
 
 // Where to listen: the exciter alone, the exciter through the resonator, or the whole drawer.
-enum Tap { TapExciter = 0, TapResonator = 1, TapFull = 2 };
+enum Tap { TapExciter = 0, TapResonator = 1, TapFull = 2, TapEq = 3 };   // TapEq: after the EQ, before the effects
 
 // The modes the resonator would ring with for these settings (no variation, full velocity).
 int resonatorModes(const float* p, float sr, Mode* out);

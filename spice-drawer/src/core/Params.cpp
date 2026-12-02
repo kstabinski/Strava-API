@@ -109,7 +109,7 @@ const FxKindDef kFx[FxNumKinds] = {
     {"Predelay", 0, 100, 8, L, "ms"}, {"Width", 0, 1, 0.8f, L, "%"}, {"Mix", 0, 1, 0.18f, L, "%"}}},
 };
 
-const char* const kGenNames[] = {"Empty", "Kick", "Tom", "808", "Snare", "Clap", "Hat", "Cymbal", "Perc"};
+const char* const kGenNames[] = {"Empty", "Kick", "Tom", "808", "Snare", "Clap", "Hat", "Cymbal", "Perc", "Impact"};
 
 void jsonString(std::string& o, const char* s) {
   o += '"';
@@ -148,7 +148,8 @@ const char* curveName(Curve c) {
 }  // namespace
 
 const char* genName(Gen g) { return kGenNames[(int)g]; }
-bool genAvailable(Gen g) { return g == Gen::Empty || g == Gen::Kick; }
+// Impact is the Kick's engine with its own starting point (ui/kits.js).
+bool genAvailable(Gen g) { return g == Gen::Empty || g == Gen::Kick || g == Gen::Impact; }
 
 const ParamDef& paramDef(int i) { return kParams[i]; }
 int paramIndex(const char* id) {

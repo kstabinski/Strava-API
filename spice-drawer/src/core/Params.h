@@ -20,7 +20,7 @@ struct ParamDef {
 
 // The generators a drawer can hold. Phase 0 builds Kick; the rest are listed so kits and the
 // window know them.
-enum class Gen : int { Empty = 0, Kick, Tom, Bass808, Snare, Clap, Hat, Cymbal, Perc, Count };
+enum class Gen : int { Empty = 0, Kick, Tom, Bass808, Snare, Clap, Hat, Cymbal, Perc, Impact, Count };
 const char* genName(Gen g);
 bool genAvailable(Gen g);
 

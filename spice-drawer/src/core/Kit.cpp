@@ -86,7 +86,7 @@ void Drawer::process(float* L, float* R, int n, Tap tap) {
   std::fill(L, L + n, 0.0f);
   std::fill(R, R + n, 0.0f);
   for (Voice& v : voices_) if (v.active()) v.render(mono_, n);
-  if (tap == TapFull) {
+  if (tap == TapFull || tap == TapEq) {
     // Smooth the bus settings once a block (about 3 ms at 48 kHz in 128-sample blocks).
     for (int i = EqHp; i < NumParams; ++i) {
       const ParamDef& d = paramDef(i);
@@ -99,6 +99,7 @@ void Drawer::process(float* L, float* R, int n, Tap tap) {
       for (Biquad& b : eq_) x = b.run(x);
       L[i] = R[i] = x;
     }
+    if (tap == TapEq) return;
     for (int s = 0; s < kFxSlots; ++s) {
       const int base = Fx1Kind + s * (1 + kFxKnobs);
       const int kind = (int)p_[base];
