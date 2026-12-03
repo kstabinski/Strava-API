@@ -1,0 +1,323 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Horny",
+ "author": "Kev's Kitchen",
+ "category": "Keys",
+ "notes": "Warm, ragged horns through a phaser and flanger. Pace drifts Position a little; Dark, Length and Echo shape it.",
+ "activity": {
+  "id": "delco-2025"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "amt": -0.30000001192092896,
+     "id": "cutoff"
+    },
+    {
+     "amt": 0.10000000149011612,
+     "id": "res"
+    }
+   ],
+   [
+    {
+     "amt": 0.25,
+     "id": "env1D"
+    },
+    {
+     "amt": 0.20000000298023224,
+     "id": "env1S"
+    },
+    {
+     "amt": 0.25,
+     "id": "env1R"
+    }
+   ],
+   [
+    {
+     "amt": 0.25,
+     "id": "delayFb"
+    },
+    {
+     "amt": 0.30000001192092896,
+     "id": "delayMix"
+    }
+   ],
+   []
+  ],
+  "names": [
+   "Dark",
+   "Length",
+   "Echo",
+   ""
+  ],
+  "values": [
+   0.079999998211861,
+   0.931054711341858,
+   0.658038198947906,
+   0
+  ]
+ },
+ "patch": {
+  "analog": 1,
+  "bpm": 120.0,
+  "env1": {
+   "a": 0.051060643047094345,
+   "d": 1.0188088417053223,
+   "r": 0.5594721436500549,
+   "s": 0.7199121117591858
+  },
+  "env2": {
+   "a": 0.05419296398758888,
+   "amt": 0.15120162069797516,
+   "d": 0.8125628232955933,
+   "dest": "cutoff",
+   "r": 0.5364491939544678,
+   "s": 0.10059089958667755
+  },
+  "env3": {
+   "a": 0.0022460322361439466,
+   "amt": 0,
+   "d": 0.16261662542819977,
+   "dest": "none",
+   "r": 0.49189046025276184,
+   "s": 0
+  },
+  "filter": {
+   "cutoff": 5226.39306640625,
+   "drive": 0.01674691028892994,
+   "keytrack": 0.42658859491348267,
+   "res": 0.1315624713897705,
+   "type": "ladder"
+  },
+  "fx": {
+   "chorus": {
+    "depth": 0.4257197082042694,
+    "mix": 0.18089288473129272,
+    "on": true,
+    "rate": 0.40960222482681274,
+    "voices": 2
+   },
+   "comp": {
+    "amount": 0.5058963298797607,
+    "attack": 0.010000001639127731,
+    "auto": true,
+    "mix": 0.5379980802536011,
+    "on": true,
+    "ratio": 4,
+    "release": 0.0531652458012104
+   },
+   "crush": {
+    "bits": 11.499676704406738,
+    "mix": 0.31357669830322266,
+    "on": false,
+    "rate": 5646
+   },
+   "delay": {
+    "div": "1/8",
+    "fb": 0.2257046401500702,
+    "mix": 0.13236765563488007,
+    "on": true,
+    "pingpong": true,
+    "sync": true,
+    "time": 0.3500000238418579
+   },
+   "dist": {
+    "drive": 0.5666859149932861,
+    "mix": 0.9937930703163147,
+    "on": false,
+    "tone": 0.5403801798820496,
+    "type": "soft"
+   },
+   "eq": {
+    "high": -2.378981590270996,
+    "highFreq": 5999.99951171875,
+    "low": -12,
+    "lowFreq": 291.4842529296875,
+    "mid": -3.2907915115356445,
+    "midFreq": 1000.0,
+    "midQ": 0.699999988079071,
+    "on": true
+   },
+   "flanger": {
+    "div": "1/2",
+    "fb": 0.5203064680099487,
+    "mix": 0.23536060750484467,
+    "on": true,
+    "rate": 0.08746077865362167,
+    "sync": false
+   },
+   "phaser": {
+    "color": 0.6988418102264404,
+    "div": "1/4",
+    "mix": 0.8696552515029907,
+    "on": true,
+    "rate": 0.13594642281532288,
+    "stages": 6,
+    "sync": false
+   },
+   "reverb": {
+    "damp": 0.3803926408290863,
+    "mix": 0.3336935341358185,
+    "on": false,
+    "pre": 0,
+    "size": 0.7988385558128357
+   },
+   "slots": [
+    "eq",
+    "flanger",
+    "chorus",
+    "delay"
+   ],
+   "tape": {
+    "drive": 0.4189516603946686,
+    "mix": 1,
+    "on": true,
+    "tone": 0.5671223402023315,
+    "wow": 0.297233521938324
+   }
+  },
+  "glide": 0,
+  "grain": 0.057565752416849136,
+  "lfo": [
+   {
+    "amt": 0.008236510679125786,
+    "dest": "pos",
+    "div": "1/4",
+    "rate": 0.016296161338686943,
+    "retrig": false,
+    "shape": "m:pace",
+    "sync": false
+   },
+   {
+    "amt": 0.0016328076599165797,
+    "dest": "pitch",
+    "div": "1/4",
+    "rate": 0.021092375740408897,
+    "retrig": false,
+    "shape": "m:grade",
+    "sync": false
+   },
+   {
+    "amt": 0.020814090967178345,
+    "dest": "cutoff",
+    "div": "1/4",
+    "rate": 0.10351234674453735,
+    "retrig": false,
+    "shape": "w1",
+    "sync": false
+   },
+   {
+    "amt": 0,
+    "dest": "none",
+    "div": "1/4",
+    "rate": 0.9999999403953552,
+    "retrig": false,
+    "shape": "sine",
+    "sync": false
+   }
+  ],
+  "master": 0.699999988079071,
+  "noise": {
+   "color": 0.2822945713996887,
+   "level": 0.06595052033662796
+  },
+  "osc": [
+   {
+    "detune": 0.051372185349464417,
+    "fine": 7,
+    "level": 0.6498715281486511,
+    "oct": 1,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.638581395149231,
+    "uni": 1,
+    "warp": "bend",
+    "warpAmt": 0,
+    "warpSrc": 0
+   },
+   {
+    "detune": 0.3263792097568512,
+    "fine": -4,
+    "level": 0.6000455021858215,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.8072506189346313,
+    "uni": 6,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 2
+   },
+   {
+    "detune": 0.3195328712463379,
+    "fine": 0,
+    "level": 0.7150505781173706,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.7258394360542297,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 3
+   },
+   {
+    "detune": 0.07612504065036774,
+    "fine": 0,
+    "level": 0.4091017246246338,
+    "oct": 0,
+    "on": true,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.42401039600372314,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 4
+   },
+   {
+    "detune": 0.08293133974075317,
+    "fine": 7,
+    "level": 0.5035006403923035,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.6151106953620911,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 5
+   },
+   {
+    "detune": 0.20150461792945862,
+    "fine": 2,
+    "level": 0.6711950302124023,
+    "oct": 0,
+    "on": true,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.7849932909011841,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 0
+   }
+  ],
+  "pos": 0,
+  "sub": {
+   "level": 0,
+   "oct": -1
+  },
+  "vel": {
+   "amp": 0.5941357612609863,
+   "cut": 0.4638020694255829
+  },
+  "voices": "8"
+ }
+}

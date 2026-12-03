@@ -14,10 +14,11 @@
     // The header
     "g.Position": "Where along the activity the section starts, from the start (0%) to the finish (100%), and the phase of the activity oscillators. Turn it while a note plays to travel the route.",
     "g.Grain": "How long the section is, from 1% of the activity up to all of it. The section oscillators turn it into one wave cycle.",
+    "g.Stagger": "Unison copies, and the notes of a chord, each read the route a little apart, like runners at a staggered start: the same sound from neighbouring stretches. 0% plays them all at Position.",
     "g.Glide": "How long each note takes to slide from the last one's pitch. Off plays every note at its own pitch straight away.",
     "g.Voices": "How many notes play at once. Mono plays one at a time; Legato also slides between overlapping notes without restarting the envelopes.",
     "g.Master": "The output level, after the effects.",
-    "g.Analog": "Small random differences between voices in pitch and filter, drifting slowly, like an analog synth. At 0% every voice is exactly in tune.",
+    "g.Drift": "Small random differences between voices in pitch and filter, drifting slowly, like an analog synth. At 0% every voice is exactly in tune.",
     // Each oscillator
     "o.Level": "How loud this oscillator is in the mix.",
     "o.Pan": "Where this oscillator sits, from left to right.",
@@ -55,10 +56,11 @@
     "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the tempo.",
     "l.RateSync": LFO_SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
-    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity.",
+    "l.shape": "The LFO's wave. Section shapes follow the stretch of the activity Position is on: Wander, Heading and Hills, and your heart rate, cadence, speed, power and grade over it (five times Grain long), so they move with Position and loop without a jump. Activity shapes follow the whole activity: Latitude, Longitude and Elevation, and the same metrics from start to finish.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
     "l.Sync": "Locks the rate to the tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
+    "l.OutBack": "Out and back: plays the shape forward one cycle and backward the next, like a course that turns round, so it never jumps from the end back to the start. A saw becomes a smooth rise and fall; an activity shape runs to the finish and back.",
     // The effects
     "x.dist.Drive": "How hard the sound is pushed, from warm to nearly square.",
     "x.dist.Tone": "How bright the distorted sound is.",
@@ -134,7 +136,7 @@
     const lab = k.querySelector(".k-label");
     if (!lab) return null;
     const label = nameOf(lab), dial = k.querySelector(".k-dial");
-    if (k.closest("#syn-global-knobs, #master-slot") || label === "Analog") return "g." + label;
+    if (k.closest("#syn-global-knobs, #master-slot") || label === "Drift" || label === "Stagger") return "g." + label;
     if (k.closest(".osc")) return "o." + label;
     const card = k.closest(".syn-card");
     if (!card) return null;
@@ -163,6 +165,7 @@
     if (el.matches(".osc .pow")) return "o.name";
     if (el.matches(".fx-pow")) return "x.pow";
     if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig")) return "l." + text;
+    if (card && card.classList.contains("lfo") && text === "O+B") return "l.OutBack";
     if (card && card.classList.contains("fx") && el.matches(".tog")) return "x." + card.dataset.fx + "." + text;   // Sync, Ping-pong, Auto
     return null;
   }

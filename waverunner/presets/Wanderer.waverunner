@@ -1,0 +1,305 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Wanderer",
+ "author": "Kev's Kitchen",
+ "category": "Pads",
+ "notes": "Vowels from the Cherry Blossom route through the formant filter. The Wander wave pans it and bends its warp.",
+ "activity": {
+  "id": "cherry-blossom"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "amt": 0.27873265743255615,
+     "id": "osc1Pan"
+    },
+    {
+     "amt": 0.26315104961395264,
+     "id": "osc1WarpAmt"
+    },
+    {
+     "amt": 0.2707682251930237,
+     "id": "osc2Pan"
+    }
+   ],
+   [],
+   [],
+   []
+  ],
+  "names": [
+   "",
+   "",
+   "",
+   ""
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "patch": {
+  "analog": 0.5754991173744202,
+  "bpm": 120.0,
+  "env1": {
+   "a": 0.010288733057677746,
+   "d": 0.40000006556510925,
+   "r": 2.091526985168457,
+   "s": 0.75
+  },
+  "env2": {
+   "a": 0.0023009732831269503,
+   "amt": 0.3500000834465027,
+   "d": 0.5999999046325684,
+   "dest": "cutoff",
+   "r": 0.5,
+   "s": 0.20000000298023224
+  },
+  "env3": {
+   "a": 0.0010000000474974513,
+   "amt": 0,
+   "d": 0.30000004172325134,
+   "dest": "none",
+   "r": 0.29999998211860657,
+   "s": 0
+  },
+  "filter": {
+   "cutoff": 2184.622314453125,
+   "drive": 0,
+   "keytrack": 1,
+   "res": 0,
+   "type": "formant"
+  },
+  "fx": {
+   "chorus": {
+    "depth": 0.5,
+    "mix": 0.5,
+    "on": false,
+    "rate": 0.5,
+    "voices": 2
+   },
+   "comp": {
+    "amount": 0.5,
+    "attack": 0.010000001639127731,
+    "auto": true,
+    "mix": 1,
+    "on": false,
+    "ratio": 4,
+    "release": 0.15000000596046448
+   },
+   "crush": {
+    "bits": 8,
+    "mix": 1,
+    "on": false,
+    "rate": 11999.9990234375
+   },
+   "delay": {
+    "div": "1/8D",
+    "fb": 0.3499999940395355,
+    "mix": 0.25,
+    "on": false,
+    "pingpong": true,
+    "sync": true,
+    "time": 0.3500000238418579
+   },
+   "dist": {
+    "drive": 0.5,
+    "mix": 1,
+    "on": false,
+    "tone": 0.6000000238418579,
+    "type": "soft"
+   },
+   "eq": {
+    "high": 0,
+    "highFreq": 5999.99951171875,
+    "low": 0,
+    "lowFreq": 120.0,
+    "mid": 0,
+    "midFreq": 1000.0,
+    "midQ": 0.699999988079071,
+    "on": false
+   },
+   "flanger": {
+    "div": "1/2",
+    "fb": 0.5,
+    "mix": 1,
+    "on": false,
+    "rate": 0.15000002086162567,
+    "sync": false
+   },
+   "phaser": {
+    "color": 0.5,
+    "div": "1/4",
+    "mix": 1,
+    "on": false,
+    "rate": 0.29999998211860657,
+    "stages": 6,
+    "sync": false
+   },
+   "reverb": {
+    "damp": 0.4000000059604645,
+    "mix": 0.0677083283662796,
+    "on": true,
+    "pre": 0,
+    "size": 0.6000000238418579
+   },
+   "slots": [
+    "dist",
+    "chorus",
+    "delay",
+    "reverb"
+   ],
+   "tape": {
+    "drive": 0.30000001192092896,
+    "mix": 1,
+    "on": false,
+    "tone": 0.6000000238418579,
+    "wow": 0.30000001192092896
+   }
+  },
+  "glide": 0,
+  "grain": 0.05000000074505806,
+  "lfo": [
+   {
+    "amt": 0.14821159839630127,
+    "dest": "cutoff",
+    "div": "Activity",
+    "rate": 0.09917407482862473,
+    "retrig": false,
+    "shape": "w2",
+    "sync": false
+   },
+   {
+    "amt": 0.013834826648235321,
+    "dest": "pitch",
+    "div": "1/4",
+    "rate": 0.020154034718871117,
+    "retrig": false,
+    "shape": "m:grade",
+    "sync": false
+   },
+   {
+    "amt": 0.29424962401390076,
+    "dest": "res",
+    "div": "1/4",
+    "rate": 0.10290024429559708,
+    "retrig": false,
+    "shape": "w1",
+    "sync": false
+   },
+   {
+    "amt": 0.40303757786750793,
+    "dest": "m1",
+    "div": "1/4",
+    "rate": 0.04389548674225807,
+    "retrig": false,
+    "shape": "w0",
+    "sync": false
+   }
+  ],
+  "master": 0.699999988079071,
+  "noise": {
+   "color": 0.5,
+   "level": 0
+  },
+  "osc": [
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.800000011920929,
+    "oct": 0,
+    "on": true,
+    "pan": -0.27313369512557983,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "bend",
+    "warpAmt": 0.2495659738779068,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0.15000000596046448,
+    "fine": 0,
+    "level": 0.44999998807907104,
+    "oct": 0,
+    "on": true,
+    "pan": -0.2582465410232544,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 3,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 2
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.6000000238418579,
+    "oct": 0,
+    "on": true,
+    "pan": 0.002691030502319336,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 3
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.5,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 4
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.5,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 5
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.5,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 0
+   }
+  ],
+  "pos": 0.3499999940395355,
+  "sub": {
+   "level": 0,
+   "oct": -1
+  },
+  "vel": {
+   "amp": 0.75,
+   "cut": 0.605664074420929
+  },
+  "voices": "8"
+ }
+}

@@ -223,6 +223,8 @@ void UiBridge::handle(const juce::var& m) {
         const auto f = storageFile();
         storeValue(m["key"].toString(), m["value"].toString());
         if (!f.existsAsFile()) say("Couldn't save to " + f.getFullPathName(), true);
+    } else if (type == "presetShown") {   // the preset menu changed: kept with the project
+        proc_.setPresetShown(m["value"].toString());
     } else if (type == "ready") {
         // The page has (re)loaded: give it everything.
         // For CI: proof that the window's page loaded and reached the plugin (a blank web view never says ready).
@@ -234,6 +236,7 @@ void UiBridge::handle(const juce::var& m) {
                       {"os", juce::SystemStats::getOperatingSystemName()}}));
         known_ = currentPatch(proc_.state());
         emit_(object({{"type", "patch"}, {"json", juce::String(known_)}}));
+        emit_(object({{"type", "presetShown"}, {"value", proc_.presetShown()}}));   // the menu as it was
         sendActivities();
         sendActivity();
         // What macros can drive: every continuous knob, with its range and curve (so the window
@@ -266,10 +269,19 @@ void UiBridge::tick() {
     const auto s = proc_.engineState();
     juce::Array<juce::var> lfos;
     for (size_t i = 0; i < 4; ++i) lfos.add(s.lfoShown[i] ? pair(s.lfoPhase[i], s.lfoValue[i]) : juce::var());
+    // The section metric LFOs' shapes, which move with Position (empty for other shapes).
+    juce::Array<juce::var> lfoPics;
+    for (size_t i = 0; i < 4; ++i) {
+        juce::Array<juce::var> pic;
+        bool any = false;
+        for (float v : s.lfoPic[i]) any = any || v != 0.0f;
+        if (any) for (float v : s.lfoPic[i]) pic.add(std::round(v * 1000) / 1000);
+        lfoPics.add(pic);
+    }
     juce::Array<juce::var> notes, vels;   // keys held from Ableton (or the window), to light up on the piano, and how hard
     for (int n = 0; n < 128; ++n) if (proc_.keyDown(n)) { notes.add(n); vels.add(std::round(proc_.keyVelocity(n) * 100) / 100); }
     const auto [pl, pr] = proc_.takePeaks();
-    emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"posMod", s.posMod}, {"cutMod", s.cutMod}, {"resMod", s.resMod}, {"lfos", lfos},
+    emit_(object({{"type", "state"}, {"pos", s.pos}, {"voices", s.voices}, {"cut", s.cut}, {"res", s.res}, {"posMod", s.posMod}, {"cutMod", s.cutMod}, {"resMod", s.resMod}, {"lfos", lfos}, {"lfoPics", lfoPics},
                   {"env1", pair(s.env1Stage, s.env1Level)}, {"env2", pair(s.env2Stage, s.env2Level)}, {"env3", pair(s.env3Stage, s.env3Level)}, {"notes", notes}, {"vels", vels},
                   {"peak", pair(pl, pr)}, {"macros", macroValues(false)}, {"macrosNow", macroValues(true)}}));
     if (proc_.macros().version() != macrosShown_) {

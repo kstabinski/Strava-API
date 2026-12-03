@@ -3,7 +3,7 @@
 A wavetable synth built on movement data, as a VST3 and Audio Unit instrument. The route of a run, ride or hike shapes the waves, and its heart rate, cadence, speed and power can move them: a synth with human imperfections built in. The same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
 
 - **Waves from the real world.** No two routes make the same wavetable, and a heart rate on pitch or level drifts the way a body does, not the way a sine LFO does.
-- **Controlled chaos.** A section oscillator can be an LFO's shape, and that LFO can move Position, which changes the section, which changes the LFO: a loop that behaves like a double pendulum. At slow rates the sound keeps changing without repeating. (The Marine Layer preset does this.)
+- **Controlled chaos.** A section oscillator can be an LFO's shape, and that LFO can move Position, which changes the section, which changes the LFO: a loop that behaves like a double pendulum. At slow rates the sound keeps changing without repeating. (The Deadmouse and Quicksilver presets do this.)
 
 **Download:** [Mac](https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-mac.zip) (VST3 and AU, macOS 11+) or [Windows](https://github.com/kstabinski/kevs-kitchen/releases/latest/download/Waverunner-windows.zip) (VST3), with install notes in each zip. Free software under the [GNU AGPLv3](../LICENSE).
 
@@ -86,8 +86,10 @@ To use a JUCE checkout you already have, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/pa
 **The window** is the synth's interface, served from inside the plugin (it works offline). Every knob has a tooltip, and so do the menus and switches that need one; rest the pointer on it. From the top:
 - **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable, and which version, format, host and OS this is: include that line in a bug report) and the window's size.
 - **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, Glide, Voices, the output meter and Master.
-- **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise with Analog.
+- **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise, with **Drift** (small, slow differences between voices in pitch and filter, as on an analog synth) and **Stagger** (unison copies and the notes of a chord each read the route a little apart, like runners at a staggered start).
 - **Filter** (Ladder 24, Low-pass 24/12, High-pass 12, Band-pass 12, Notch 12, Comb, Formant, Off), the amp envelope and two mod envelopes, and four LFOs. An LFO's shape can be a basic one, an oscillator's wave, or the activity's heart rate, cadence, speed, power or grade; synced, its slowest rate is **Activity**, one cycle over the activity's moving time.
+  - **Section metrics** are those metrics over the stretch Position is on (five times Grain long, at least 5% of the activity), with the line between its ends taken out, as Wander, Heading and Hills are: each cycle loops without a jump, and the shape moves with Position (so an LFO on Position feeds back on itself). They're scaled across the whole activity, so a calm stretch stays calm and a surge moves a lot.
+  - **Out & Back** (a switch on each LFO) plays the shape forward one cycle and backward the next, so it never jumps from the end back to the start: a saw becomes a smooth rise and fall, an activity shape runs to the finish and back.
 - **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob (the EQ has none), and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
 - **Four macros.** Click a macro's name, then drag any smooth knob or chip to set how far the macro moves it (double-click removes it). Macros add to the knobs rather than move them, so automating one macro leaves the patch as it is. LFOs and the mod envelopes can drive a macro.
 - **The piano** lights up with the notes Ableton plays. Notes come only from the host.
@@ -99,7 +101,7 @@ Double-click a knob's value to type one. After Randomize or a preset, **Undo** a
 **Activities.** Ten are built in: four races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
 
 **In Ableton:**
-- Every setting is a host parameter (199, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
+- Every setting is a host parameter (204, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
 - Synced LFOs and the delay follow the project's tempo.
 - MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
 - The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.
@@ -114,6 +116,7 @@ src/core/     the synth, with no dependencies (the plugin, the tests and wr_rend
   Track         GPS tracks, the resampled route, the heart rate / cadence / pace / power / grade curves
   Params        a patch, read and written as JSON
   Json          a small JSON reader and writer
+  PatchFields   the knobs by id, and the macros applied to a patch (the website's engine uses it)
 src/plugin/   the JUCE plugin
   PluginProcessor   audio, MIDI, threads, the activity, presets, the project's state
   ParamTable        every patch setting as a host parameter, with the knobs' ranges and curves
@@ -121,7 +124,9 @@ src/plugin/   the JUCE plugin
   ActivityFiles     your saved activities;  PresetFiles: your saved presets;  Gpx: GPX reading
   WebEditor         the window: a web view of ui/ and web/, served from inside the plugin
   UiBridge          the messages between the window and the plugin (testable without a web view)
-web/          the synth interface and the JavaScript engine (the website plays this engine)
+web/          the synth interface, and the engine for the website: src/core compiled to WebAssembly
+              (waverunner-engine.wasm), its wrapper (waverunner-engine.js), the audio worklet and the table worker
+src/wasm/     the WebAssembly interface (api.cpp); tools/build_wasm.sh builds it
 ui/           the plugin's own page around it: host.js (the bridge, header, effects' pictures and
               order, presets as files, Undo), macros.js, tooltips.js, route3d.js, explainer.js, plugin.css;
               browser.js stands in for the plugin when the page runs in a browser (the website);
@@ -136,20 +141,28 @@ tools/        render.cpp (wr_render), publish_site.js, make_waverunner_data.py
 ## Tests
 
 `ctest` runs them all:
-- **parity**: the C++ engine against the JavaScript engine (`web/`, run in Node): the wavetables, the metric curves, and the audio of every factory preset and of scenarios covering the rest of the engine, sample for sample.
+- **parity**: the native core against the same core compiled to WebAssembly, as the website plays it (run in Node through the website's own worklet and table worker): the wavetables, the metric curves, and the audio of every factory preset and of scenarios covering the rest of the engine, sample for sample. It fails if `src/core/` changed and the `.wasm` wasn't rebuilt.
 - **plugin**: the plugin layer with the real processor: presets through the host parameters, the processor against the engine alone, MIDI timing, Grain rebuilds, every built-in activity, GPX files, your activities and presets, saving and reopening a project, macros, the effect slots, and the window's messages.
 - **host-vst3** (and **host-au** on a Mac): `wr_host_check` loads the built plugin as a host does and plays it at several sample rates and block sizes, restores its state into a new instance, and creates and deletes it 20 times. `wr_host_check <plugin> --show-editor 20` also opens its window for 20 seconds (on Linux, that needs a display with a window manager).
 - **ui-page** (with Playwright): the window's page in Chromium, with a stand-in for the plugin.
 
 ## The website
 
-kevinstabinski.com shows the plugin's own window, running in the browser: `ui/index.html` and `host.js` as in the plugin, with `ui/browser.js` in the plugin's place. It answers the window's messages as the plugin does, plays the JavaScript engine (`web/`), applies the macros in it, and keeps presets and your activities in the browser. In a browser the window also has the computer keyboard, Connect MIDI and a BPM knob. After changing `ui/`, `web/`, `data/` or `presets/`:
+kevinstabinski.com shows the plugin's own window, running in the browser: `ui/index.html` and `host.js` as in the plugin, with `ui/browser.js` in the plugin's place. It answers the window's messages as the plugin does, plays the plugin's own engine compiled to WebAssembly (`web/waverunner-engine.wasm`), with the macros applied in it, and keeps presets and your activities in the browser. In a browser the window also has the computer keyboard, Connect MIDI and a BPM knob. After changing `ui/`, `web/`, `data/` or `presets/`:
 
 ```bash
 node tools/publish_site.js ../../kevinstabinski.com
 ```
 
-It writes the whole app into the site's `waverunner-app/` folder; `waverunner.html` shows it in a frame. A change to the sound goes in both engines (`web/waverunner-synth-worklet.js` and `src/core/`), and the parity test holds them together.
+It writes the whole app into the site's `waverunner-app/` folder; `waverunner.html` shows it in a frame.
+
+There is one engine. A change to the sound goes in `src/core/` only; then rebuild the website's copy and commit it with the change:
+
+```bash
+tools/build_wasm.sh
+```
+
+It needs clang with the WebAssembly target and the WASI libraries (see the top of the script). The parity test fails until the `.wasm` matches the C++.
 
 To rebuild `data/waverunner.json` from Strava, see the top of `tools/make_waverunner_data.py`.
 

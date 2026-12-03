@@ -41,7 +41,7 @@
   // ---- which parameter a knob is -------------------------------------------------------------
   const OSC_NAMES = ["Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
   const SIMPLE = {
-    global: { Position: "pos", Grain: "grain", Glide: "glide", Master: "master", Analog: "analog" },
+    global: { Position: "pos", Grain: "grain", Stagger: "pack", Glide: "glide", Master: "master", Drift: "analog" },
     osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width", Warp: "WarpAmt" },
     subnoise: { Sub: "sub", Noise: "noise", Color: "noiseColour" },
     filter: { Cutoff: "cutoff", Res: "res", Drive: "drive", "Key track": "keytrack", Vel: "velCut" },
@@ -71,7 +71,7 @@
     // A synced LFO rate or delay time is a note value, not a continuous knob.
     const top = k.querySelector(".k-dial")?.getAttribute("aria-valuemax");
     if (label === "Rate" && k.closest(".lfo") && top !== "20" || label === "Time" && k.closest(".fx") && top !== "2.4") return null;
-    if (SIMPLE.global[label] && (k.closest("#syn-global-knobs, #master-slot") || label === "Analog")) return SIMPLE.global[label];
+    if (SIMPLE.global[label] && (k.closest("#syn-global-knobs, #master-slot") || label === "Drift" || label === "Stagger")) return SIMPLE.global[label];
     const osc = k.closest(".osc");
     if (osc) {
       const i = OSC_NAMES.indexOf(osc.querySelector(".pow")?.textContent.trim());

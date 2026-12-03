@@ -14,7 +14,13 @@ enum class Dest { None, Pos, Cutoff, Res, Pitch, Vol, Pan, M1, M2, M3, M4 };
 inline bool directDest(Dest d) { return d != Dest::None && int(d) <= int(Dest::Pan); }
 constexpr int kNumDests = 6;   // excluding None; index = int(dest) - 1
 
-enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace, Power, Grade };
+enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace, Power, Grade,
+                   // The section's own metrics: across the stretch at Position (as long as the metric
+                   // window), with the line between its ends taken out, so each cycle loops seamlessly.
+                   SecHeartRate, SecCadence, SecPace, SecPower, SecGrade };
+inline bool isSectionMetric(Shape s) { return s >= Shape::SecHeartRate && s <= Shape::SecGrade; }
+// Shapes read over the whole activity, which Mirror can play forward then backward.
+inline bool isWholeActivity(Shape s) { return (s >= Shape::W3 && s <= Shape::W5) || (s >= Shape::HeartRate && s <= Shape::Grade); }
 enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off, Notch, Comb, Formant };   // new types go last, so saved indices keep their meaning
 enum class VoiceMode { Poly8, Poly6, Poly4, Mono, Legato };
 // The effects a slot can hold (new ones go last, so saved indices keep their meaning).
@@ -59,10 +65,12 @@ struct LfoParams {
     bool sync = false;
     int div = 5;   // "1/4"
     bool retrig = false;
+    bool mirror = false;   // whole-activity shapes: forward one cycle, backward the next (no jump at the wrap)
 };
 
 struct Params {
     double pos = 0.35, grain = 0.05, master = 0.7, analog = 0, glide = 0, bpm = 120;
+    double pack = 0;   // Pack: unison copies and notes read the route a little apart (0 = all at Position)
     VoiceMode voices = VoiceMode::Poly8;
     struct { double amp = 0.75, cut = 0; } vel;
     struct { double level = 0, oct = -1; } sub;

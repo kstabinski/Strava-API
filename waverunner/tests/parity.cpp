@@ -1,7 +1,11 @@
-// Parity test: the C++ core against the JavaScript engine (web/), which the website plays.
+// Parity test: the native C++ core against the same core compiled to WebAssembly, which the
+// website plays (web/waverunner-engine.wasm, driven through the website's own worklet and worker).
 //
-//   node tests/reference.js build/ref        (renders with the JavaScript engine, in Node)
-//   build/wr_parity data build/ref           (renders the same things in C++ and compares)
+//   node tests/reference.js build/ref        (renders with the WebAssembly engine, in Node)
+//   build/wr_parity data build/ref           (renders the same things natively and compares)
+//
+// It also catches a stale .wasm: change src/core/ and the website's engine must be rebuilt
+// (tools/build_wasm.sh) for this to pass.
 //
 // Checks the band-limited wavetables, the metric curves, and the audio of every factory preset
 // plus scenarios that cover the rest of the engine. Exits non-zero if anything is off.

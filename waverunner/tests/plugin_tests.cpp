@@ -150,8 +150,8 @@ int main() {
         }
         p->applyPreset(factory.front());   // back to Init for what follows
         // Every patch field except BPM (the project's tempo sets that), and the four macros first.
-        CHECK(ParamTable::get().defs().size() == 195, "expected 195 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 199, "expected 199 host parameters (4 macros and the patch's 195), got %d", p->getParameters().size());
+        CHECK(ParamTable::get().defs().size() == 200, "expected 200 patch parameters, got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 204, "expected 204 host parameters (4 macros and the patch's 200), got %d", p->getParameters().size());
         CHECK(p->getParameters()[0]->getName(20) == "Macro 1" && p->getParameters()[3]->getName(20) == "Macro 4", "the macros come first");
         auto index = [&](const char* id) { auto* q = p->state().getParameter(id); return q ? q->getParameterIndex() : -1; };
         CHECK(index("osc1Warp") == index("osc1Width") + 1 && index("osc1WarpSrc") + 1 == index("osc2On"), "each oscillator's Warp is with its other parameters");
@@ -180,8 +180,10 @@ int main() {
 
     std::printf("Processor vs engine, and sample-accurate MIDI\n");
     {
-        // Analog, a wave LFO on Position and a long Grain; FM; legato with a ladder; comb and noise.
-        for (const char* preset : {"Init", "Marine Layer", "Ridgeline Keys", "Hiei Acid", "Trail Pluck"}) {
+        // Analog, a wave LFO and Out & Back on Position, a long Grain and a comb filter; FM; legato with a
+        // notch; noise, the formant filter and Stagger; Stagger with section metrics. (Not a preset with an
+        // LFO on a macro: the engine alone below doesn't apply macros as they move.)
+        for (const char* preset : {"Init", "Night Before", "Woodgrain", "IGOR", "Rain Delay", "Glowstick"}) {
             // Patch first, then prepareToPlay (which waits for the tables), then play straight away,
             // so the processor's engine starts from the same state as the one below.
             auto p = std::make_unique<WaverunnerProcessor>();
@@ -281,7 +283,7 @@ int main() {
     {
         auto p = makeProcessor();
         const auto& all = p->builtInActivities();
-        CHECK(all.size() == 10, "%zu built-in activities, expected 10", all.size());
+        CHECK(all.size() == 12, "%zu built-in activities, expected 12", all.size());
         juce::AudioBuffer<float> buf(2, 128);
         for (const auto& r : all) {
             p->selectBuiltIn(juce::String(r.id));
@@ -339,8 +341,8 @@ int main() {
     std::printf("Presets set the macros\n");
     {
         auto a = makeProcessor();
-        applyPreset(*a, "Ridgeline Keys");   // Bark, Tremolo, Wear, Space
-        CHECK(a->macros().names()[0] == "Bark" && a->macros().names()[3] == "Space" && a->macros().amount(0, "osc3WarpAmt") > 0.01f && a->macros().amount(1, "lfo1Amt") > 0.05f,
+        applyPreset(*a, "Velvet Room");   // Tine, Hold, Space
+        CHECK(a->macros().names()[0] == "Tine" && a->macros().names()[2] == "Space" && a->macros().amount(0, "osc3WarpAmt") > 0.01f && a->macros().amount(1, "env1D") > 0.05f,
               "a factory preset names its macros and assigns them");
         applyPreset(*a, "Init");   // none
         CHECK(a->macros().toJson().dump() == "[[],[],[],[]]" && a->macros().names()[0].isEmpty(), "Init clears them");
@@ -410,6 +412,38 @@ int main() {
         b->getStateInformation(again);
         CHECK(again == saved, "saving the reopened project gave different data");
 
+        // The preset the menu showed reopens with the project.
+        a->setPresetShown("b:Tuscan Organ");
+        juce::MemoryBlock withPreset;
+        a->getStateInformation(withPreset);
+        auto c = makeProcessor();
+        c->setStateInformation(withPreset.getData(), int(withPreset.getSize()));
+        CHECK(c->presetShown() == "b:Tuscan Organ", "the preset menu's choice reopens with the project: %s", c->presetShown().toRawUTF8());
+
+        // Menus keep their choice when they gain choices: an LFO on Grade, Section heart rate.
+        setParam(*a, "lfo1Shape", float(int(Shape::Grade)));
+        setParam(*a, "lfo2Shape", float(int(Shape::SecHeartRate)));
+        juce::MemoryBlock v2;
+        a->getStateInformation(v2);
+        auto d2 = makeProcessor();
+        d2->setStateInformation(v2.getData(), int(v2.getSize()));
+        CHECK(paramsFrom(d2->state()).lfo[0].shape == Shape::Grade && paramsFrom(d2->state()).lfo[1].shape == Shape::SecHeartRate, "LFO shapes reopen as saved");
+        // A project saved by Waverunner 1.0 kept the host's 0..1, over a menu of 16 shapes.
+        Json v1 = Json::parse(v2.toString().toStdString());
+        v1.set("version", 1);
+        Json old = Json::object();
+        for (auto* q : a->getParameters())
+            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(q)) old.set(rp->paramID.toStdString(), double(rp->getValue()));
+        old.set("lfo1Shape", 15.0 / 15);   // Grade, the last of 1.0's 16
+        old.set("lfo2Shape", 11.0 / 15);   // Heart rate
+        v1.set("params", old);
+        const std::string v1Text = v1.dump();
+        auto e1 = makeProcessor();
+        e1->setStateInformation(v1Text.data(), int(v1Text.size()));
+        CHECK(paramsFrom(e1->state()).lfo[0].shape == Shape::Grade && paramsFrom(e1->state()).lfo[1].shape == Shape::HeartRate,
+              "a 1.0 project's LFO shapes reopen as they were (got %d, %d)", int(paramsFrom(e1->state()).lfo[0].shape), int(paramsFrom(e1->state()).lfo[1].shape));
+        CHECK(std::abs(paramsFrom(e1->state()).filter.cutoff - 777) < 0.5, "and its knobs as they were: cutoff %g", paramsFrom(e1->state()).filter.cutoff);
+
         // Garbage and other plugins' data leave the sound alone.
         const juce::String before = juce::String(paramsFrom(b->state()).toJson().dump());
         for (const char* junk : {"", "{", "{\"plugin\":\"Other\",\"patch\":{\"master\":0}}", "\x01\x02\x03"})
@@ -457,8 +491,8 @@ int main() {
         CHECK(q->macros().amount(0, "cutoff") == 0.25f && q->macros().amount(1, "cutoff") == -0.25f && q->macros().amount(0, "reverbMix") == 0.5f,
               "assignments reopen with the project");
         CHECK(std::abs(q->state().getParameter("macro2")->getValue() - 1.0f) < 1e-6f, "and so do the macros' values");
-        applyPreset(*q, "Tuscan Flute");   // its own macros (Breath, Vibrato, Tone, Space)
-        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Breath" && q->macros().amount(0, "noise") > 0,
+        applyPreset(*q, "Velvet Room");   // its own macros (Tine, Hold, Space)
+        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Tine" && q->macros().amount(0, "osc3WarpAmt") > 0,
               "loading a factory preset replaces the assignments with its own");
         Json old = Json::parse(saved.toString().toStdString());
         old.set("macros", Json());
@@ -739,8 +773,8 @@ int main() {
         sent.clear();
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
-              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 103 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
-              "ready: the 103 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 104 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt") && of("macroInfo")[0]["targets"].hasProperty("pack"),
+              "ready: the 104 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount and Pack among them");
         const int m3 = p->state().getParameter("macro3")->getParameterIndex();
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));

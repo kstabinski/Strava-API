@@ -1,0 +1,315 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Flower Boy",
+ "author": "Kev's Kitchen",
+ "category": "Bass",
+ "notes": "A warm, gliding legato bass-lead that slowly sweeps along the Eugene Marathon. Drift moves it around the stereo field.",
+ "activity": {
+  "id": "eugene"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "id": "osc3Pan",
+     "amt": 0.3
+    },
+    {
+     "id": "osc4Pan",
+     "amt": -0.3
+    }
+   ],
+   [
+    {
+     "id": "lfo2Amt",
+     "amt": 0.04
+    }
+   ],
+   [
+    {
+     "id": "cutoff",
+     "amt": 0.25
+    },
+    {
+     "id": "drive",
+     "amt": 0.2
+    }
+   ],
+   []
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "names": [
+   "Drift",
+   "Wobble",
+   "Bloom",
+   ""
+  ]
+ },
+ "patch": {
+  "pos": 0.36,
+  "grain": 0.054,
+  "master": 0.551,
+  "analog": 0.45,
+  "glide": 0.07,
+  "bpm": 120,
+  "voices": "legato",
+  "vel": {
+   "amp": 0.52,
+   "cut": 0.28
+  },
+  "sub": {
+   "level": 0.7,
+   "oct": -1
+  },
+  "noise": {
+   "level": 0.15,
+   "color": 0.3
+  },
+  "fx": {
+   "dist": {
+    "on": true,
+    "drive": 0.5,
+    "tone": 0.45,
+    "mix": 0.45,
+    "type": "soft"
+   },
+   "chorus": {
+    "on": false,
+    "rate": 0.5,
+    "depth": 0.5,
+    "mix": 0.5,
+    "voices": 2
+   },
+   "delay": {
+    "on": false,
+    "sync": true,
+    "div": "1/8D",
+    "time": 0.35,
+    "fb": 0.35,
+    "mix": 0.2,
+    "pingpong": true
+   },
+   "reverb": {
+    "on": true,
+    "size": 0.5,
+    "damp": 0.5,
+    "mix": 0.1,
+    "pre": 0
+   },
+   "eq": {
+    "on": false,
+    "low": 0,
+    "mid": 0,
+    "high": 0,
+    "lowFreq": 120,
+    "midFreq": 1000,
+    "highFreq": 6000,
+    "midQ": 0.7
+   },
+   "phaser": {
+    "on": false,
+    "rate": 0.3,
+    "color": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/4",
+    "stages": 6
+   },
+   "flanger": {
+    "on": false,
+    "rate": 0.15,
+    "fb": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/2"
+   },
+   "crush": {
+    "on": false,
+    "bits": 8,
+    "rate": 12000,
+    "mix": 1
+   },
+   "tape": {
+    "on": true,
+    "wow": 0.18,
+    "drive": 0.12,
+    "tone": 0.75,
+    "mix": 1
+   },
+   "comp": {
+    "on": true,
+    "amount": 0.33,
+    "attack": 0.01,
+    "release": 0.2,
+    "ratio": 4,
+    "auto": true,
+    "mix": 0.8
+   },
+   "slots": [
+    "dist",
+    "comp",
+    "tape",
+    "reverb"
+   ]
+  },
+  "osc": [
+   {
+    "on": true,
+    "level": 0.3,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.1,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.65,
+    "pan": 0,
+    "oct": -1,
+    "semi": 0,
+    "fine": 0,
+    "uni": 3,
+    "detune": 0.25,
+    "spread": 0.8,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 3
+   },
+   {
+    "on": true,
+    "level": 0.6,
+    "pan": 0,
+    "oct": -1,
+    "semi": 0,
+    "fine": 3,
+    "uni": 2,
+    "detune": 0.21,
+    "spread": 0.34,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 4
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   }
+  ],
+  "filter": {
+   "type": "ladder",
+   "cutoff": 900,
+   "res": 0.25,
+   "drive": 0.3,
+   "keytrack": 0.4
+  },
+  "env1": {
+   "a": 0.3,
+   "d": 2.0,
+   "s": 0.7,
+   "r": 1.2
+  },
+  "env2": {
+   "a": 0.001,
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
+  },
+  "env3": {
+   "a": 0.001,
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
+  },
+  "lfo": [
+   {
+    "shape": "m:hr",
+    "rate": 0.03,
+    "dest": "cutoff",
+    "amt": 0.03,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "w1",
+    "rate": 0.2,
+    "dest": "pitch",
+    "amt": 0.006,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "w2",
+    "rate": 0.04,
+    "dest": "m1",
+    "amt": 0.4,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "tri",
+    "rate": 0.05,
+    "dest": "pos",
+    "amt": 0.2,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   }
+  ]
+ }
+}

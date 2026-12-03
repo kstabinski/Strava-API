@@ -2,7 +2,7 @@
    in the plugin's place. It answers the window's messages as the plugin does (src/plugin/UiBridge.cpp
    lists them; so does the top of host.js), so the website shows exactly the plugin:
 
-     the sound        the JavaScript engine (web/waverunner-synth-worklet.js) in an AudioWorklet,
+     the sound        the plugin's C++ engine, compiled to WebAssembly (web/waverunner-engine.wasm), in an AudioWorklet,
                       with the macros applied in it, block by block, as the plugin applies them;
      your presets     kept in this browser (the plugin keeps them as files);
      your activities  GPX files you load, kept in this browser;
@@ -20,7 +20,7 @@
   // ---- storage ----------------------------------------------------------------------------------
   const LS = (() => { try { localStorage.setItem("wr-probe", "1"); localStorage.removeItem("wr-probe"); return localStorage; } catch (e) { return null; } })();
   const KEY = { patch: "waverunner-app-patch", macros: "waverunner-app-macros", activity: "waverunner-app-activity",
-    presets: "waverunner-app-presets", activities: "waverunner-app-activities", store: "waverunner-app-store" };
+    presets: "waverunner-app-presets", activities: "waverunner-app-activities", store: "waverunner-app-store", presetShown: "waverunner-app-preset-shown" };
   const load = (k, fallback) => { try { const v = LS && LS.getItem(KEY[k]); return v == null ? fallback : JSON.parse(v) ?? fallback; } catch (e) { return fallback; } };
   const keep = (k, v) => { try { if (!LS) return false; LS.setItem(KEY[k], JSON.stringify(v)); return true; } catch (e) { return false; } };
   const later = {};   // writes that can wait a moment (the patch changes as a knob turns)
@@ -56,8 +56,13 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can't run the synth (it needs AudioWorklet).");
       const ctx = new AC({ latencyHint: "interactive" });
+      // The engine is the plugin's own, compiled to WebAssembly (waverunner-engine.wasm).
+      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm").then((r) => {
+        if (!r.ok) throw new Error("Couldn't load the synth engine.");
+        return r.arrayBuffer();
+      }), ctx.audioWorklet.addModule("waverunner-engine.js")]);
       await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
-      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
+      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => { if (data && data.type === "state") stateFrom(data); };
       engine.ctx = ctx; engine.node = node;
@@ -90,7 +95,7 @@
   function sendMacros() {
     const amounts = {};
     mac.map.forEach((list, m) => (list || []).forEach(({ id, amt }) => { if (T[id] && T.path(id)) (amounts[id] = amounts[id] || [0, 0, 0, 0])[m] = +amt || 0; }));
-    const targets = Object.entries(amounts).map(([id, amts]) => ({ path: T.path(id), lo: T[id][0], hi: T[id][1], curve: T[id][2], amts }));
+    const targets = Object.entries(amounts).map(([id, amts]) => ({ id, lo: T[id][0], hi: T[id][1], curve: T[id][2], amts }));
     toEngine({ type: "macros", mac: { values: mac.values.slice(), targets } });
     keepSoon("macros", () => mac);
   }
@@ -238,7 +243,9 @@
       presets[name] = presetFile(name, p);
       if (keepPresets()) emit({ type: "presetImported", name, preset: JSON.stringify(presets[name]) });
     } else if (t === "store") { store[m.key] = String(m.value); keep("store", store); }
+    else if (t === "presetShown") keep("presetShown", String(m.value || ""));   // the preset menu, shown again next visit
     else if (t === "ready") {
+      emit({ type: "presetShown", value: load("presetShown", "") });
       emit({ type: "about", version: window.WaverunnerVersion || "", format: "Web" });
       emit({ type: "patch", json: JSON.stringify(knobs) });
       listActivities();

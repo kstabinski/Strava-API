@@ -1,13 +1,15 @@
 #!/usr/bin/env node
-/* Renders reference output with the JavaScript engine the website plays (web/), for the C++
-   parity test to compare against:
+/* Renders reference output with the engine the website plays: the plugin's C++ core compiled to
+   WebAssembly (web/waverunner-engine.wasm), driven through the website's own worklet and table
+   worker, for the parity test to compare against the native build:
 
      node tests/reference.js <out dir>
 
    Writes <out dir>/scenarios.json (what to play), <out dir>/*.f32 (the website's audio, left
    then right, 32-bit float), tables-*.f32 (every oscillator's band-limited tables and gains)
-   and curves.json (heart rate / pace curves). Math.random is replaced by the same seeded
-   generator the C++ engine uses, so the analog drift, random LFOs and noise line up too. */
+   and curves.json (heart rate / pace curves). Each scenario's engine gets the seed the native
+   one gets, so the analog drift, random LFOs and noise line up too. If the C++ changes and the
+   .wasm isn't rebuilt (tools/build_wasm.sh), the parity test fails. */
 "use strict";
 const fs = require("fs");
 const path = require("path");
@@ -19,43 +21,41 @@ fs.mkdirSync(out, { recursive: true });
 const src = (f) => fs.readFileSync(path.join(web, f), "utf8");
 const SR = 48000, BLOCK = 128, SEED = 12345;
 
-function mulberry32(a) {
-  return function () {
-    a |= 0; a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 // ---- the synth's code, each in its own sandbox --------------------------------------------------
 const coreCtx = vm.createContext({});
 coreCtx.self = coreCtx;
 vm.runInContext(src("waverunner-core.js"), coreCtx);
 const W = coreCtx.WaverunnerCore;
 
+const wasmBytes = fs.readFileSync(path.join(web, "waverunner-engine.wasm"));
+const wasmModule = new WebAssembly.Module(wasmBytes);
+
+// The website's table worker, as a page loads it (its fetch of the engine answered from disk).
 function tableWorker() {
-  const ctx = vm.createContext({});
+  const ctx = vm.createContext({ WebAssembly, Float32Array, Float64Array, Uint8Array });
   ctx.self = ctx;
   ctx.importScripts = (f) => vm.runInContext(src(f), ctx);
+  ctx.fetch = async (f) => ({ ok: true, arrayBuffer: async () => fs.readFileSync(path.join(web, f)) });
   let reply = null;
   ctx.postMessage = (m) => { reply = m; };
   vm.runInContext(src("waverunner-tables.js"), ctx);
   let req = 0;
-  return (run, grain) => {
-    ctx.onmessage({ data: { reqId: ++req, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain } });
+  return async (run, grain) => {
+    await ctx.onmessage({ data: { reqId: ++req, id: run.id, track: { lat: run.track.lat, lng: run.track.lng, alt: run.track.alt }, grain } });
     if (reply.type !== "tables") throw new Error(reply.message);
+    if (reply.engine !== "wasm") throw new Error("the table worker didn't use the WebAssembly engine");
     return reply.oscs;
   };
 }
 
+// The website's audio worklet, with the engine module it's given.
 function newSynth(seed) {
-  const ctx = vm.createContext({ sampleRate: SR, __rand: mulberry32(seed) });
+  const ctx = vm.createContext({ sampleRate: SR, WebAssembly, Float32Array, Float64Array, Uint8Array });
   vm.runInContext(`class AudioWorkletProcessor { constructor() { this.port = { postMessage() {}, onmessage: null }; } }
-    function registerProcessor(name, cls) { globalThis.__proc = cls; }
-    Math.random = __rand;`, ctx);
+    function registerProcessor(name, cls) { globalThis.__proc = cls; }`, ctx);
+  vm.runInContext(src("waverunner-engine.js"), ctx);
   vm.runInContext(src("waverunner-synth-worklet.js"), ctx);
-  return new ctx.__proc();
+  return new ctx.__proc({ processorOptions: { wasm: wasmModule, seed } });
 }
 
 // ---- data -----------------------------------------------------------------------------------
@@ -84,10 +84,19 @@ const writeF32 = (file, chunks) => {
   for (const c of chunks) { buf.set(c, o); o += c.length; }
   fs.writeFileSync(path.join(out, file), Buffer.from(buf.buffer));
 };
+(async () => {
+// Every knob a macro can drive (ui/macro-targets.js) must be one the engine's macros know.
+{
+  const T = require(path.join(here, "../ui/macro-targets.js")), probe = vm.createContext({ WebAssembly, Float32Array, Float64Array, Uint8Array });
+  vm.runInContext(src("waverunner-engine.js"), probe);
+  const e = probe.WaverunnerEngine.create(wasmModule), unknown = Object.keys(T).filter((id) => !e.fieldKnown(id));
+  if (unknown.length) throw new Error("the engine's macros don't know: " + unknown.join(", "));
+  console.log(`Macros: all ${Object.keys(T).length} knobs a macro can drive are known to the engine`);
+}
 const tableChecks = [];
 const worker = tableWorker();
 for (const [id, grain] of [["cherry-blossom", 0.05], ["eugene", 0.05], ["marine-corps", 0.05], ["philly", 0.05], ["eugene", 0.01], ["eugene", 0.4], ["cherry-blossom", 1], ["eugene", 1]]) {
-  const oscs = worker(runs[id], grain), chunks = [];
+  const oscs = await worker(runs[id], grain), chunks = [];
   for (const o of oscs) { chunks.push(...o.levels, o.gain); }
   const file = `tables-${id}-${grain}.f32`;
   writeF32(file, chunks);
@@ -189,13 +198,31 @@ custom("two mod envelopes: a pitch drop and a resonance sweep", "marine-corps", 
   [...phrase, { block: 200, type: "params", patch: { env3: { a: 0.3, d: 0.5, s: 0.4, r: 0.6, dest: "res", amt: 0.6 } } }]);
 custom("distortion, then the other effects", "philly", {
   fx: { dist: { on: true, drive: 0.8, tone: 0.45, mix: 0.85 }, chorus: { on: true, mix: 0.4 }, reverb: { on: true, mix: 0.3 } } }, phrase);
+custom("section metrics as LFOs while Position moves (heart rate, speed, power, grade)", "eugene", {
+  lfo: [{ shape: "s:hr", rate: 2.3, dest: "cutoff", amt: 0.5 }, { shape: "s:pace", rate: 1.7, dest: "pitch", amt: 0.02, retrig: true },
+    { shape: "s:pwr", rate: 3, dest: "pan", amt: 0.8 }, { shape: "tri", rate: 0.9, dest: "pos", amt: 0.3 }], grain: 0.04 },
+  [...phrase, { block: 200, type: "params", patch: { lfo: [{ shape: "s:grade" }, {}, {}, {}], grain: 0.2 } }, { block: 200, type: "tables", grain: 0.2 }]);
+custom("section metrics driving Position (the loop), cadence and grade on a hike", "hiei", {
+  lfo: [{ shape: "s:cad", rate: 2, dest: "cutoff", amt: 0.6 }, { shape: "s:grade", rate: 1.1, dest: "vol", amt: 0.5, retrig: true },
+    { shape: "s:hr", rate: 0.7, dest: "pos", amt: 0.25 }, { shape: "s:pace", rate: 2.5, dest: "res", amt: 0.4 }] }, phrase);
+custom("Mirror on whole-activity shapes (free and key-synced), and off", "cherry-blossom", {
+  lfo: [{ shape: "m:hr", rate: 3, dest: "cutoff", amt: 0.5, mirror: true }, { shape: "w4", rate: 2.2, dest: "pitch", amt: 0.03, retrig: true, mirror: true },
+    { shape: "m:pace", rate: 2.7, dest: "pan", amt: 0.6, mirror: false }, { shape: "w5", rate: 1.3, dest: "vol", amt: 0.4, mirror: true }],
+  osc: [{ on: true }, {}, {}, { on: true, level: 0.4 }, {}, {}] }, phrase);
+custom("Out and back on basic and section shapes (saw, ramp of a section, a section metric)", "eugene", {
+  lfo: [{ shape: "saw", rate: 2.5, dest: "cutoff", amt: 0.5, mirror: true }, { shape: "w1", rate: 1.8, dest: "pitch", amt: 0.03, retrig: true, mirror: true },
+    { shape: "s:hr", rate: 2.2, dest: "pan", amt: 0.7, mirror: true }, { shape: "square", rate: 1.1, dest: "vol", amt: 0.3, mirror: true }] }, phrase);
+custom("Pack: unison copies and chord notes along the route, Position moving", "marine-corps", {
+  pack: 0.7, osc: [{ uni: 5, detune: 0.2 }, { uni: 7, detune: 0.15, spread: 0.9 }, { on: true, uni: 3 }, {}, {}, {}],
+  lfo: [{ shape: "tri", rate: 0.8, dest: "pos", amt: 0.2 }, {}, {}, {}] },
+  [...phrase, { block: 220, type: "params", patch: { pack: 0.25 } }]);
 custom("unsynced delay, chorus and reverb", "eugene", {
   fx: { chorus: { on: true, rate: 1.3, depth: 0.9, mix: 0.7 }, delay: { on: true, sync: false, time: 0.21, fb: 0.6, pingpong: false, mix: 0.4 }, reverb: { on: true, size: 0.9, damp: 0.7, mix: 0.5 } } },
   phrase, 700);
 
 const t0 = Date.now();
-scenarios.forEach((sc, i) => {
-  const synth = newSynth(SEED + i), tables = worker(runs[sc.run], sc.patch.grain);
+for (const [i, sc] of scenarios.entries()) {
+  const synth = newSynth(SEED + i), tables = await worker(runs[sc.run], sc.patch.grain);
   const send = (patch) => synth.onMessage({ type: "params", p: { ...patch, cap: patch.cap || 8 } });
   let patch = sc.patch;
   send(patch);
@@ -207,7 +234,7 @@ scenarios.forEach((sc, i) => {
     for (const e of sc.events) {
       if (e.block !== b) continue;
       if (e.type === "params") { patch = merge(patch, e.patch); send(patch); }
-      else if (e.type === "tables") synth.onMessage({ type: "tables", oscs: worker(runs[sc.run], e.grain) });
+      else if (e.type === "tables") synth.onMessage({ type: "tables", oscs: await worker(runs[sc.run], e.grain) });
       else synth.onMessage(e);
     }
     synth.process([], [[oL, oR]]);
@@ -216,6 +243,7 @@ scenarios.forEach((sc, i) => {
   sc.seed = SEED + i;
   sc.file = `audio-${i}.f32`;
   writeF32(sc.file, [L, R]);
-});
+}
 fs.writeFileSync(path.join(out, "scenarios.json"), JSON.stringify({ sampleRate: SR, block: BLOCK, tables: tableChecks, scenarios }, null, 1));
 console.log(`Reference: ${tableChecks.length} table sets, ${scenarios.length} scenarios in ${((Date.now() - t0) / 1000).toFixed(1)} s -> ${out}`);
+})().catch((e) => { console.error(e); process.exit(1); });

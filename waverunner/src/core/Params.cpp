@@ -8,7 +8,8 @@ namespace wr {
 
 namespace {
 const char* const kDests[] = {"none", "pos", "cutoff", "res", "pitch", "vol", "pan", "m1", "m2", "m3", "m4"};
-const char* const kShapes[] = {"sine", "tri", "saw", "square", "sh", "w0", "w1", "w2", "w3", "w4", "w5", "m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"};
+const char* const kShapes[] = {"sine", "tri", "saw", "square", "sh", "w0", "w1", "w2", "w3", "w4", "w5", "m:hr", "m:cad", "m:pace", "m:pwr", "m:grade",
+                               "s:hr", "s:cad", "s:pace", "s:pwr", "s:grade"};
 const char* const kFilters[] = {"ladder", "lp24", "lp12", "hp12", "bp12", "off", "notch", "comb", "formant"};
 const char* const kVoices[] = {"8", "6", "4", "mono", "legato"};
 const char* const kWarps[] = {"off", "sync", "bend", "mirror", "quantize", "fm", "ring", "am"};
@@ -86,7 +87,7 @@ Params Params::fromJson(const Json& j, const Params& base) {
     Params p = base;
     if (!j.isObject()) return p;
     num(j, "pos", p.pos); num(j, "grain", p.grain); num(j, "master", p.master); num(j, "analog", p.analog);
-    num(j, "glide", p.glide); num(j, "bpm", p.bpm);
+    num(j, "glide", p.glide); num(j, "bpm", p.bpm); num(j, "pack", p.pack);
     choice(j, "voices", p.voices, kVoices, VoiceMode::Poly8);
     num(j["vel"], "amp", p.vel.amp); num(j["vel"], "cut", p.vel.cut);
     num(j["sub"], "level", p.sub.level); num(j["sub"], "oct", p.sub.oct);
@@ -175,12 +176,14 @@ Params Params::fromJson(const Json& j, const Params& base) {
         flag(l, "sync", L.sync);
         divChoice(l, "div", L.div, 5, true);
         flag(l, "retrig", L.retrig);
+        flag(l, "mirror", L.mirror);
     }
     double cap = p.cap;
     num(j, "cap", cap);
     p.cap = std::clamp(int(cap), 1, 8);
 
     p.pos = std::clamp(p.pos, 0.0, 1.0);
+    p.pack = std::clamp(p.pack, 0.0, 1.0);
     p.grain = std::clamp(p.grain, 0.01, 1.0);   // the website stops at 0.4; the plugin goes to the whole run
     p.bpm = std::clamp(p.bpm, 40.0, 240.0);
     return p;
@@ -189,7 +192,7 @@ Params Params::fromJson(const Json& j, const Params& base) {
 Json Params::toJson() const {
     Json o = Json::object();
     o.set("pos", pos); o.set("grain", grain); o.set("master", master); o.set("analog", analog);
-    o.set("glide", glide); o.set("bpm", bpm); o.set("voices", voicesName(voices));
+    o.set("glide", glide); o.set("bpm", bpm); o.set("pack", pack); o.set("voices", voicesName(voices));
     Json v = Json::object(); v.set("amp", vel.amp); v.set("cut", vel.cut); o.set("vel", v);
     Json s = Json::object(); s.set("level", sub.level); s.set("oct", sub.oct); o.set("sub", s);
     Json n = Json::object(); n.set("level", noise.level); n.set("color", noise.color); o.set("noise", n);
@@ -245,7 +248,7 @@ Json Params::toJson() const {
     for (const auto& L : lfo) {
         Json x = Json::object();
         x.set("shape", shapeName(L.shape)); x.set("rate", L.rate); x.set("dest", destName(L.dest)); x.set("amt", L.amt);
-        x.set("sync", L.sync); x.set("div", divName(L.div)); x.set("retrig", L.retrig);
+        x.set("sync", L.sync); x.set("div", divName(L.div)); x.set("retrig", L.retrig); x.set("mirror", L.mirror);
         lfos.push(x);
     }
     o.set("lfo", lfos);

@@ -28,8 +28,12 @@ const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM"
 const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
+// (In the patch's order. The window groups them: Basic shapes; Section: Wander, Heading, Hills and
+// the section metrics; Activity: Latitude, Longitude, Elevation and the whole-activity metrics.)
 const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Wander", "Heading", "Hills",
-                                "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Speed", "Power", "Grade"};
+                                "Longitude", "Elevation", "Latitude", "Heart rate (activity)", "Cadence (activity)", "Speed (activity)",
+                                "Power (activity)", "Grade (activity)", "Heart rate (section)", "Cadence (section)", "Speed (section)",
+                                "Power (section)", "Grade (section)"};
 juce::StringArray divs() { juce::StringArray a; for (int i = 0; i < kNumDivs; ++i) a.add(divName(i)); return a; }
 // An LFO's: the same, then "Activity" (one cycle over the activity's moving time)
 juce::StringArray lfoDivs() { auto a = divs(); a.add(divName(kDivActivity)); return a; }
@@ -90,7 +94,7 @@ ParamTable::ParamTable() {
     group = "Global";
     num("pos", "Position", 0, 1, Curve::Linear, FIELD(pos), pct);
     num("grain", "Grain", 0.01f, 1.0f, Curve::Log, FIELD(grain), [](float v) { return juce::String(v * 100, v < 0.1f ? 1 : 0) + "%"; });
-    num("analog", "Analog", 0, 1, Curve::Linear, FIELD(analog), pct);
+    num("analog", "Drift", 0, 1, Curve::Linear, FIELD(analog), pct);   // (its id keeps its first name)
     num("glide", "Glide", 0, 1, Curve::Linear, FIELD(glide), [](float v) { return v < 0.001f ? juce::String("Off") : sec(v); });
     num("master", "Master", 0, 1, Curve::Linear, FIELD(master), pct);
     choice("voices", "Voices", kVoices, EFIELD(voices, VoiceMode));
@@ -248,6 +252,14 @@ ParamTable::ParamTable() {
         [](float v) { return v < 0.001f ? juce::String(v * 1000, 2) + " ms" : v < 0.01f ? juce::String(v * 1000, 1) + " ms" : juce::String(juce::roundToInt(v * 1000)) + " ms"; });
     num("compRelease", "Compressor release", 0.02f, 1, Curve::Log, FIELD(fx.comp.release), sec);
     num("compMix", "Compressor mix", 0, 1, Curve::Linear, FIELD(fx.comp.mix), pct);
+
+    // Added in 1.1, after everything else, so the earlier parameters keep their places.
+    // (Each in a group of its own: group ids must not repeat.)
+    group = "Stagger";
+    num("pack", "Stagger", 0, 1, Curve::Linear, FIELD(pack), pct);
+    group = "Out and back";
+    for (size_t i = 0; i < 4; ++i)
+        toggle("lfo" + juce::String(int(i) + 1) + "Mirror", "LFO " + juce::String(int(i) + 1) + " out and back", BFIELD(lfo[i].mirror));
 
     for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }

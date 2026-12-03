@@ -198,7 +198,55 @@ double Engine::shapeValue(const LfoParams& L, double ph, double sh) const {
                       : L.shape == Shape::Power ? curves_->pwr : curves_->grade;
         return c.size() >= 2 ? lookup(c, ph) * 2 - 1 : 0;
     }
+    if (isSectionMetric(L.shape)) return sectionMetric(L.shape, ph);
     return lfoBasic(L.shape, ph, sh);
+}
+
+// ---- section metrics ---------------------------------------------------------------------
+// The metric window: how much of the activity a section metric spans. Five times Grain (bodies
+// change slower than roads turn), at least 5% of the activity, at most all of it.
+double Engine::metricWindow() const { return std::min(1.0, std::max(0.05, 5 * p_.grain)); }
+
+namespace {
+// A section of arr: from start, w long, read at ph, with the line between its ends taken out.
+double detrended(const std::vector<float>& arr, double start, double w, double ph) {
+    const double a = lookup(arr, start), b = lookup(arr, start + w);
+    return lookup(arr, start + ph * w) - (a + ph * (b - a));
+}
+}  // namespace
+
+void Engine::refreshMetrics() {
+    const double w = metricWindow();
+    MetricCache& m = metrics_;
+    if (m.curves == curves_.get() && m.window == w) return;
+    m.curves = curves_.get();
+    m.window = w;
+    m.secScale.fill(0);
+    if (!curves_) return;
+    const std::vector<float>* src[5] = {&curves_->hr, &curves_->cad, &curves_->pace, &curves_->pwr, &curves_->grade};
+    // The biggest swing of any section in the run becomes full scale: a calm stretch stays calm.
+    for (int k = 0; k < 5; ++k) {
+        const std::vector<float>& c = *src[k];
+        if (c.size() < 2) continue;
+        double big = 0;
+        for (int f = 0; f < 96; ++f) {
+            const double start = (f / 95.0) * (1 - w);
+            for (int j = 1; j < 48; ++j) big = std::max(big, std::abs(detrended(c, start, w, j / 48.0)));
+        }
+        m.secScale[size_t(k)] = big > 1e-9 ? 1 / big : 0.0;
+    }
+}
+
+double Engine::sectionMetric(Shape s, double ph) const {
+    const int k = int(s) - int(Shape::SecHeartRate);
+    const MetricCache& m = metrics_;
+    if (!curves_ || m.curves != curves_.get()) return 0;
+    const std::vector<float>* src[5] = {&curves_->hr, &curves_->cad, &curves_->pace, &curves_->pwr, &curves_->grade};
+    const std::vector<float>& arr = *src[k];
+    const double scale = m.secScale[size_t(k)];
+    if (arr.size() < 2 || scale == 0) return 0;
+    const double w = m.window, start = shapeAt() * (1 - w);   // the section at Position, as the oscillators' frames
+    return std::max(-1.0, std::min(1.0, detrended(arr, start, w, ph) * scale));
 }
 
 // ---- notes ---------------------------------------------------------------------------------
@@ -214,7 +262,7 @@ void Engine::trigger(Voice& v, double vel, bool retrigger) {
     for (size_t i = 0; i < v.slop.size(); ++i) { v.slop[i] = rnd() * 2 - 1; v.drift[i] = v.driftTo[i] = rnd() * 2 - 1; }
     v.cutSlop = rnd() * 2 - 1;
     v.e1.stage = 1; v.e2.stage = 1; v.e3.stage = 1;
-    for (int i = 0; i < 8; ++i) { v.lfoPh[i] = 0; v.lfoSH[i] = rnd() * 2 - 1; }
+    for (int i = 0; i < 8; ++i) { v.lfoPh[i] = 0; v.lfoSH[i] = rnd() * 2 - 1; v.lfoBack[i] = false; }
     if (!v.active) {
         v.e1.level = 0; v.e2.level = 0; v.e3.level = 0; v.f.fill(0); v.lad.fill(0); v.comb.fill(0); v.combW = 0; v.subPh = 0;
         for (int k = 0; k < 6; ++k) for (int u = 0; u < kMaxUni; ++u) v.ph[k][u] = k < 3 ? rnd() : 0;
@@ -289,6 +337,8 @@ void Engine::processBlock(float* L, float* R, int N) {
     const Params& p = p_;
     const double sr = sr_, blockSec = N / sr, bpm = p.bpm > 0 ? p.bpm : 120;
 
+    refreshMetrics();   // (cheap unless the activity or the metric window changed)
+
     // Smooth Position (about 20 ms) so turning it doesn't zipper.
     pos_ += (p.pos - pos_) * (1 - std::exp(-blockSec / 0.02));
 
@@ -300,8 +350,8 @@ void Engine::processBlock(float* L, float* R, int N) {
         if (Lf.retrig) continue;
         const double prev = lfoPh_[i];
         lfoPh_[i] = std::fmod(prev + lfoRate(Lf, bpm) * blockSec, 1.0);
-        if (lfoPh_[i] < prev) lfoSH_[i] = rnd() * 2 - 1;
-        if (directDest(Lf.dest) && Lf.amt != 0) globalMod[int(Lf.dest) - 1] += Lf.amt * shapeValue(Lf, lfoPh_[i], lfoSH_[i]);
+        if (lfoPh_[i] < prev) { lfoSH_[i] = rnd() * 2 - 1; lfoBack_[i] = !lfoBack_[i]; }
+        if (directDest(Lf.dest) && Lf.amt != 0) globalMod[int(Lf.dest) - 1] += Lf.amt * shapeValue(Lf, mirrored(Lf, lfoPh_[i], lfoBack_[i]), lfoSH_[i]);
     }
 
     // Velocity sensitivity: amp (0..1) and cutoff (0..1: the softest note is up to 4 octaves darker).
@@ -333,12 +383,13 @@ void Engine::processBlock(float* L, float* R, int N) {
             if (!Lf.retrig) continue;
             const double prev = v.lfoPh[i];
             v.lfoPh[i] = std::fmod(prev + lfoRate(Lf, bpm) * blockSec, 1.0);
-            if (v.lfoPh[i] < prev) v.lfoSH[i] = rnd() * 2 - 1;
-            if (directDest(Lf.dest) && Lf.amt != 0) mod[int(Lf.dest) - 1] += Lf.amt * shapeValue(Lf, v.lfoPh[i], v.lfoSH[i]);
+            if (v.lfoPh[i] < prev) { v.lfoSH[i] = rnd() * 2 - 1; v.lfoBack[i] = !v.lfoBack[i]; }
+            if (directDest(Lf.dest) && Lf.amt != 0) mod[int(Lf.dest) - 1] += Lf.amt * shapeValue(Lf, mirrored(Lf, v.lfoPh[i], v.lfoBack[i]), v.lfoSH[i]);
         }
         const double mPos = mod[0], mCut = mod[1], mRes = mod[2], mPitch = mod[3], mVol = mod[4], mPan = mod[5];
 
         const double pos = clamp(pos_ + mPos, 0, 1);
+        const double packW = p.pack * p.pack * 0.08;   // Pack: how far apart the copies read (squared: fine control near 0)
         if (v.age > newest) { newest = v.age; shownPos = pos; newestV = &v; }
         v.slide *= glideK;
         if (analog > 0) for (size_t i = 0; i < v.drift.size(); ++i) {
@@ -412,12 +463,6 @@ void Engine::processBlock(float* L, float* R, int N) {
                 }
             const int U = std::max(1, std::min(kMaxUni, o.uni));
             const int frames = tab->frames;
-            const double fp = pos * (frames - 1);
-            const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
-            const double ff = frames > 1 ? fp - f0 : 0;
-            const int f1 = frames > 1 ? f0 + 1 : f0;
-            // Ingredient frames are always brought to full level, so every stretch of road plays as loud.
-            const double g = (k < 3 ? tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]) : 1) * o.level / std::sqrt(double(U));
             const double phaseOff = k >= 3 ? pos : 0;   // route oscillators: position sets the phase
             const OscTable* old = fade_[k] > 0 ? old_[k].get() : nullptr;
             const double fade = fade_[k];
@@ -425,6 +470,22 @@ void Engine::processBlock(float* L, float* R, int N) {
             for (int u = 0; u < U; ++u) {
                 const double spreadPos = U > 1 ? (2.0 * u) / (U - 1) - 1 : 0;
                 const int j = k * kMaxUni + u;
+                // Pack: on the section oscillators, each unison copy, and each note by its pitch, reads
+                // a little further along the route (at 100%, copies spread over 8% of it, and two
+                // octaves apart is 8% too), like runners in a pack. Reflected at the ends.
+                double upos = pos;
+                if (k < 3 && packW > 0) {
+                    upos = pos + packW * (spreadPos + (v.note - 60) / 24.0);
+                    if (upos < 0) upos = -upos;
+                    if (upos > 1) upos = 2 - upos;
+                    upos = clamp(upos, 0, 1);
+                }
+                const double fp = upos * (frames - 1);
+                const int f0 = std::min(int(std::floor(fp)), std::max(0, frames - 2));
+                const double ff = frames > 1 ? fp - f0 : 0;
+                const int f1 = frames > 1 ? f0 + 1 : f0;
+                // Ingredient frames are always brought to full level, so every stretch of road plays as loud.
+                const double g = (k < 3 ? tab->gain[f0] + ff * (double(tab->gain[f1]) - tab->gain[f0]) : 1) * o.level / std::sqrt(double(U));
                 // Analog: up to ±6 cents fixed per note and ±10 cents of slow drift at 100%.
                 const double semis = baseSemi + o.oct * 12 + o.semi + o.fine / 100 + spreadPos * o.detune * 0.5 + analog * (v.slop[j] * 0.06 + v.drift[j] * 0.1);
                 const double freq = 440 * std::pow(2.0, semis / 12), inc = freq / sr;
@@ -436,7 +497,7 @@ void Engine::processBlock(float* L, float* R, int N) {
                 const float* t = tab->levels[l].data();
                 const int b0 = f0 * sz, b1 = f1 * sz;
                 const float* ot = old ? old->levels[l].data() : nullptr;
-                const double ofp = old ? pos * (old->frames - 1) : 0;
+                const double ofp = old ? upos * (old->frames - 1) : 0;
                 const int of0 = old ? std::min(int(std::floor(ofp)), std::max(0, old->frames - 2)) : 0;
                 const double off = old && old->frames > 1 ? ofp - of0 : 0;
                 const int ob0 = of0 * sz, ob1 = (old && old->frames > 1 ? of0 + 1 : of0) * sz;
@@ -639,9 +700,21 @@ void Engine::processBlock(float* L, float* R, int N) {
     for (int i = 0; i < 4; ++i) {
         const bool synced = p.lfo[i].retrig;
         s.lfoShown[i] = !synced || newestV;
-        s.lfoPhase[i] = synced ? (newestV ? newestV->lfoPh[i] : 0) : lfoPh_[i];
+        const double ph = synced ? (newestV ? newestV->lfoPh[i] : 0) : lfoPh_[i];
+        const bool back = synced ? (newestV && newestV->lfoBack[i]) : lfoBack_[i];
+        s.lfoPhase[i] = mirrored(p.lfo[i], ph, back);
         s.lfoValue[i] = synced ? (newestV ? newestV->lfoSH[i] : 0) : lfoSH_[i];
         s.lfoOut[i] = s.lfoShown[i] ? shapeValue(p.lfo[i], s.lfoPhase[i], s.lfoValue[i]) : 0;
+    }
+    // The section metric shapes move with Position: redraw them now and then.
+    if (++picBlock_ >= 8) {
+        picBlock_ = 0;
+        for (int i = 0; i < 4; ++i) {
+            const Shape sh = p.lfo[i].shape;
+            auto& pic = s.lfoPic[size_t(i)];
+            for (int j = 0; j < EngineState::kPicPoints; ++j)
+                pic[size_t(j)] = isSectionMetric(sh) ? float(sectionMetric(sh, double(j) / (EngineState::kPicPoints - 1))) : 0.0f;
+        }
     }
     s.env1Stage = newestV ? newestV->e1.stage : 0;
     s.env1Level = newestV ? newestV->e1.level : 0;

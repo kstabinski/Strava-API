@@ -149,20 +149,7 @@
     option(yours, LOAD, "Load a GPX file\u2026");
     if (current === "gpx") option(yours, MANAGE, saved ? `Rename or delete \u201c${saved}\u201d\u2026` : "Save this activity\u2026");
     sel.value = current === "gpx" && saved ? actKey(saved) : current;
-    fitActivityMenu();
   }
-  // A menu is as wide as its longest choice; this one is as wide as the run it shows, so the
-  // chevron sits right after the name.
-  const measure = document.createElement("canvas").getContext("2d");
-  function fitActivityMenu() {
-    const sel = $("activity"), o = sel.options[sel.selectedIndex];
-    if (!o) return;
-    const c = getComputedStyle(sel);
-    measure.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-    const pad = parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth);
-    sel.style.width = Math.ceil(measure.measureText(o.textContent).width + pad + 2) + "px";
-  }
-  if (document.fonts) document.fonts.ready.then(fitActivityMenu);
   function showActivity(m) {
     let run;
     if (!m.id && m.track) {
@@ -590,16 +577,17 @@
   function markInert() {
     const p = lastPatch;
     if (!p) return;
-    const idle = (m) => !!m && (m.dest === "none" || Math.abs(+m.amt || 0) < 1e-6);
+    // Idle by the amount as it plays: a macro (perhaps moved by an LFO) can bring a modulator in.
+    const idle = (m, id) => !!m && (m.dest === "none" || Math.abs(host.modulated ? host.modulated(id, +m.amt || 0) : +m.amt || 0) < 1e-6);
     const nameOf = (k) => { const l = k.querySelector(".k-label"); return l ? (l.dataset.full || l.textContent).trim() : ""; };
     const mark = (card, on) => {
       card.classList.toggle("inert", on);
       card.querySelectorAll(".knob").forEach((k) => k.classList.toggle("lead", on && /^(Amount|Amt)$/.test(nameOf(k))));
     };
-    document.querySelectorAll("#synth .syn-card.lfo").forEach((c, i) => mark(c, idle(p.lfo && p.lfo[i])));
+    document.querySelectorAll("#synth .syn-card.lfo").forEach((c, i) => mark(c, idle(p.lfo && p.lfo[i], `lfo${i + 1}Amt`)));
     document.querySelectorAll("#synth .syn-card.env").forEach((c) => {
       const t = c.querySelector("h3")?.textContent.trim();
-      mark(c, t === "Mod envelope 1" ? idle(p.env2) : t === "Mod envelope 2" ? idle(p.env3) : false);
+      mark(c, t === "Mod envelope 1" ? idle(p.env2, "env2Amt") : t === "Mod envelope 2" ? idle(p.env3, "env3Amt") : false);
     });
     // Each oscillator card by its oscillator (the cards aren't in the patch's order here).
     document.querySelectorAll("#synth .osc[data-osc]").forEach((card) => {
@@ -630,8 +618,9 @@
     const sub = document.querySelector("#syn-fx > .subnoise");
     if (sub) $("syn-oscs").appendChild(sub);
     const card = document.querySelector("#syn-oscs > .subnoise");
-    const analog = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Analog");
-    if (card && analog) card.querySelector(".knobs").appendChild(analog);
+    // Drift and Stagger (how the voices differ) join it, side by side.
+    const knobNamed = (name) => [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === name);
+    for (const name of ["Drift", "Stagger"]) { const k = knobNamed(name); if (card && k) card.querySelector(".knobs").appendChild(k); }
     // Each card's main control is drawn a size up.
     const primary = (scope, label) => document.querySelectorAll(scope).forEach((card) => {
       const k = [...card.querySelectorAll(".knob")].find((x) => x.querySelector(".k-label")?.textContent === label);
@@ -713,11 +702,14 @@
       lab.dataset.full = "Amount"; lab.textContent = "Amt";
       dial.removeAttribute("aria-labelledby"); dial.setAttribute("aria-label", "Compressor: amount");
     });
-    // The LFO shape and target menus, in labeled groups: shapes as Basic shapes, Run waves (in
-    // the cards' order) and Metrics; targets as Synth and Macros, after Off.
+    // The LFO shape and target menus, in labeled groups: shapes as Basic shapes, Section (the
+    // section oscillators' waves and the section's metrics) and Activity (the activity oscillators'
+    // waves, in the cards' order, and the whole activity's metrics); targets as Synth and Macros.
     document.querySelectorAll("#synth .syn-card.lfo .card-head select, #synth .syn-card.env .card-head select").forEach((sel) => {
       const has = (v) => [...sel.options].some((o) => o.value === v);
-      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]], ["Activity waves", ["w0", "w1", "w2", "w5", "w3", "w4"]], ["Metrics", ["m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"]]]);
+      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]],
+        ["Section", ["w0", "w1", "w2", "s:hr", "s:cad", "s:pace", "s:pwr", "s:grade"]],
+        ["Activity", ["w5", "w3", "w4", "m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"]]]);
       else if (has("cutoff")) groupOptions(sel, [["Synth", ["pos", "cutoff", "res", "pitch", "vol", "pan"]], ["Macros", ["m1", "m2", "m3", "m4"]]]);
     });
     // Each LFO card wears the color of what it modulates.
@@ -789,7 +781,7 @@
   })();
 
   // ---- fit the window -------------------------------------------------------------------------
-  // The synth is laid out at the website's desktop width (1180 px, plugin.css) and scaled to fill
+  // The synth is laid out at the website's design width (1400 px, plugin.css) and scaled to fill
   // the window: down when the window is smaller, up when it's bigger, so nothing ever scrolls.
   // A transform scales text and boxes together in every web view (CSS zoom doesn't in WebKit,
   // which keeps small text from shrinking, so labels overlap).
@@ -858,6 +850,11 @@
     }
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
     else if (m.type === "activity") { if (runs.length) showActivity(m); else pendingActivity = m; }
+    else if (m.type === "presetShown") {   // the preset the menu showed when the project was saved or the window closed
+      const sel = $("syn-preset"), v = String(m.value || "");
+      if (v && [...sel.options].some((o) => o.value === v)) { sel.value = v; $("syn-del").hidden = !v.startsWith("u:"); undo.menuIs(v); }
+      presetReported = sel.value; presetRestored = true;
+    }
     else if (m.type === "status") say(m.text, m.error);
     else if (m.type === "about") {   // which Waverunner, in which host, on what: shown in the explainer, for bug reports
       const el = $("explain-about"), text = ["Waverunner " + m.version, m.format, m.host, m.os].filter(Boolean).join(" \u00b7 ");
@@ -868,8 +865,57 @@
   host.receive = fromPlugin;   // for tests without the plugin
 
   // ---- controls -------------------------------------------------------------------------------
+  // A menu chosen with the pointer gives the keyboard back once it has changed, so the next key
+  // plays a note (Ableton's computer keyboard, or the website's) instead of jumping the menu to a
+  // name with that letter. A menu changed from the keyboard keeps its focus, for the next arrow.
+  let pointerMenu = null;
+  document.addEventListener("pointerdown", (e) => { pointerMenu = e.target && e.target.closest ? e.target.closest("select") : null; }, true);
+  document.addEventListener("keydown", (e) => { if (e.target && e.target.tagName === "SELECT") pointerMenu = null; }, true);
+  document.addEventListener("change", (e) => {
+    const s = e.target;
+    if (!s || s.tagName !== "SELECT" || s !== pointerMenu) return;
+    pointerMenu = null;
+    setTimeout(() => { if (document.activeElement === s) s.blur(); }, 0);   // after the menu's own handlers
+  });
+  // A picker: ‹ the menu ›. The arrows step to the previous or next entry of the kind it lists
+  // (presets: yours and the built-in ones; activities: the built-in ones and yours), in the menu's
+  // order and round the ends, as if chosen from the menu (so a preset offers Undo). Clicking the
+  // name opens the whole menu.
+  function stepMenu(sel, kinds, dir) {
+    const opts = [...sel.options].filter((o) => !o.disabled && !o.hidden && kinds.test(o.value));
+    if (!opts.length) return;
+    const i = opts.findIndex((o) => o.value === sel.value);
+    const next = opts[i < 0 ? (dir > 0 ? 0 : opts.length - 1) : (i + dir + opts.length) % opts.length];
+    if (next.value === sel.value) return;
+    sel.value = next.value;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function picker(sel, kinds, what, id) {
+    const box = document.createElement("div");
+    box.className = "picker"; box.id = id;
+    const arrow = (dir) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "step"; b.id = `${id}-${dir < 0 ? "prev" : "next"}`;
+      b.setAttribute("aria-label", `${dir < 0 ? "Previous" : "Next"} ${what}`); b.title = b.getAttribute("aria-label");
+      b.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${dir < 0 ? "M6.2 1.8 3 5l3.2 3.2" : "M3.8 1.8 7 5 3.8 8.2"}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      b.addEventListener("click", () => stepMenu(sel, kinds, dir));
+      return b;
+    };
+    sel.before(box);
+    box.append(arrow(-1), sel, arrow(1));
+    return box;
+  }
+  // The preset menu is kept with the project (the plugin sends it back when the window opens):
+  // say what it shows once that has arrived, and whenever it changes after.
+  let presetReported = "", presetRestored = false;
+  setInterval(() => {
+    const v = $("syn-preset") ? $("syn-preset").value : "";
+    if (!presetRestored || v === presetReported) return;
+    presetReported = v; toPlugin({ type: "presetShown", value: v });
+  }, 300);
+
   $("activity").addEventListener("change", (e) => {
-    const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; fitActivityMenu(); };
+    const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; };
     if (v === LOAD) { back(); toPlugin({ type: "chooseGpx" }); }   // stays on this activity until a file loads
     else if (v === MANAGE) { back(); actPanel.open(); }
     else if (v.startsWith("id:")) toPlugin({ type: "activity", id: v.slice(3) });
@@ -1098,6 +1144,7 @@
       show();
     }
     return {
+      menuIs(v) { presetNow = v; },   // the menu was set from outside (a reopened project)
       // The synth's controls are on the page: watch Randomize and the preset menu, before and after
       // the synth's own handlers (capture runs first, bubbling after).
       watch() {
@@ -1209,14 +1256,14 @@
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
       $("activity-tools").after($("status-line"));
-      $("activity").after(activity.lock);
+      picker($("activity"), /^(id|act):/, "activity", "act-picker").after(activity.lock);
       activity.lock.after($("act-pop"));
       // The preset menu, Delete and Save form one group (the patch); Randomize stands on its own,
       // then the explainer's ⓘ.
       const patch = document.createElement("div");
       patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
       $("syn-preset").before(patch);
-      patch.append($("syn-preset"), $("syn-del"), $("syn-save"));
+      patch.append(picker($("syn-preset"), /^[bu]:/, "preset", "preset"), $("syn-del"), $("syn-save"));
       document.querySelector(".syn-title-row").append($("explain-open"));
       if (!BROWSER) document.querySelector(".syn-title-row").append(uiSize.select);   // a web page sizes itself
       $("explain-body").innerHTML = await (await fetch("explainer.html")).text();

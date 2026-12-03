@@ -1,0 +1,320 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Glowstick",
+ "author": "Kev's Kitchen",
+ "category": "Stabs and plucks",
+ "notes": "Short, pumping chord stabs from Delco 2026. Heart rate over the section moves the filter, and an out-and-back speed curve rocks Position.",
+ "activity": {
+  "id": "delco-2026"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "id": "cutoff",
+     "amt": 0.25
+    },
+    {
+     "id": "res",
+     "amt": 0.05
+    }
+   ],
+   [
+    {
+     "id": "distMix",
+     "amt": 0.3
+    },
+    {
+     "id": "drive",
+     "amt": 0.15
+    }
+   ],
+   [
+    {
+     "id": "reverbMix",
+     "amt": 0.25
+    }
+   ],
+   []
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "names": [
+   "Open",
+   "Grit",
+   "Space",
+   ""
+  ]
+ },
+ "patch": {
+  "pos": 0.48,
+  "grain": 0.06,
+  "master": 0.792,
+  "analog": 0.4,
+  "glide": 0,
+  "bpm": 120,
+  "voices": "8",
+  "vel": {
+   "amp": 0.7,
+   "cut": 0.45
+  },
+  "sub": {
+   "level": 0,
+   "oct": -1
+  },
+  "noise": {
+   "level": 0,
+   "color": 0.5
+  },
+  "fx": {
+   "dist": {
+    "on": true,
+    "drive": 0.4,
+    "tone": 0.5,
+    "mix": 0.25,
+    "type": "soft"
+   },
+   "chorus": {
+    "on": false,
+    "rate": 0.5,
+    "depth": 0.5,
+    "mix": 0.5,
+    "voices": 2
+   },
+   "delay": {
+    "on": false,
+    "sync": true,
+    "div": "1/8D",
+    "time": 0.35,
+    "fb": 0.35,
+    "mix": 0.2,
+    "pingpong": true
+   },
+   "reverb": {
+    "on": true,
+    "size": 0.5,
+    "damp": 0.5,
+    "mix": 0.07,
+    "pre": 0
+   },
+   "eq": {
+    "on": true,
+    "low": -4,
+    "mid": 0,
+    "high": -1.5,
+    "lowFreq": 200,
+    "midFreq": 1000,
+    "highFreq": 7000,
+    "midQ": 0.7
+   },
+   "phaser": {
+    "on": false,
+    "rate": 0.3,
+    "color": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/4",
+    "stages": 6
+   },
+   "flanger": {
+    "on": false,
+    "rate": 0.15,
+    "fb": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/2"
+   },
+   "crush": {
+    "on": false,
+    "bits": 8,
+    "rate": 12000,
+    "mix": 1
+   },
+   "tape": {
+    "on": false,
+    "wow": 0.3,
+    "drive": 0.3,
+    "tone": 0.6,
+    "mix": 1
+   },
+   "comp": {
+    "on": true,
+    "amount": 0.45,
+    "attack": 0.005,
+    "release": 0.12,
+    "ratio": 4,
+    "auto": true,
+    "mix": 0.85
+   },
+   "slots": [
+    "dist",
+    "comp",
+    "eq",
+    "reverb"
+   ]
+  },
+  "osc": [
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 3,
+    "detune": 0.14,
+    "spread": 0.7,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.6,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.1,
+    "spread": 0.4,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   }
+  ],
+  "filter": {
+   "type": "ladder",
+   "cutoff": 1300,
+   "res": 0.22,
+   "drive": 0.2,
+   "keytrack": 0.4
+  },
+  "env1": {
+   "a": 0.003,
+   "d": 0.32,
+   "s": 0.0,
+   "r": 0.18
+  },
+  "env2": {
+   "a": 0.001,
+   "d": 0.2,
+   "s": 0.0,
+   "r": 0.15,
+   "dest": "cutoff",
+   "amt": 0.32
+  },
+  "env3": {
+   "a": 0.001,
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
+  },
+  "lfo": [
+   {
+    "shape": "s:hr",
+    "rate": 0.03,
+    "dest": "cutoff",
+    "amt": 0.05,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   },
+   {
+    "shape": "m:pace",
+    "rate": 0.05,
+    "dest": "pos",
+    "amt": 0.01,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": true
+   },
+   {
+    "shape": "w1",
+    "rate": 0.09,
+    "dest": "pan",
+    "amt": 0.12,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   },
+   {
+    "shape": "m:grade",
+    "rate": 0.025,
+    "dest": "pitch",
+    "amt": 0.003,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   }
+  ],
+  "pack": 0.45
+ }
+}

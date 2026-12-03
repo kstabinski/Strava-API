@@ -1,0 +1,313 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Deadmouse",
+ "author": "Kev's Kitchen",
+ "category": "Leads",
+ "notes": "A simple, gritty lead from the start of Delco 2025. The Wander wave nudges Position in half notes, so it keeps reshaping itself.",
+ "activity": {
+  "id": "delco-2025"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "amt": 0.079969622194767,
+     "id": "cutoff"
+    },
+    {
+     "amt": 0.06399739533662796,
+     "id": "env1S"
+    },
+    {
+     "amt": 0.16946615278720856,
+     "id": "env1R"
+    },
+    {
+     "amt": 0.15145400166511536,
+     "id": "env2S"
+    },
+    {
+     "amt": 0.08109808713197708,
+     "id": "env2R"
+    }
+   ],
+   [],
+   [],
+   []
+  ],
+  "names": [
+   "",
+   "",
+   "",
+   ""
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "patch": {
+  "analog": 0,
+  "bpm": 120.0,
+  "env1": {
+   "a": 0.009999998845160007,
+   "d": 0.40000006556510925,
+   "r": 0.735910177230835,
+   "s": 0.75
+  },
+  "env2": {
+   "a": 0.009999998845160007,
+   "amt": 0.3500000834465027,
+   "d": 0.5999999046325684,
+   "dest": "cutoff",
+   "r": 0.5,
+   "s": 0.20000000298023224
+  },
+  "env3": {
+   "a": 0.0010000000474974513,
+   "amt": 0,
+   "d": 0.30000004172325134,
+   "dest": "none",
+   "r": 0.29999998211860657,
+   "s": 0
+  },
+  "filter": {
+   "cutoff": 2258.285888671875,
+   "drive": 0,
+   "keytrack": 0.30000001192092896,
+   "res": 0.20000000298023224,
+   "type": "lp24"
+  },
+  "fx": {
+   "chorus": {
+    "depth": 0.5,
+    "mix": 0.12167968600988388,
+    "on": true,
+    "rate": 0.5,
+    "voices": 2
+   },
+   "comp": {
+    "amount": 0.5,
+    "attack": 0.010000001639127731,
+    "auto": true,
+    "mix": 1,
+    "on": false,
+    "ratio": 4,
+    "release": 0.15000000596046448
+   },
+   "crush": {
+    "bits": 8,
+    "mix": 1,
+    "on": false,
+    "rate": 11999.9990234375
+   },
+   "delay": {
+    "div": "1/8D",
+    "fb": 0.3499999940395355,
+    "mix": 0.25,
+    "on": false,
+    "pingpong": true,
+    "sync": true,
+    "time": 0.3500000238418579
+   },
+   "dist": {
+    "drive": 0.5,
+    "mix": 1,
+    "on": true,
+    "tone": 0.6000000238418579,
+    "type": "soft"
+   },
+   "eq": {
+    "high": 0,
+    "highFreq": 5999.99951171875,
+    "low": 0,
+    "lowFreq": 120.0,
+    "mid": 0,
+    "midFreq": 1000.0,
+    "midQ": 0.699999988079071,
+    "on": false
+   },
+   "flanger": {
+    "div": "1/2",
+    "fb": 0.5,
+    "mix": 1,
+    "on": false,
+    "rate": 0.15000002086162567,
+    "sync": false
+   },
+   "phaser": {
+    "color": 0.5,
+    "div": "1/4",
+    "mix": 1,
+    "on": false,
+    "rate": 0.29999998211860657,
+    "stages": 6,
+    "sync": false
+   },
+   "reverb": {
+    "damp": 0.4000000059604645,
+    "mix": 0.25,
+    "on": false,
+    "pre": 0,
+    "size": 0.6000000238418579
+   },
+   "slots": [
+    "tape",
+    "chorus",
+    "delay",
+    "reverb"
+   ],
+   "tape": {
+    "drive": 0.30000001192092896,
+    "mix": 0.11996527761220932,
+    "on": true,
+    "tone": 0.15720488131046295,
+    "wow": 0.30000001192092896
+   }
+  },
+  "glide": 0,
+  "grain": 0.12242184579372406,
+  "lfo": [
+   {
+    "amt": 0.0030767875723540783,
+    "dest": "pos",
+    "div": "1/4",
+    "rate": 0.025296302512288094,
+    "retrig": false,
+    "shape": "m:grade",
+    "sync": false
+   },
+   {
+    "amt": 0.008651250042021275,
+    "dest": "pitch",
+    "div": "1/4",
+    "rate": 0.04023393616080284,
+    "retrig": false,
+    "shape": "m:pace",
+    "sync": false
+   },
+   {
+    "amt": 0.007901233620941639,
+    "dest": "pos",
+    "div": "1/2",
+    "rate": 0.4000000059604645,
+    "retrig": false,
+    "shape": "w0",
+    "sync": true
+   },
+   {
+    "amt": 0.016886457800865173,
+    "dest": "cutoff",
+    "div": "1/4",
+    "rate": 0.03472352772951126,
+    "retrig": false,
+    "shape": "m:pwr",
+    "sync": false
+   }
+  ],
+  "master": 0.699999988079071,
+  "noise": {
+   "color": 0.5,
+   "level": 0
+  },
+  "osc": [
+   {
+    "detune": 0,
+    "fine": 0,
+    "level": 0.5866536498069763,
+    "oct": 0,
+    "on": true,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.20277777314186096,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0.15000000596046448,
+    "fine": 0,
+    "level": 0.0681423470377922,
+    "oct": 1,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 3,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.6000000238418579,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.5,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0.20000000298023224,
+    "fine": 0,
+    "level": 0.5,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.5,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0,
+    "fine": 0,
+    "level": 0.36427950859069824,
+    "oct": 0,
+    "on": true,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   }
+  ],
+  "pos": 0.011480034328997135,
+  "sub": {
+   "level": 0,
+   "oct": -1
+  },
+  "vel": {
+   "amp": 0.75,
+   "cut": 0.4578342139720917
+  },
+  "voices": "8"
+ }
+}

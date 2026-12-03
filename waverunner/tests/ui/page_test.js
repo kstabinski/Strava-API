@@ -41,7 +41,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   patch.pos = 0.42;
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1180, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -70,22 +70,27 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
 
   console.log("Loads the website's synth with the plugin's patch and activity");
   check(await page.inputValue("#activity") === "id:eugene", "activity menu shows Eugene");
-  check((await page.$$eval("#activity optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
+  check((await page.$$eval("#activity optgroup:first-child option", (o) => o.length)) === 6, "six built-in races");
   const groups = await page.$$eval("#activity optgroup", (g) => g.map((x) => x.label + ":" + [...x.querySelectorAll("option")].map((o) => o.textContent).join("/")));
-  check(groups.join(" | ") === "Races:Blossom/Brotherly/Eugene/Marine | Rides:District/Tuscany | Hikes:22/Hiei/Nakasendo/Serene | Your activities:Load a GPX file\u2026",
+  check(groups.join(" | ") === "Races:Blossom/Brotherly/Delco 2025/Delco 2026/Eugene/Marine | Rides:District/Tuscany | Hikes:22/Hiei/Nakasendo/Serene | Your activities:Load a GPX file\u2026",
     "the activity menu groups races, rides and hikes (each alphabetical), then your own: " + groups.join(" | "));
   check(await page.$eval("#activity", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activities"; }), "loading a GPX is the activity menu's last choice (with none saved, and a built-in one playing)");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
-  const menuW = await page.$eval("#activity", (s) => s.getBoundingClientRect().width);
-  check(menuW > 60 && menuW < 140, "the activity menu is as wide as the activity it shows (" + Math.round(menuW) + " px)");
+  const pickerW = () => page.evaluate(() => ["preset", "act-picker"].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().width)));
+  const [presetW, actW] = await pickerW();
+  check(actW === presetW && actW > 150, `the activity picker is as wide as the preset picker (${actW} and ${presetW} px)`);
+  await page.click("#act-picker-next"); await page.waitForTimeout(100);
+  const [, actW2] = await pickerW();
+  check(actW2 === actW, `stepping to another activity keeps its picker the same width (${actW} then ${actW2} px)`);
+  await page.click("#act-picker-prev"); await page.waitForTimeout(100);
   const names = await page.$$eval("#activity optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
-  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
+  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Delco 2025=Delco 10 Miler 2025|Delco 2026=Delco 10 Miler 2026|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
     const g = r.querySelector(".patch-group"), at = (sel) => [...r.querySelectorAll("button, select")].findIndex((x) => x.matches(sel));
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
       random: !g?.contains(document.getElementById("syn-random")), order: at("#syn-random") < at("#explain-open") };
   });
-  check(JSON.stringify(row.group) === '["syn-preset","syn-save"]', "Preset and Save form one group (no Share: presets are files): " + row.group.join(", "));
+  check(JSON.stringify(row.group) === '["preset-prev","syn-preset","preset-next","syn-save"]', "Preset (between its arrows) and Save form one group (no Share: presets are files): " + row.group.join(", "));
   check(row.random && row.order, "Randomize stands on its own, then the \u24d8");
   check(await page.getAttribute("#syn-global-knobs .k-dial >> nth=0", "aria-valuenow") === "0.42", "Position comes from the plugin's patch");
   check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
@@ -98,14 +103,15 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const title = await page.$eval(".syn-title-row h2", (h) => { const c = getComputedStyle(h); return [c.fontFamily, c.fontStyle, c.textTransform]; });
   check(/Nasalization/.test(title[0]) && title[1] === "italic" && title[2] === "uppercase", "title in the site's logo face, italic capitals: " + title.join(" / "));
   check(await page.evaluate(() => document.fonts.check('italic 20px "Nasalization"')), "the logo face is loaded");
-  check(await page.$eval("#syn-oscs > .subnoise", (c) => [...c.querySelectorAll(".k-label")].map((l) => l.textContent).join(",")) === "Sub,Sub oct,Noise,Color,Analog",
-        "Sub & noise sits beside the oscillators, with Analog in it");
-  check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).includes("Analog"), "Analog is no longer in the top row");
+  check(await page.$eval("#syn-oscs > .subnoise", (c) => [...c.querySelectorAll(".k-label")].map((l) => l.textContent).join(",")) === "Sub,Sub oct,Noise,Color,Drift,Stagger",
+        "Sub & noise sits beside the oscillators, with Drift and Stagger in it");
+  check(!(await page.$$eval("#syn-global-knobs .k-label", (l) => l.map((x) => x.textContent))).some((x) => x === "Drift" || x === "Stagger"), "Drift and Stagger aren't in the top row");
+  check((await page.$$eval(".subnoise .k-label", (l) => l.map((x) => x.textContent))).join(",").includes("Drift,Stagger"), "they sit side by side in Sub & noise");
   check(await page.$eval("#output", (o) => o.querySelector(".meter + .master-slot .k-label")?.textContent) === "Master", "Master sits beside the level meter");
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.querySelector(".fx-type")?.selectedOptions[0].textContent || x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
   check(!(await page.$("#spectrum")) && await page.isVisible(".meter"), "the header has the level meter, and no spectrum");
   const natural = await page.$eval("main", (m) => m.offsetHeight);
-  check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1180x900 window shows it unscaled (" + natural + " px)");
+  check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1400x900 window shows it unscaled (" + natural + " px)");
   // The header: the route map as tall as the header, unboxed, on the left; the title to its right
   // and the elevation profile under the title.
   const geo = await page.evaluate(() => {
@@ -315,10 +321,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const metricText = () => page.$$eval(".syn-card.lfo:first-of-type select option[value^='m:']", (o) => o.map((x) => x.textContent).join(" | "));
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "activity", id: "eugene", label: "Eugene", km: 42.1 }));
   await page.waitForTimeout(100);
-  check(/Power \|/.test(await metricText()) && /Grade$/.test(await metricText()) && /Cadence \(not in this activity\)/.test(await metricText()), "Eugene has Power and Grade, not Cadence: " + await metricText());
+  check(/Power \(activity\) \|/.test(await metricText()) && /Grade \(activity\)$/.test(await metricText()) && /Cadence \(activity\) — not in this activity/.test(await metricText()), "Eugene has Power and Grade, not Cadence: " + await metricText());
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "activity", id: "dc-border", label: "District", km: 90.4 }));
   await page.waitForTimeout(100);
-  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(not in this activity\)/.test(await metricText()), "the speed shape reads Speed, and a ride has no power: " + await metricText());
+  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(activity\) — not in this activity/.test(await metricText()), "the speed shape reads Speed, and a ride has no power: " + await metricText());
   // A multi-day hike: the plugin is asked for it, and the page draws it when the plugin confirms.
   await clearSent();
   await page.selectOption("#activity", "id:nakasendo");
@@ -450,12 +456,56 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("The LFOs' and mod envelope's reach on the knobs, and grouped menus");
   const groupsOf = (sel) => page.$eval(sel, (x) => [...x.children].map((c) => c.tagName === "OPTGROUP" ? c.label + ":" + [...c.children].map((o) => o.value).join("/") : c.value).join(" | "));
   const shapeSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=0", targetSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=1";
-  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Activity waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace/m:pwr/m:grade", "LFO shapes in groups: " + await groupsOf(shapeSel));
+  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Section:w0/w1/w2/s:hr/s:cad/s:pace/s:pwr/s:grade"
+        + " | Activity:w5/w3/w4/m:hr/m:cad/m:pace/m:pwr/m:grade", "LFO shapes in three groups: " + await groupsOf(shapeSel));
+  check(await page.$eval(shapeSel, (x) => [...x.options].find((o) => o.value === "s:hr").textContent + " / " + [...x.options].find((o) => o.value === "m:hr").textContent) === "Heart rate (section) / Heart rate (activity)",
+        "the metrics say which they are, even with the menu closed: " + await page.$eval(shapeSel, (x) => [...x.options].filter((o) => /hr$/.test(o.value)).map((o) => o.value + "=" + o.textContent).join(", ")));
   check(await groupsOf(targetSel) === "none | Synth:pos/cutoff/res/pitch/vol/pan | Macros:m1/m2/m3/m4", "LFO targets in groups: " + await groupsOf(targetSel));
   check(/^none \| Synth:.* \| Macros:/.test(await groupsOf(".syn-card.env >> nth=1 >> .card-head select")), "and the mod envelope's targets");
   await clearSent();
   await page.selectOption(shapeSel, "m:hr");
   check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "m:hr"), "a grouped menu still sets the patch");
+
+  console.log("Section metrics, Out & Back and Stagger");
+  await clearSent();
+  await page.selectOption(shapeSel, "s:hr");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "s:hr"), "a section metric is a shape the patch can hold");
+  // Its picture is the engine's (it moves with Position): drawn from the state's lfoPics.
+  const lfoPath = () => page.$eval(".syn-card.lfo >> nth=0", (c) => c.querySelector(".lfog .viz-line").getAttribute("d"));
+  const pic = Array.from({ length: 48 }, (_, j) => Math.round(Math.sin((j / 47) * Math.PI * 3) * 0.8 * 1000) / 1000);
+  const picBefore = await lfoPath();
+  await page.evaluate((pic) => window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [[0.25, 0], null, null, null], lfoPics: [pic, [], [], []],
+    env1: [0, 0], env2: [0, 0], notes: [], macros: [0, 0, 0, 0] }), pic);
+  await page.waitForTimeout(60);
+  const picPath = await lfoPath();
+  const ys = picPath.match(/-?\d+(?:\.\d+)?/g).filter((_, k) => k % 2 === 1).map(Number);
+  check(picPath !== picBefore && Math.max(...ys) - Math.min(...ys) > 20, "a section metric's picture is the shape the engine sends (" + (Math.max(...ys) - Math.min(...ys)).toFixed(0) + " px tall)");
+  await clearSent();
+  await page.click(".syn-card.lfo >> nth=0 >> .tog >> text=O+B");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].mirror === true), "Out & Back switches on in the patch");
+  await page.mouse.move(5, 890); await page.waitForTimeout(300);
+  await page.hover(".syn-card.lfo >> nth=0 >> .tog >> text=O+B"); await page.waitForTimeout(1200);
+  const mirrorTip = await page.evaluate(() => { const t = document.getElementById("tip"); return t && !t.hidden ? t.textContent : ""; });
+  check(/forward one cycle and backward the next/.test(mirrorTip), "Out & Back has a tooltip");
+  await page.mouse.move(5, 890);
+  await clearSent();
+  const packDial = page.locator(".subnoise .knob", { hasText: "Stagger" }).locator(".k-dial");
+  await packDial.focus(); await page.keyboard.press("ArrowUp");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).pack > 0), "Stagger turns up in the patch");
+  // A patch from the plugin keeps Out & Back and Stagger (the page used to drop both, so the
+  // switch went off after any change made in the plugin, and sent the plugin "off" back).
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, pack: 0.4,
+    lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, mirror: true, rate: 0.3 } : i === 2 ? { ...l, mirror: true } : l)) }));
+  await page.waitForTimeout(60);
+  const pressed = () => page.$$eval(".syn-card.lfo .tog", (ts) => ts.filter((t) => t.textContent.trim() === "O+B").map((t) => t.getAttribute("aria-pressed")));
+  check(JSON.stringify(await pressed()) === '["true","false","true","false"]', "a patch from the plugin keeps each LFO's Out & Back: " + (await pressed()).join(","));
+  check(Math.abs(+(await page.locator(".subnoise .knob", { hasText: "Stagger" }).locator(".k-dial").getAttribute("aria-valuenow")) - 0.4) < 1e-6, "and Stagger");
+  await clearSent();
+  await page.locator(".syn-card.lfo >> nth=0").locator(".knob", { hasText: "Rate" }).locator(".k-dial").focus(); await page.keyboard.press("ArrowUp");
+  const sentAfter = (await sent()).filter((x) => x.type === "params").map((x) => JSON.parse(x.json)).pop();
+  check(sentAfter && sentAfter.lfo[0].mirror === true && sentAfter.lfo[2].mirror === true && sentAfter.lfo[1].mirror === false && Math.abs(sentAfter.pack - 0.4) < 1e-9,
+        "turning a Rate afterwards keeps every Out & Back as it was, and Stagger");
+  await page.selectOption(shapeSel, "m:hr");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host,
     lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, dest: "cutoff", amt: 0.5 } : i === 1 ? { ...l, dest: "pos", amt: 0.2 } : { ...l, dest: "none", amt: 0 })), env2: { ...host.env2, dest: "cutoff", amt: 0.25 } }));
   await page.waitForTimeout(40);
@@ -1100,6 +1150,70 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(idleState.amt === "Amount" && idleState.amtBright === "1" && idleState.rateDim < 0.5, "the idle LFO's Amount knob stays bright, its Rate dims");
   check(idleState.env, "Mod envelope 2 with no target dims");
   check(idleState.subOct && !idleState.color, "Sub oct dims while Sub is at 0; Color doesn't while Noise plays");
+  // A macro can bring a modulator in: LFO 1 and Mod envelope 1 at 0%, Macro 1 raising their amounts.
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host,
+    lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, dest: "cutoff", amt: 0 } : l)), env2: { ...host.env2, dest: "cutoff", amt: 0, a: 0.01 } }));
+  await page.waitForTimeout(60);
+  const modState = () => page.evaluate(() => {
+    const lfo = document.querySelector("#synth .syn-card.lfo"), env = [...document.querySelectorAll("#synth .syn-card.env")].find((c) => c.querySelector("h3").textContent.trim() === "Mod envelope 1");
+    return { lfo: lfo.classList.contains("inert"), lfoPic: lfo.querySelector(".lfog").classList.contains("idle"), env: env.classList.contains("inert"), envPath: env.querySelector(".envg .viz-line").getAttribute("d") };
+  });
+  const modBefore = await modState();
+  await page.evaluate(() => {
+    window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "lfo1Amt", amt: 0.5 }, { id: "env2Amt", amt: 0.5 }, { id: "env2A", amt: 0.5 }], [], [], []]) });
+    window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0.6, 0, 0, 0], macrosNow: [0.6, 0, 0, 0] });
+  });
+  await page.waitForTimeout(120);
+  const modAfter = await modState();
+  check(modBefore.lfo && modBefore.lfoPic && modBefore.env, "at 0% with no macro, LFO 1 and Mod envelope 1 dim");
+  check(!modAfter.lfo && !modAfter.lfoPic && !modAfter.env, "with a macro raising their amounts, they light up (LFO " + modAfter.lfo + ", picture " + modAfter.lfoPic + ", envelope " + modAfter.env + ")");
+  check(modAfter.envPath !== modBefore.envPath, "and the envelope's picture follows the macro on its attack");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
+
+  console.log("The preset arrows, and menus giving the keyboard back");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  const presetVal = () => page.inputValue("#syn-preset");
+  const stepOpts = await page.$$eval("#syn-preset option", (os) => os.filter((o) => !o.disabled && !o.hidden && /^[bu]:/.test(o.value)).map((o) => o.value));
+  await page.evaluate(() => { document.getElementById("syn-preset").value = ""; });
+  await page.click("#preset-next");
+  check(await presetVal() === stepOpts[0] && await page.isVisible("#undo"), "› loads the first preset, and offers Undo (" + await presetVal() + ")");
+  await page.click("#preset-next");
+  check(await presetVal() === stepOpts[1], "› again loads the next one");
+  await page.click("#preset-prev"); await page.click("#preset-prev");
+  check(await presetVal() === stepOpts[stepOpts.length - 1], "‹ from the first wraps round to the last");
+  check(await page.getAttribute("#preset-prev", "aria-label") === "Previous preset" && await page.getAttribute("#preset-next", "aria-label") === "Next preset", "the arrows are named for screen readers");
+  // Chosen with the pointer: the menu lets go of the keyboard. With the keyboard: it keeps it.
+  await page.focus("#syn-preset");
+  await page.dispatchEvent("#syn-preset", "pointerdown");
+  await page.selectOption("#syn-preset", stepOpts[2]);
+  await page.waitForTimeout(50);
+  check(await page.evaluate(() => document.activeElement !== document.getElementById("syn-preset")), "a preset chosen with the pointer gives the keyboard back (the next key plays a note)");
+  await page.focus("#syn-preset");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(50);
+  check(await page.evaluate(() => document.activeElement === document.getElementById("syn-preset")), "a preset chosen with the keyboard keeps it, for the next arrow");
+  // The activity has the same arrows: the next activity, sent to the plugin as a choice from the menu.
+  const actOpts = await page.$$eval("#activity option", (os) => os.filter((o) => !o.disabled && !o.hidden && /^(id|act):/.test(o.value)).map((o) => o.value));
+  const actShown = await page.inputValue("#activity");
+  await clearSent();
+  await page.click("#act-picker-next");
+  const wantAct = actOpts[(actOpts.indexOf(actShown) + 1) % actOpts.length];
+  check((await sent()).some((x) => x.type === "activity" && "id:" + x.id === wantAct), "› beside the activity asks for the next one (" + wantAct + ")");
+  check(await page.getAttribute("#act-picker-prev", "aria-label") === "Previous activity", "its arrows are named for screen readers too");
+  check(await page.$eval("#preset > select", (s) => getComputedStyle(s).backgroundImage) === "none" && await page.$eval("#act-picker > select", (s) => getComputedStyle(s).backgroundImage) === "none",
+        "the preset and activity menus have no down arrow (the name opens the list)");
+  // The preset menu comes back as it was: the plugin sends it when the window opens, and is told
+  // whenever it changes (but not before that has arrived, so a fresh window can't wipe it).
+  await clearSent();
+  await page.evaluate((v) => window.WaverunnerHost.receive({ type: "presetShown", value: v }), stepOpts[3]);
+  check(await presetVal() === stepOpts[3], "the preset the project saved shows in the menu again (" + stepOpts[3] + ")");
+  await page.waitForTimeout(400);
+  check(!(await sent()).some((x) => x.type === "presetShown"), "and isn't sent straight back");
+  await page.click("#preset-next");
+  await page.waitForTimeout(400);
+  check((await sent()).some((x) => x.type === "presetShown" && x.value === stepOpts[4]), "a new choice is sent to the plugin, to keep with the project");
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.click("#undo").catch(() => {});
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   check((await page.$eval(".output .meter", (m) => [...m.querySelectorAll(".mt")].map((t) => t.textContent).join(" "))) === "0 \u221212 \u221224 \u221248", "the meter's scale reads in negative dB");
 
@@ -1174,7 +1288,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
     const cuts = (await sent()).filter((x) => x.type === "params").map((x) => JSON.parse(x.json).filter.cutoff);
     check(cuts.length > 1 && cuts[cuts.length - 1] > cuts[0] * 4, `${w}x${h}: dragging the filter graph right raises the cutoff (${cuts[0]} to ${cuts[cuts.length - 1]})`);
   }
-  await page.setViewportSize({ width: 1180, height: 900 });
+  await page.setViewportSize({ width: 1400, height: 900 });
   // The window size menu: 75%, 100%, 125%, showing the size the window is; a size in between shows
   // as its own percentage; choosing a step asks the plugin to resize the window.
   await page.waitForTimeout(150);
@@ -1185,9 +1299,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.selectOption("#ui-size", "0.75");
   const asked = (await sent()).find((x) => x.type === "uiSize");
   check(asked && asked.scale === 0.75, "choosing 75% asks the plugin for that size");
-  await page.setViewportSize({ width: 1040, height: 795 }); await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 1234, height: 794 }); await page.waitForTimeout(200);
   check(await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent) === "88%", "a size in between shows its percentage: " + await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent));
-  await page.setViewportSize({ width: 1180, height: 900 }); await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 1400, height: 900 }); await page.waitForTimeout(200);
   // The filter graph's frequency labels are at least 10 px tall at 100%.
   const fgLab = await page.$$eval(".fbody .fg-axis span", (t) => t.map((x) => [x.textContent, parseFloat(getComputedStyle(x).fontSize)]));
   check(fgLab.map((x) => x[0]).join() === "100,1k,10k" && fgLab.every((x) => x[1] >= 10), "the filter graph's frequencies are labelled at 10 px or more: " + fgLab.map((x) => x.join(" ")).join(", "));

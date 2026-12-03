@@ -9,7 +9,7 @@ body { overflow: hidden; user-select: none; -webkit-user-select: none; }
 input, select, textarea { user-select: text; -webkit-user-select: text; }
 /* The synth is always laid out at the website's full desktop width and scaled to fit the window
    (host.js), so the website's narrow-screen layouts never apply. */
-.app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
+.app.plugin { width: 1400px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
 .syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; grid-template-rows: repeat(2, 142px); }   /* set, not left to content: WebKit's canvases would grow it */
 /* The filter is exactly as wide as an oscillator above it (their column: the row less Sub & noise's
    116 px and three 6 px gaps, in thirds); the envelopes share the rest. */
@@ -54,17 +54,33 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-title-row select:focus-visible, .syn-title-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .activity-tools { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; padding-left: 12px; border-left: 1px solid var(--line); }
 .activity-tools select {
-  min-width: 0; max-width: 100%; padding: 3px 24px 3px 4px; font-size: 15px; font-weight: 600; color: var(--ink);
-  background-color: transparent; border-color: transparent; background-position: right 6px center;
+  min-width: 0; max-width: 100%; padding: 3px 4px; font-size: 15px; font-weight: 600; color: var(--ink);
+  background-color: transparent; border-color: transparent;
 }
-.activity-tools select:hover { background-color: var(--panel); border-color: var(--line); }
 .syn-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; }
 .syn-actions > .label { display: none; }   /* the menu itself says "Choose…" */
 .syn-title-row .syn-actions button { padding: 4px 11px; font-size: 13px; }
 .patch-group { display: flex; align-items: stretch; min-width: 0; }
-.patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; border-radius: 2px 0 0 2px; }
 .patch-group > button { margin-left: -1px; border-radius: 0; }
+.patch-group > :first-child { border-radius: 2px 0 0 2px; }
 .patch-group > :last-child { border-radius: 0 2px 2px 0; }
+/* A picker: ‹ name ›, one control with no dividers. The name is the menu (click it for the list);
+   the arrows step through it. */
+.picker { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--line); background: var(--panel); }
+.picker:hover { background: var(--sunk); }
+.picker:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.syn-title-row .picker > select { flex: 0 1 auto; min-width: 0; border: 0; border-radius: 0; background: transparent; padding-left: 2px; padding-right: 2px; text-align: center; text-align-last: center; text-overflow: ellipsis; }
+.syn-title-row .picker > select:hover { background: transparent; }
+.picker > .step { display: grid; place-items: center; flex: none; width: 20px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink-soft); }
+.picker > .step:hover { color: var(--ink); }
+.picker > .step svg { width: 10px; height: 10px; }
+#preset { border-radius: 2px 0 0 2px; }
+/* Both names a set width, so stepping through them never moves the arrows; a long name ends in "…". */
+#preset > select, #act-picker > select { width: 10rem; min-width: 0; max-width: none; }
+#act-picker > .step { width: 22px; }   /* as wide as the preset's (which the Save group's buttons widen) */
+/* The activity's picker keeps the activity's quiet look until it's pointed at. */
+#act-picker { border-color: transparent; background: transparent; border-radius: 2px; }
+#act-picker:hover, #act-picker:focus-within { border-color: var(--line); background: var(--panel); }
 .patch-group > select:focus-visible, .patch-group button:focus-visible { position: relative; z-index: 1; }
 .syn-actions[hidden] { display: none; }
 #syn-del { font-family: inherit; font-size: 13px; color: var(--ink-soft); }
@@ -293,6 +309,11 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    wave or a metric keeps its own color, as on the website. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
 .syn-card.lfo > .card-head { grid-column: 1 / -1; }
+/* The menus fill the header: the shape's wider, for names like "Heart rate (section)". */
+.syn-card.lfo > .card-head .picks { flex: 1 1 auto; }
+.syn-card.lfo > .card-head .pick:first-child { flex: 3 1 0; }
+.syn-card.lfo > .card-head .pick:last-child { flex: 2 1 0; }
+.syn-card.lfo > .card-head .pick select { max-width: none; }
 /* An LFO card is cream whatever it drives (its target menu says what): the route's hues are kept
    for route data. Off: faint. Position: the controls' amber. A macro: the macros' cyan. */
 .syn-card.lfo { --c: var(--ink-soft); }
@@ -301,9 +322,11 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
 .syn-card.lfo[data-dest="m1"], .syn-card.lfo[data-dest="m2"], .syn-card.lfo[data-dest="m3"], .syn-card.lfo[data-dest="m4"] { --c: var(--macro); }
 #synth .syn-card.lfo .card-head .pick:last-child select { color: var(--c); }
 .syn-card.lfo > .tg-row { display: flex; flex-direction: column; gap: 0; }
-.syn-card.lfo > .tg-row .tog { padding: 3px 9px; font-size: 11.5px; border-radius: 0; }
+/* Sync, Trig and Mirror: one joined stack, as tall as the knobs beside it. */
+.syn-card.lfo > .tg-row .tog { padding: 2px 9px; font-size: 11.5px; line-height: 1.25; border-radius: 0; }
 .syn-card.lfo > .tg-row .tog:first-child { border-radius: 3px 3px 0 0; }
-.syn-card.lfo > .tg-row .tog + .tog { margin-top: -1px; border-radius: 0 0 3px 3px; }
+.syn-card.lfo > .tg-row .tog + .tog { margin-top: -1px; }
+.syn-card.lfo > .tg-row .tog:last-child { border-radius: 0 0 3px 3px; }
 .syn-card.lfo > .tg-row .tog:focus-visible { position: relative; z-index: 1; }
 .syn-card.lfo .lbody { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
 .lfog { height: 48px; max-height: none; align-self: center; }
@@ -405,7 +428,7 @@ html.browser .syn-play > .row button { padding: 3px 10px; font-size: 12px; }
 .osc > .knobs > .knob:nth-child(9) { grid-column: span 7; box-shadow: -4px 0 0 -3px var(--line); }
 .osc .knob.warp { min-width: 0; width: 100%; }
 .osc .warp-pick, .osc .warp-face { font-size: 10.5px; line-height: 1.15; height: 1.15em; }   /* as tall as a knob's name */
-.osc > .knobs > .knob:nth-child(3) { box-shadow: -4px 0 0 -3px var(--line); }   /* the hairline before the pitch trio */
+.osc > .knobs > .knob:nth-child(3) { justify-self: stretch; box-shadow: -1px 0 0 0 var(--line); }   /* the hairline before the pitch trio, on the cell's edge: halfway between Pan and Oct */
 .osc .k-dial { width: 30px; height: 30px; }
 .osc .knob.primary .k-dial { width: 34px; height: 34px; }
 
@@ -415,7 +438,8 @@ html.browser .syn-play > .row button { padding: 3px 10px; font-size: 12px; }
 .syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-direction: column; padding: 6px 8px 7px; border-radius: 3px; }
 .syn-oscs > .subnoise .knobs { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: end; gap: 10px 0; }
 .syn-oscs > .subnoise .knob { width: 48px; }
-.syn-oscs > .subnoise .knob:last-child { grid-column: 1 / -1; grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Drift and Stagger (how the voices differ), side by side below a rule. */
+.syn-oscs > .subnoise .knob:nth-last-child(-n+2) { grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
 
 
 /* ---- Macros ---------------------------------------------------------------------------------

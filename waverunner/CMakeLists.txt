@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 # The version: raising it and pushing to main publishes a new release (.github/workflows/waverunner.yml).
-project(Waverunner VERSION 1.0.1 LANGUAGES C CXX)
+project(Waverunner VERSION 1.1.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,6 +21,7 @@ add_library(waverunner_core STATIC
   src/core/Engine.cpp
   src/core/Json.cpp
   src/core/Params.cpp
+  src/core/PatchFields.cpp
   src/core/Tables.cpp
   src/core/Track.cpp)
 target_include_directories(waverunner_core PUBLIC src)
@@ -28,7 +29,7 @@ set_target_properties(waverunner_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(waverunner_core PRIVATE -Wall -Wextra)
   # Keep floating point as written (no fused multiply-add), so the parity test can hold the
-  # C++ engine to the website's output sample for sample. Never build with -ffast-math.
+  # native build to the website's WebAssembly build sample for sample. Never build with -ffast-math.
   target_compile_options(waverunner_core PUBLIC -ffp-contract=off)
 endif()
 
@@ -36,7 +37,8 @@ endif()
 add_executable(wr_render tools/render.cpp)
 target_link_libraries(wr_render PRIVATE waverunner_core)
 
-# Parity test against the JavaScript engine the website plays (needs Node.js for its renders).
+# Parity test: this native core against the same core compiled to WebAssembly, which the website
+# plays (web/waverunner-engine.wasm, from tools/build_wasm.sh; needs Node.js to run it).
 enable_testing()
 add_executable(wr_parity tests/parity.cpp)
 target_link_libraries(wr_parity PRIVATE waverunner_core)
@@ -105,7 +107,8 @@ if(WR_PLUGIN)
     ui/explainer.js ui/macros.js ui/tooltips.js ui/route3d.js
     ui/fonts/figtree.woff2 ui/fonts/dm-serif-display.woff2 ui/fonts/OFL-Figtree.txt ui/fonts/OFL-DMSerifDisplay.txt
     web/waverunner.css web/synth-section.html web/explainer.html
-    web/waverunner-core.js web/waverunner-synth-ui.js web/waverunner-tables.js)
+    web/waverunner-core.js web/waverunner-synth-ui.js web/waverunner-tables.js
+    web/waverunner-engine.js web/waverunner-engine.wasm)
   set_target_properties(WaverunnerData PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
   target_sources(Waverunner PRIVATE

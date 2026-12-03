@@ -129,9 +129,35 @@ function previewOf(levels, frames) {
   return out;
 }
 
-onmessage = ({ data }) => {
+// The plugin's own TableBuilder, compiled to WebAssembly (waverunner-engine.wasm), builds the
+// tables when it loads; the JavaScript below is the fallback (and gives a track's error message).
+let wasm = null, wasmLoading = null, runNo = 0, runOf = null;
+function loadWasm() {
+  if (!wasmLoading) wasmLoading = fetch("waverunner-engine.wasm").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+    .then((bytes) => { importScripts("waverunner-engine.js"); wasm = self.WaverunnerEngine.create(bytes); })
+    .catch(() => { wasm = null; });
+  return wasmLoading;
+}
+function wasmTables(id, track, grain) {
+  if (!wasm) return null;
+  if (runOf !== id) { runOf = id; runNo++; }
+  try { return wasm.build(runNo, track, grain).oscs; } catch (e) {
+    wasm = null; wasmLoading = null; runOf = null;   // it stopped (a track it can't use): start a fresh one next time
+    return null;
+  }
+}
+
+onmessage = async ({ data }) => {
   const { reqId, id, track, grain } = data;
+  await loadWasm();
   try {
+    const fromWasm = wasmTables(id, track, grain);
+    if (fromWasm) {
+      const transfer = [], previews = fromWasm.map((o) => ({ wave: previewOf(o.levels, o.frames), gain: Float32Array.from(o.gain), frames: o.frames }));
+      fromWasm.forEach((o) => transfer.push(...o.levels.map((a) => a.buffer), o.gain.buffer));
+      postMessage({ reqId, type: "tables", id, grain, oscs: fromWasm, previews, engine: "wasm" }, transfer);
+      return;
+    }
     if (cache.id !== id) {
       cache = { id, r: W.resample(track.lat, track.lng, track.alt), axes: routeTables(track), ing: null, grain: null };
     }

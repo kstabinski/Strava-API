@@ -134,7 +134,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libxrandr-dev libxinerama-dev libxcursor-dev libxcomposite-dev \
-            libxext-dev libfontconfig1-dev libfreetype-dev libwebkit2gtk-4.1-dev libgtk-3-dev
+            libxext-dev libfontconfig1-dev libfreetype-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
+            clang lld wasi-libc libc++-18-dev-wasm32 libc++abi-18-dev-wasm32 libclang-rt-18-dev-wasm32
       - name: Build
         working-directory: waverunner
         run: |
@@ -143,6 +144,16 @@ jobs:
       - name: Test
         working-directory: waverunner
         run: ctest --test-dir build --output-on-failure
+      # The tests above check the committed web/waverunner-engine.wasm. Build it again from source
+      # here and check that too, so the build script and the source agree.
+      - name: The website's engine, built from source
+        working-directory: waverunner
+        run: |
+          cp web/waverunner-engine.wasm "$RUNNER_TEMP/committed.wasm"
+          CXX=clang++-18 tools/build_wasm.sh
+          node tests/reference.js build/ref-fresh
+          build/wr_parity data build/ref-fresh
+          cp "$RUNNER_TEMP/committed.wasm" web/waverunner-engine.wasm
 
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

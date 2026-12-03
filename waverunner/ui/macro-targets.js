@@ -5,7 +5,7 @@
 (function (root) {
   "use strict";
   const lin = [0, 1, 0], amt = [-1, 1, 2];
-  const t = { pos: lin, grain: [0.01, 1, 1], analog: lin, glide: lin, master: lin,
+  const t = { pos: lin, grain: [0.01, 1, 1], pack: lin, analog: lin, glide: lin, master: lin,
     sub: lin, noise: lin, noiseColour: lin,
     cutoff: [20, 20000, 1], res: lin, drive: lin, keytrack: lin, velCut: lin,
     env1A: [0.001, 5, 1], env1D: [0.005, 5, 1], env1S: lin, env1R: [0.005, 8, 1], velAmp: lin,
@@ -22,7 +22,7 @@
 
   // An id's place in the patch, e.g. "osc2Width" -> ["osc", 1, "spread"], "reverbMix" -> ["fx", "reverb", "mix"].
   const FX = ["dist", "chorus", "delay", "reverb", "eq", "phaser", "flanger", "crush", "tape", "comp"];
-  const SIMPLE = { pos: ["pos"], grain: ["grain"], analog: ["analog"], glide: ["glide"], master: ["master"], sub: ["sub", "level"],
+  const SIMPLE = { pos: ["pos"], grain: ["grain"], pack: ["pack"], analog: ["analog"], glide: ["glide"], master: ["master"], sub: ["sub", "level"],
     noise: ["noise", "level"], noiseColour: ["noise", "color"], cutoff: ["filter", "cutoff"], res: ["filter", "res"],
     drive: ["filter", "drive"], keytrack: ["filter", "keytrack"], velCut: ["vel", "cut"], velAmp: ["vel", "amp"] };
   const OSC = { Level: "level", Pan: "pan", Detune: "detune", Width: "spread", WarpAmt: "warpAmt" };
