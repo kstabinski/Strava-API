@@ -98,12 +98,13 @@ Double-click a knob's value to type one. After Randomize or a preset, **Undo** a
 
 **Presets** are files, one each: `~/Documents/Waverunner/Presets/<name>.waverunner`. A preset holds the patch, its macros (what they drive, where they sit, their names), its category and its activity; a preset made on your own GPX carries the track, so sending the file sends everything. Drop a `.waverunner` file on the window to add it. Loading a preset shows its notes in the status line. The factory presets are built in (`presets/`).
 
-**Activities.** Ten are built in: four races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
+**Activities.** Twelve are built in: six races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
 
 **In Ableton:**
 - Every setting is a host parameter (204, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
 - Synced LFOs and the delay follow the project's tempo.
 - MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
+- On Windows, turn off **Auto-Scale Plug-In Window** for Waverunner (right-click its title bar): with it on, the window stays blank.
 - The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.
 - Changing Grain or the activity rebuilds the wavetables in the background (about a tenth of a second); offline renders (Freeze, Export) wait for them, so bounces are exact.
 
