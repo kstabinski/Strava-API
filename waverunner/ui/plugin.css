@@ -75,7 +75,9 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .picker > .step:hover { color: var(--ink); }
 .picker > .step svg { width: 10px; height: 10px; }
 #preset { border-radius: 2px 0 0 2px; }
-#preset > select { min-width: 6rem; max-width: 10rem; }
+/* Both names a set width, so stepping through them never moves the arrows; a long name ends in "…". */
+#preset > select, #act-picker > select { width: 10rem; min-width: 0; max-width: none; }
+#act-picker > .step { width: 22px; }   /* as wide as the preset's (which the Save group's buttons widen) */
 /* The activity's picker keeps the activity's quiet look until it's pointed at. */
 #act-picker { border-color: transparent; background: transparent; border-radius: 2px; }
 #act-picker:hover, #act-picker:focus-within { border-color: var(--line); background: var(--panel); }
@@ -421,7 +423,7 @@ html.browser .syn-play > .row button { padding: 3px 10px; font-size: 12px; }
 .osc > .knobs > .knob:nth-child(9) { grid-column: span 7; box-shadow: -4px 0 0 -3px var(--line); }
 .osc .knob.warp { min-width: 0; width: 100%; }
 .osc .warp-pick, .osc .warp-face { font-size: 10.5px; line-height: 1.15; height: 1.15em; }   /* as tall as a knob's name */
-.osc > .knobs > .knob:nth-child(3) { box-shadow: -4px 0 0 -3px var(--line); }   /* the hairline before the pitch trio */
+.osc > .knobs > .knob:nth-child(3) { justify-self: stretch; box-shadow: -1px 0 0 0 var(--line); }   /* the hairline before the pitch trio, on the cell's edge: halfway between Pan and Oct */
 .osc .k-dial { width: 30px; height: 30px; }
 .osc .knob.primary .k-dial { width: 34px; height: 34px; }
 

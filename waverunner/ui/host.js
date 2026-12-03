@@ -149,20 +149,7 @@
     option(yours, LOAD, "Load a GPX file\u2026");
     if (current === "gpx") option(yours, MANAGE, saved ? `Rename or delete \u201c${saved}\u201d\u2026` : "Save this activity\u2026");
     sel.value = current === "gpx" && saved ? actKey(saved) : current;
-    fitActivityMenu();
   }
-  // A menu is as wide as its longest choice; this one is as wide as the run it shows, so the
-  // chevron sits right after the name.
-  const measure = document.createElement("canvas").getContext("2d");
-  function fitActivityMenu() {
-    const sel = $("activity"), o = sel.options[sel.selectedIndex];
-    if (!o) return;
-    const c = getComputedStyle(sel);
-    measure.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
-    const pad = parseFloat(c.paddingLeft) + parseFloat(c.paddingRight) + parseFloat(c.borderLeftWidth) + parseFloat(c.borderRightWidth);
-    sel.style.width = Math.ceil(measure.measureText(o.textContent).width + pad + 2) + "px";
-  }
-  if (document.fonts) document.fonts.ready.then(fitActivityMenu);
   function showActivity(m) {
     let run;
     if (!m.id && m.track) {
@@ -928,7 +915,7 @@
   }, 300);
 
   $("activity").addEventListener("change", (e) => {
-    const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; fitActivityMenu(); };
+    const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; };
     if (v === LOAD) { back(); toPlugin({ type: "chooseGpx" }); }   // stays on this activity until a file loads
     else if (v === MANAGE) { back(); actPanel.open(); }
     else if (v.startsWith("id:")) toPlugin({ type: "activity", id: v.slice(3) });

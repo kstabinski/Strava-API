@@ -76,8 +76,13 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
     "the activity menu groups races, rides and hikes (each alphabetical), then your own: " + groups.join(" | "));
   check(await page.$eval("#activity", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activities"; }), "loading a GPX is the activity menu's last choice (with none saved, and a built-in one playing)");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
-  const menuW = await page.$eval("#activity", (s) => s.getBoundingClientRect().width);
-  check(menuW > 40 && menuW < 140, "the activity menu is as wide as the activity it shows (" + Math.round(menuW) + " px)");
+  const pickerW = () => page.evaluate(() => ["preset", "act-picker"].map((id) => Math.round(document.getElementById(id).getBoundingClientRect().width)));
+  const [presetW, actW] = await pickerW();
+  check(actW === presetW && actW > 150, `the activity picker is as wide as the preset picker (${actW} and ${presetW} px)`);
+  await page.click("#act-picker-next"); await page.waitForTimeout(100);
+  const [, actW2] = await pickerW();
+  check(actW2 === actW, `stepping to another activity keeps its picker the same width (${actW} then ${actW2} px)`);
+  await page.click("#act-picker-prev"); await page.waitForTimeout(100);
   const names = await page.$$eval("#activity optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
   check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
