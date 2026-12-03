@@ -41,7 +41,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   patch.pos = 0.42;
 
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1180, height: 900 } });
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -106,7 +106,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check((await page.$$eval("#syn-fx .syn-card h3", (h) => h.map((x) => x.querySelector(".fx-type")?.selectedOptions[0].textContent || x.textContent))).join(",") === "Distortion,Chorus,Delay,Reverb,Macros", "the bottom row: Distortion, Chorus, Delay, Reverb, then the Macros");
   check(!(await page.$("#spectrum")) && await page.isVisible(".meter"), "the header has the level meter, and no spectrum");
   const natural = await page.$eval("main", (m) => m.offsetHeight);
-  check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1180x900 window shows it unscaled (" + natural + " px)");
+  check(natural <= 900, "the synth is at most 900 px tall at its full width, so the 1400x900 window shows it unscaled (" + natural + " px)");
   // The header: the route map as tall as the header, unboxed, on the left; the title to its right
   // and the elevation profile under the title.
   const geo = await page.evaluate(() => {
@@ -1283,7 +1283,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
     const cuts = (await sent()).filter((x) => x.type === "params").map((x) => JSON.parse(x.json).filter.cutoff);
     check(cuts.length > 1 && cuts[cuts.length - 1] > cuts[0] * 4, `${w}x${h}: dragging the filter graph right raises the cutoff (${cuts[0]} to ${cuts[cuts.length - 1]})`);
   }
-  await page.setViewportSize({ width: 1180, height: 900 });
+  await page.setViewportSize({ width: 1400, height: 900 });
   // The window size menu: 75%, 100%, 125%, showing the size the window is; a size in between shows
   // as its own percentage; choosing a step asks the plugin to resize the window.
   await page.waitForTimeout(150);
@@ -1294,9 +1294,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.selectOption("#ui-size", "0.75");
   const asked = (await sent()).find((x) => x.type === "uiSize");
   check(asked && asked.scale === 0.75, "choosing 75% asks the plugin for that size");
-  await page.setViewportSize({ width: 1040, height: 795 }); await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 1234, height: 794 }); await page.waitForTimeout(200);
   check(await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent) === "88%", "a size in between shows its percentage: " + await page.$eval("#ui-size", (s) => s.selectedOptions[0].textContent));
-  await page.setViewportSize({ width: 1180, height: 900 }); await page.waitForTimeout(200);
+  await page.setViewportSize({ width: 1400, height: 900 }); await page.waitForTimeout(200);
   // The filter graph's frequency labels are at least 10 px tall at 100%.
   const fgLab = await page.$$eval(".fbody .fg-axis span", (t) => t.map((x) => [x.textContent, parseFloat(getComputedStyle(x).fontSize)]));
   check(fgLab.map((x) => x[0]).join() === "100,1k,10k" && fgLab.every((x) => x[1] >= 10), "the filter graph's frequencies are labelled at 10 px or more: " + fgLab.map((x) => x.join(" ")).join(", "));

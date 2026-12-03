@@ -67,7 +67,7 @@ public:
     juce::AudioProcessorValueTreeState& state() { return state_; }
     Macros& macros() { return macros_; }
     float macroNow(int m) const { return macroNow_[size_t(m)].load(std::memory_order_relaxed); }   // with LFOs / mod envelope
-    // The window's size, as a scale of the synth's own (1 = 1180 x 900; 0 = not chosen yet).
+    // The window's size, as a scale of the synth's own (1 = 1400 x 900; 0 = not chosen yet).
     double uiScale() const { return uiScale_; }
     void setUiScale(double s) { uiScale_ = s > 0 ? juce::jlimit(0.5, 2.0, s) : 0.0; }
     // The preset the window's menu shows (its value, "b:Name" or "u:Name"; empty for none),

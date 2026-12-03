@@ -9,7 +9,7 @@ body { overflow: hidden; user-select: none; -webkit-user-select: none; }
 input, select, textarea { user-select: text; -webkit-user-select: text; }
 /* The synth is always laid out at the website's full desktop width and scaled to fit the window
    (host.js), so the website's narrow-screen layouts never apply. */
-.app.plugin { width: 1180px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
+.app.plugin { width: 1400px; max-width: none; margin: 0; padding: 8px 10px 8px; gap: 0; transform-origin: 0 0; }
 .syn-oscs { grid-template-columns: repeat(3, minmax(0, 1fr)) 116px; grid-template-rows: repeat(2, 142px); }   /* set, not left to content: WebKit's canvases would grow it */
 /* The filter is exactly as wide as an oscillator above it (their column: the row less Sub & noise's
    116 px and three 6 px gaps, in thirds); the envelopes share the rest. */

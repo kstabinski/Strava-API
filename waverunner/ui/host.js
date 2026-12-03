@@ -794,7 +794,7 @@
   })();
 
   // ---- fit the window -------------------------------------------------------------------------
-  // The synth is laid out at the website's desktop width (1180 px, plugin.css) and scaled to fill
+  // The synth is laid out at the website's design width (1400 px, plugin.css) and scaled to fill
   // the window: down when the window is smaller, up when it's bigger, so nothing ever scrolls.
   // A transform scales text and boxes together in every web view (CSS zoom doesn't in WebKit,
   // which keeps small text from shrinking, so labels overlap).
