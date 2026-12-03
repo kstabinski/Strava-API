@@ -1,6 +1,6 @@
 # Waverunner
 
-A wavetable synth built on movement data, as a VST3 and Audio Unit instrument. The route of a run, ride or hike shapes the waves, and its heart rate, cadence, speed and power can move them: a synth with human imperfections built in. The same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+A wavetable synthesizer built on human movement. The route of a run, ride or hike shapes the waves; heart rate, cadence, speed and power move them, with the drift of a real body. For Mac (VST3 and Audio Unit) and Windows (VST3), and the same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
 
 - **Waves from the real world.** No two routes make the same wavetable, and a heart rate on pitch or level drifts the way a body does, not the way a sine LFO does.
 - **Controlled chaos.** A section oscillator can be an LFO's shape, and that LFO can move Position, which changes the section, which changes the LFO: a loop that behaves like a double pendulum. At slow rates the sound keeps changing without repeating. (The Deadmouse and Quicksilver presets do this.)

@@ -180,8 +180,8 @@ jobs:
         run: |
           v=${{ steps.v.outputs.version }}
           cat > notes.md <<NOTES
-          Waverunner $v: a wavetable synth built on movement data. The route of a run, ride or hike shapes
-          the waves; heart rate, cadence, speed and power move them.
+          Waverunner $v: a wavetable synthesizer built on human movement. The route of a run, ride or hike
+          shapes the waves; heart rate, cadence, speed and power move them, with the drift of a real body.
 
           - **Mac** (macOS 11+, Apple silicon or Intel): VST3 and Audio Unit. Unsigned: see INSTALL.txt in the zip for the one Terminal command it needs.
           - **Windows** (64-bit Windows 10 or 11): VST3.
