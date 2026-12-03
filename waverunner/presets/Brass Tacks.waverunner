@@ -1,0 +1,323 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Brass Tacks",
+ "author": "Kev's Kitchen",
+ "category": "Keys",
+ "notes": "Warm, slightly ragged brass. Heart rate breathes in the level; Dark mutes it, Length holds it.",
+ "activity": {
+  "id": "delco-2025"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "id": "cutoff",
+     "amt": -0.3
+    },
+    {
+     "id": "res",
+     "amt": 0.1
+    }
+   ],
+   [
+    {
+     "id": "env1D",
+     "amt": 0.25
+    },
+    {
+     "id": "env1S",
+     "amt": 0.2
+    },
+    {
+     "id": "env1R",
+     "amt": 0.25
+    }
+   ],
+   [
+    {
+     "id": "delayFb",
+     "amt": 0.25
+    },
+    {
+     "id": "delayMix",
+     "amt": 0.3
+    }
+   ],
+   []
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "names": [
+   "Dark",
+   "Length",
+   "Echo",
+   ""
+  ]
+ },
+ "patch": {
+  "pos": 0.05,
+  "grain": 0.06,
+  "master": 0.841,
+  "analog": 0.9,
+  "glide": 0,
+  "bpm": 120,
+  "voices": "8",
+  "vel": {
+   "amp": 0.6,
+   "cut": 0.45
+  },
+  "sub": {
+   "level": 0,
+   "oct": -1
+  },
+  "noise": {
+   "level": 0.05,
+   "color": 0.28
+  },
+  "fx": {
+   "dist": {
+    "on": false,
+    "drive": 0.5,
+    "tone": 0.6,
+    "mix": 1,
+    "type": "soft"
+   },
+   "chorus": {
+    "on": true,
+    "rate": 0.41,
+    "depth": 0.43,
+    "mix": 0.18,
+    "voices": 2
+   },
+   "delay": {
+    "on": true,
+    "sync": true,
+    "div": "1/8",
+    "time": 0.35,
+    "fb": 0.22,
+    "mix": 0.13,
+    "pingpong": true
+   },
+   "reverb": {
+    "on": false,
+    "size": 0.6,
+    "damp": 0.4,
+    "mix": 0.25,
+    "pre": 0
+   },
+   "eq": {
+    "on": true,
+    "low": -7,
+    "mid": -1.5,
+    "high": -2,
+    "lowFreq": 220,
+    "midFreq": 1000,
+    "highFreq": 6000,
+    "midQ": 0.7
+   },
+   "phaser": {
+    "on": true,
+    "rate": 0.14,
+    "color": 0.7,
+    "mix": 0.5,
+    "sync": false,
+    "div": "1/4",
+    "stages": 6
+   },
+   "flanger": {
+    "on": false,
+    "rate": 0.15,
+    "fb": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/2"
+   },
+   "crush": {
+    "on": false,
+    "bits": 8,
+    "rate": 12000,
+    "mix": 1
+   },
+   "tape": {
+    "on": false,
+    "wow": 0.3,
+    "drive": 0.3,
+    "tone": 0.6,
+    "mix": 1
+   },
+   "comp": {
+    "on": false,
+    "amount": 0.5,
+    "attack": 0.01,
+    "release": 0.15,
+    "ratio": 4,
+    "auto": true,
+    "mix": 1
+   },
+   "slots": [
+    "eq",
+    "phaser",
+    "chorus",
+    "delay"
+   ]
+  },
+  "osc": [
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.25,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 2,
+    "detune": 0.1,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.55,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.08,
+    "spread": 0.4,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 4
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.85,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 2,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.8,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 0
+   }
+  ],
+  "filter": {
+   "type": "ladder",
+   "cutoff": 2200,
+   "res": 0.12,
+   "drive": 0.05,
+   "keytrack": 0.45
+  },
+  "env1": {
+   "a": 0.06,
+   "d": 1.0,
+   "s": 0.72,
+   "r": 0.5
+  },
+  "env2": {
+   "a": 0.06,
+   "d": 0.8,
+   "s": 0.1,
+   "r": 0.5,
+   "dest": "cutoff",
+   "amt": 0.25
+  },
+  "env3": {
+   "a": 0.001,
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
+  },
+  "lfo": [
+   {
+    "shape": "m:pace",
+    "rate": 0.016,
+    "dest": "pos",
+    "amt": 0.008,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "m:grade",
+    "rate": 0.021,
+    "dest": "pitch",
+    "amt": 0.002,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "w1",
+    "rate": 0.104,
+    "dest": "cutoff",
+    "amt": 0.021,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "m:hr",
+    "rate": 0.03,
+    "dest": "vol",
+    "amt": 0.03,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   }
+  ]
+ }
+}

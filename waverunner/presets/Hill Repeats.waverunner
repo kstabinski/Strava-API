@@ -1,0 +1,306 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Hill Repeats",
+ "author": "Kev's Kitchen",
+ "category": "Bass",
+ "notes": "A driven mono bass. The grade bends its pitch a hair and the Hills wave works the filter. Push drives it harder.",
+ "activity": {
+  "id": "delco-2025"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "id": "drive",
+     "amt": 0.15
+    },
+    {
+     "id": "distDrive",
+     "amt": 0.2
+    }
+   ],
+   [
+    {
+     "id": "cutoff",
+     "amt": 0.2
+    }
+   ],
+   [],
+   []
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "names": [
+   "Push",
+   "Open",
+   "",
+   ""
+  ]
+ },
+ "patch": {
+  "pos": 0.3,
+  "grain": 0.05,
+  "master": 0.558,
+  "analog": 0.2,
+  "glide": 0.04,
+  "bpm": 120,
+  "voices": "mono",
+  "vel": {
+   "amp": 0.5,
+   "cut": 0.3
+  },
+  "sub": {
+   "level": 0.6,
+   "oct": -1
+  },
+  "noise": {
+   "level": 0,
+   "color": 0.5
+  },
+  "fx": {
+   "dist": {
+    "on": true,
+    "drive": 0.45,
+    "tone": 0.45,
+    "mix": 0.35,
+    "type": "hard"
+   },
+   "chorus": {
+    "on": false,
+    "rate": 0.5,
+    "depth": 0.5,
+    "mix": 0.5,
+    "voices": 2
+   },
+   "delay": {
+    "on": false,
+    "sync": true,
+    "div": "1/8D",
+    "time": 0.35,
+    "fb": 0.35,
+    "mix": 0.2,
+    "pingpong": true
+   },
+   "reverb": {
+    "on": false,
+    "size": 0.6,
+    "damp": 0.4,
+    "mix": 0.25,
+    "pre": 0
+   },
+   "eq": {
+    "on": true,
+    "low": 2,
+    "mid": 0,
+    "high": -2,
+    "lowFreq": 100,
+    "midFreq": 1000,
+    "highFreq": 5000,
+    "midQ": 0.7
+   },
+   "phaser": {
+    "on": false,
+    "rate": 0.3,
+    "color": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/4",
+    "stages": 6
+   },
+   "flanger": {
+    "on": false,
+    "rate": 0.15,
+    "fb": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/2"
+   },
+   "crush": {
+    "on": false,
+    "bits": 8,
+    "rate": 12000,
+    "mix": 1
+   },
+   "tape": {
+    "on": false,
+    "wow": 0.3,
+    "drive": 0.3,
+    "tone": 0.6,
+    "mix": 1
+   },
+   "comp": {
+    "on": true,
+    "amount": 0.4,
+    "attack": 0.01,
+    "release": 0.12,
+    "ratio": 4,
+    "auto": true,
+    "mix": 1
+   },
+   "slots": [
+    "dist",
+    "comp",
+    "eq",
+    "chorus"
+   ]
+  },
+  "osc": [
+   {
+    "on": true,
+    "level": 0.4,
+    "pan": 0,
+    "oct": -1,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.7,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 2,
+    "detune": 0.1,
+    "spread": 0.3,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   }
+  ],
+  "filter": {
+   "type": "ladder",
+   "cutoff": 600,
+   "res": 0.3,
+   "drive": 0.35,
+   "keytrack": 0.5
+  },
+  "env1": {
+   "a": 0.003,
+   "d": 0.5,
+   "s": 0.6,
+   "r": 0.2
+  },
+  "env2": {
+   "a": 0.001,
+   "d": 0.25,
+   "s": 0.1,
+   "r": 0.2,
+   "dest": "cutoff",
+   "amt": 0.3
+  },
+  "env3": {
+   "a": 0.001,
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
+  },
+  "lfo": [
+   {
+    "shape": "m:grade",
+    "rate": 0.025,
+    "dest": "pitch",
+    "amt": 0.003,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "w2",
+    "rate": 0.08,
+    "dest": "cutoff",
+    "amt": 0.04,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "m:pace",
+    "rate": 0.02,
+    "dest": "pos",
+    "amt": 0.01,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "w1",
+    "rate": 0.05,
+    "dest": "m1",
+    "amt": 0.3,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   }
+  ]
+ }
+}

@@ -1,0 +1,316 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "Aid Station",
+ "author": "Kev's Kitchen",
+ "category": "Stabs and plucks",
+ "notes": "A wooden, mallet-like pluck: Hills frequency-modulates Wander. The Heading wave pans each note; Ring brings the modulation forward.",
+ "activity": {
+  "id": "cherry-blossom"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "id": "osc1WarpAmt",
+     "amt": 0.25
+    }
+   ],
+   [
+    {
+     "id": "env1D",
+     "amt": 0.25
+    },
+    {
+     "id": "env1R",
+     "amt": 0.2
+    }
+   ],
+   [
+    {
+     "id": "reverbMix",
+     "amt": 0.25
+    }
+   ],
+   []
+  ],
+  "values": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "names": [
+   "Ring",
+   "Hold",
+   "Space",
+   ""
+  ]
+ },
+ "patch": {
+  "pos": 0.62,
+  "grain": 0.035,
+  "master": 1.0,
+  "analog": 0.25,
+  "glide": 0,
+  "bpm": 120,
+  "voices": "8",
+  "vel": {
+   "amp": 0.85,
+   "cut": 0.5
+  },
+  "sub": {
+   "level": 0,
+   "oct": -1
+  },
+  "noise": {
+   "level": 0,
+   "color": 0.5
+  },
+  "fx": {
+   "dist": {
+    "on": false,
+    "drive": 0.5,
+    "tone": 0.6,
+    "mix": 1,
+    "type": "soft"
+   },
+   "chorus": {
+    "on": true,
+    "rate": 0.4,
+    "depth": 0.3,
+    "mix": 0.12,
+    "voices": 2
+   },
+   "delay": {
+    "on": true,
+    "sync": true,
+    "div": "1/4",
+    "time": 0.35,
+    "fb": 0.25,
+    "mix": 0.1,
+    "pingpong": true
+   },
+   "reverb": {
+    "on": true,
+    "size": 0.6,
+    "damp": 0.4,
+    "mix": 0.1,
+    "pre": 0
+   },
+   "eq": {
+    "on": false,
+    "low": 0,
+    "mid": 0,
+    "high": 0,
+    "lowFreq": 120,
+    "midFreq": 1000,
+    "highFreq": 6000,
+    "midQ": 0.7
+   },
+   "phaser": {
+    "on": true,
+    "rate": 0.12,
+    "color": 0.6,
+    "mix": 0.35,
+    "sync": false,
+    "div": "1/4",
+    "stages": 6
+   },
+   "flanger": {
+    "on": false,
+    "rate": 0.15,
+    "fb": 0.5,
+    "mix": 1,
+    "sync": false,
+    "div": "1/2"
+   },
+   "crush": {
+    "on": false,
+    "bits": 8,
+    "rate": 12000,
+    "mix": 1
+   },
+   "tape": {
+    "on": false,
+    "wow": 0.3,
+    "drive": 0.3,
+    "tone": 0.6,
+    "mix": 1
+   },
+   "comp": {
+    "on": false,
+    "amount": 0.5,
+    "attack": 0.01,
+    "release": 0.15,
+    "ratio": 4,
+    "auto": true,
+    "mix": 1
+   },
+   "slots": [
+    "phaser",
+    "chorus",
+    "delay",
+    "reverb"
+   ]
+  },
+  "osc": [
+   {
+    "on": true,
+    "level": 1.0,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "fm",
+    "warpAmt": 0.18,
+    "warpSrc": 3
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.26,
+    "pan": 0,
+    "oct": 1,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   }
+  ],
+  "filter": {
+   "type": "lp12",
+   "cutoff": 3200,
+   "res": 0.1,
+   "drive": 0,
+   "keytrack": 0.6
+  },
+  "env1": {
+   "a": 0.001,
+   "d": 0.45,
+   "s": 0.0,
+   "r": 0.4
+  },
+  "env2": {
+   "a": 0.001,
+   "d": 0.15,
+   "s": 0.0,
+   "r": 0.2,
+   "dest": "cutoff",
+   "amt": 0.3
+  },
+  "env3": {
+   "a": 0.001,
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
+  },
+  "lfo": [
+   {
+    "shape": "w1",
+    "rate": 0.08,
+    "dest": "pan",
+    "amt": 0.2,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   },
+   {
+    "shape": "m:pwr",
+    "rate": 0.03,
+    "dest": "cutoff",
+    "amt": 0.03,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   },
+   {
+    "shape": "s:cad",
+    "rate": 0.05,
+    "dest": "pitch",
+    "amt": 0.003,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   },
+   {
+    "shape": "m:grade",
+    "rate": 0.02,
+    "dest": "pos",
+    "amt": 0.003,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": false
+   }
+  ],
+  "pack": 0.2
+ }
+}

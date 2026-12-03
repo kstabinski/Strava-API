@@ -70,9 +70,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
 
   console.log("Loads the website's synth with the plugin's patch and activity");
   check(await page.inputValue("#activity") === "id:eugene", "activity menu shows Eugene");
-  check((await page.$$eval("#activity optgroup:first-child option", (o) => o.length)) === 4, "four built-in races");
+  check((await page.$$eval("#activity optgroup:first-child option", (o) => o.length)) === 6, "six built-in races");
   const groups = await page.$$eval("#activity optgroup", (g) => g.map((x) => x.label + ":" + [...x.querySelectorAll("option")].map((o) => o.textContent).join("/")));
-  check(groups.join(" | ") === "Races:Blossom/Brotherly/Eugene/Marine | Rides:District/Tuscany | Hikes:22/Hiei/Nakasendo/Serene | Your activities:Load a GPX file\u2026",
+  check(groups.join(" | ") === "Races:Blossom/Brotherly/Delco 2025/Delco 2026/Eugene/Marine | Rides:District/Tuscany | Hikes:22/Hiei/Nakasendo/Serene | Your activities:Load a GPX file\u2026",
     "the activity menu groups races, rides and hikes (each alphabetical), then your own: " + groups.join(" | "));
   check(await page.$eval("#activity", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activities"; }), "loading a GPX is the activity menu's last choice (with none saved, and a built-in one playing)");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
@@ -84,7 +84,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(actW2 === actW, `stepping to another activity keeps its picker the same width (${actW} then ${actW2} px)`);
   await page.click("#act-picker-prev"); await page.waitForTimeout(100);
   const names = await page.$$eval("#activity optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
-  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
+  check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Delco 2025=Delco 10 Miler 2025|Delco 2026=Delco 10 Miler 2026|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
     const g = r.querySelector(".patch-group"), at = (sel) => [...r.querySelectorAll("button, select")].findIndex((x) => x.matches(sel));
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],

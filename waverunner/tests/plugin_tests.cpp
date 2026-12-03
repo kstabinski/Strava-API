@@ -180,8 +180,9 @@ int main() {
 
     std::printf("Processor vs engine, and sample-accurate MIDI\n");
     {
-        // Analog, a wave LFO on Position and a long Grain; FM; legato with a ladder; comb and noise.
-        for (const char* preset : {"Init", "Marine Layer", "Ridgeline Keys", "Hiei Acid", "Trail Pluck"}) {
+        // Analog, a wave LFO on Position and a long Grain; FM; legato with a ladder; a comb filter and
+        // Out & Back; noise, the formant filter and Stagger; Stagger with section metrics.
+        for (const char* preset : {"Init", "Tailwind", "Taper", "Flower Boy", "Night Before", "Rain Delay", "Bib Number"}) {
             // Patch first, then prepareToPlay (which waits for the tables), then play straight away,
             // so the processor's engine starts from the same state as the one below.
             auto p = std::make_unique<WaverunnerProcessor>();
@@ -281,7 +282,7 @@ int main() {
     {
         auto p = makeProcessor();
         const auto& all = p->builtInActivities();
-        CHECK(all.size() == 10, "%zu built-in activities, expected 10", all.size());
+        CHECK(all.size() == 12, "%zu built-in activities, expected 12", all.size());
         juce::AudioBuffer<float> buf(2, 128);
         for (const auto& r : all) {
             p->selectBuiltIn(juce::String(r.id));
@@ -339,8 +340,8 @@ int main() {
     std::printf("Presets set the macros\n");
     {
         auto a = makeProcessor();
-        applyPreset(*a, "Ridgeline Keys");   // Bark, Tremolo, Wear, Space
-        CHECK(a->macros().names()[0] == "Bark" && a->macros().names()[3] == "Space" && a->macros().amount(0, "osc3WarpAmt") > 0.01f && a->macros().amount(1, "lfo1Amt") > 0.05f,
+        applyPreset(*a, "Taper");   // Tine, Hold, Space
+        CHECK(a->macros().names()[0] == "Tine" && a->macros().names()[2] == "Space" && a->macros().amount(0, "osc3WarpAmt") > 0.01f && a->macros().amount(1, "env1D") > 0.05f,
               "a factory preset names its macros and assigns them");
         applyPreset(*a, "Init");   // none
         CHECK(a->macros().toJson().dump() == "[[],[],[],[]]" && a->macros().names()[0].isEmpty(), "Init clears them");

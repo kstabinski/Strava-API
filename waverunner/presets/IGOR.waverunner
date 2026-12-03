@@ -1,0 +1,310 @@
+{
+ "format": "waverunner-preset",
+ "version": 1,
+ "name": "IGOR",
+ "author": "Kev's Kitchen",
+ "category": "Bass",
+ "notes": "A heavy legato bass an octave and two down, through a notch filter and hard distortion. A slow triangle sweeps it along Delco 2026.",
+ "activity": {
+  "id": "delco-2026"
+ },
+ "macros": {
+  "map": [
+   [
+    {
+     "amt": 0.03999999910593033,
+     "id": "lfo2Amt"
+    }
+   ],
+   [
+    {
+     "amt": 0.25,
+     "id": "cutoff"
+    },
+    {
+     "amt": 0.20000000298023224,
+     "id": "drive"
+    },
+    {
+     "amt": 0.11999999731779099,
+     "id": "env2Amt"
+    }
+   ],
+   [],
+   []
+  ],
+  "names": [
+   "Wobble",
+   "Bloom",
+   "",
+   ""
+  ],
+  "values": [
+   0.173932299017906,
+   0.150000005960464,
+   0,
+   0
+  ]
+ },
+ "patch": {
+  "analog": 0.44370657205581665,
+  "bpm": 120.0,
+  "env1": {
+   "a": 0.5615948438644409,
+   "d": 1.9939253330230713,
+   "r": 1.3627976179122925,
+   "s": 0.711657702922821
+  },
+  "env2": {
+   "a": 0.046711601316928864,
+   "amt": 0,
+   "d": 0.21525122225284576,
+   "dest": "none",
+   "r": 0.23232343792915344,
+   "s": 0.4970952868461609
+  },
+  "env3": {
+   "a": 0.006910222582519054,
+   "amt": 0,
+   "d": 0.10665502399206161,
+   "dest": "none",
+   "r": 0.32184186577796936,
+   "s": 0
+  },
+  "filter": {
+   "cutoff": 746.9998779296875,
+   "drive": 0.31216293573379517,
+   "keytrack": 0.41217681765556335,
+   "res": 0.20143680274486542,
+   "type": "notch"
+  },
+  "fx": {
+   "chorus": {
+    "depth": 0.4399488866329193,
+    "mix": 0.2803323566913605,
+    "on": false,
+    "rate": 0.9205620884895325,
+    "voices": 2
+   },
+   "comp": {
+    "amount": 0.3288251459598541,
+    "attack": 0.010000001639127731,
+    "auto": true,
+    "mix": 0.8324015140533447,
+    "on": true,
+    "ratio": 4,
+    "release": 0.21423682570457458
+   },
+   "crush": {
+    "bits": 7.3070855140686035,
+    "mix": 0.7582057118415833,
+    "on": false,
+    "rate": 8293.0009765625
+   },
+   "delay": {
+    "div": "1/8D",
+    "fb": 0.40149250626564026,
+    "mix": 0.2728677988052368,
+    "on": false,
+    "pingpong": false,
+    "sync": true,
+    "time": 0.3500000238418579
+   },
+   "dist": {
+    "drive": 0.639779269695282,
+    "mix": 0.6505746841430664,
+    "on": true,
+    "tone": 0.4076017439365387,
+    "type": "hard"
+   },
+   "eq": {
+    "high": -0.8022346496582031,
+    "highFreq": 5999.99951171875,
+    "low": 4.084768295288086,
+    "lowFreq": 120.0,
+    "mid": -0.2539949417114258,
+    "midFreq": 1000.0,
+    "midQ": 0.699999988079071,
+    "on": true
+   },
+   "flanger": {
+    "div": "1/2",
+    "fb": 0.37148770689964294,
+    "mix": 0.4745860993862152,
+    "on": true,
+    "rate": 0.08624831587076187,
+    "sync": false
+   },
+   "phaser": {
+    "color": 0.7444847226142883,
+    "div": "1/4",
+    "mix": 0.8703863620758057,
+    "on": true,
+    "rate": 0.22151866555213928,
+    "stages": 6,
+    "sync": false
+   },
+   "reverb": {
+    "damp": 0.205081969499588,
+    "mix": 0.12917183339595795,
+    "on": false,
+    "pre": 0,
+    "size": 0.6785137057304382
+   },
+   "slots": [
+    "dist",
+    "chorus",
+    "delay",
+    "reverb"
+   ],
+   "tape": {
+    "drive": 0.12215618789196014,
+    "mix": 1,
+    "on": true,
+    "tone": 0.753679096698761,
+    "wow": 0.17655977606773376
+   }
+  },
+  "glide": 0.07382813841104507,
+  "grain": 0.05419935658574104,
+  "lfo": [
+   {
+    "amt": 0,
+    "dest": "none",
+    "div": "1/4",
+    "rate": 0.9999999403953552,
+    "retrig": false,
+    "shape": "sine",
+    "sync": false
+   },
+   {
+    "amt": 0.005637781694531441,
+    "dest": "pitch",
+    "div": "1/4",
+    "rate": 0.2021147459745407,
+    "retrig": false,
+    "shape": "w1",
+    "sync": false
+   },
+   {
+    "amt": 0,
+    "dest": "none",
+    "div": "1/4",
+    "rate": 0.9999999403953552,
+    "retrig": false,
+    "shape": "sine",
+    "sync": false
+   },
+   {
+    "amt": 0.223680779337883,
+    "dest": "pos",
+    "div": "1/2",
+    "rate": 0.058438438922166824,
+    "retrig": false,
+    "shape": "tri",
+    "sync": false
+   }
+  ],
+  "master": 0.699999988079071,
+  "noise": {
+   "color": 0.31673893332481384,
+   "level": 0.2447916567325592
+  },
+  "osc": [
+   {
+    "detune": 0.27740079164505005,
+    "fine": 0,
+    "level": 0.8415181040763855,
+    "oct": 1,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.851459264755249,
+    "uni": 6,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "detune": 0.1429736614227295,
+    "fine": 0,
+    "level": 0.7685545086860657,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.9610556960105896,
+    "uni": 4,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 2
+   },
+   {
+    "detune": 0.2659548223018646,
+    "fine": 0,
+    "level": 0.6765503883361816,
+    "oct": -1,
+    "on": true,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.8451431393623352,
+    "uni": 3,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 3
+   },
+   {
+    "detune": 0.2130814492702484,
+    "fine": 3,
+    "level": 0.6856709122657776,
+    "oct": -1,
+    "on": true,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.3377557098865509,
+    "uni": 2,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 4
+   },
+   {
+    "detune": 0.3005233108997345,
+    "fine": 0,
+    "level": 0.7653095126152039,
+    "oct": 0,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.4198143482208252,
+    "uni": 1,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 5
+   },
+   {
+    "detune": 0.19356906414031982,
+    "fine": 0,
+    "level": 0.421256959438324,
+    "oct": 1,
+    "on": false,
+    "pan": 0,
+    "semi": 0,
+    "spread": 0.41967615485191345,
+    "uni": 4,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 0
+   }
+  ],
+  "pos": 0.36053410172462463,
+  "sub": {
+   "level": 1,
+   "oct": -2
+  },
+  "vel": {
+   "amp": 0.5192801356315613,
+   "cut": 0.2768125534057617
+  },
+  "voices": "legato"
+ }
+}
