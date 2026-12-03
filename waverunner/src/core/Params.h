@@ -17,11 +17,8 @@ constexpr int kNumDests = 6;   // excluding None; index = int(dest) - 1
 enum class Shape { Sine, Tri, Saw, Square, Random, W0, W1, W2, W3, W4, W5, HeartRate, Cadence, Pace, Power, Grade,
                    // The section's own metrics: across the stretch at Position (as long as the metric
                    // window), with the line between its ends taken out, so each cycle loops seamlessly.
-                   SecHeartRate, SecCadence, SecPace, SecPower, SecGrade,
-                   // Surge: the same, of the metric's quick changes only (surges and recoveries).
-                   SurgeHeartRate, SurgeCadence, SurgePace, SurgePower, SurgeGrade };
+                   SecHeartRate, SecCadence, SecPace, SecPower, SecGrade };
 inline bool isSectionMetric(Shape s) { return s >= Shape::SecHeartRate && s <= Shape::SecGrade; }
-inline bool isSurge(Shape s) { return s >= Shape::SurgeHeartRate && s <= Shape::SurgeGrade; }
 // Shapes read over the whole activity, which Mirror can play forward then backward.
 inline bool isWholeActivity(Shape s) { return (s >= Shape::W3 && s <= Shape::W5) || (s >= Shape::HeartRate && s <= Shape::Grade); }
 enum class FilterType { Ladder, LP24, LP12, HP12, BP12, Off, Notch, Comb, Formant };   // new types go last, so saved indices keep their meaning

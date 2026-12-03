@@ -54,8 +54,6 @@ double Engine::Allpass::run(double x) {
 }
 
 Engine::Engine(double sampleRate, uint32_t seed) : sr_(sampleRate), p_(Params::init()), rng_(seed) {
-    for (auto& h : metrics_.hp) h.reserve(4096);
-    metrics_.sum.reserve(4097);
     const double s = sr_ / 44100;
     chL_.init(int(std::ceil(sr_ * 0.05)));
     dlL_.init(int(std::ceil(sr_ * 2.6)));
@@ -200,11 +198,11 @@ double Engine::shapeValue(const LfoParams& L, double ph, double sh) const {
                       : L.shape == Shape::Power ? curves_->pwr : curves_->grade;
         return c.size() >= 2 ? lookup(c, ph) * 2 - 1 : 0;
     }
-    if (isSectionMetric(L.shape) || isSurge(L.shape)) return sectionMetric(L.shape, ph);
+    if (isSectionMetric(L.shape)) return sectionMetric(L.shape, ph);
     return lfoBasic(L.shape, ph, sh);
 }
 
-// ---- section metrics and Surge --------------------------------------------------------------
+// ---- section metrics ---------------------------------------------------------------------
 // The metric window: how much of the activity a section metric spans. Five times Grain (bodies
 // change slower than roads turn), at least 5% of the activity, at most all of it.
 double Engine::metricWindow() const { return std::min(1.0, std::max(0.05, 5 * p_.grain)); }
@@ -223,46 +221,29 @@ void Engine::refreshMetrics() {
     if (m.curves == curves_.get() && m.window == w) return;
     m.curves = curves_.get();
     m.window = w;
-    for (int k = 0; k < 5; ++k) { m.hp[size_t(k)].clear(); m.secScale[size_t(k)] = m.surgeScale[size_t(k)] = 0; }
+    m.secScale.fill(0);
     if (!curves_) return;
     const std::vector<float>* src[5] = {&curves_->hr, &curves_->cad, &curves_->pace, &curves_->pwr, &curves_->grade};
     // The biggest swing of any section in the run becomes full scale: a calm stretch stays calm.
-    auto scaleOf = [w](const std::vector<float>& arr) {
+    for (int k = 0; k < 5; ++k) {
+        const std::vector<float>& c = *src[k];
+        if (c.size() < 2) continue;
         double big = 0;
         for (int f = 0; f < 96; ++f) {
             const double start = (f / 95.0) * (1 - w);
-            for (int j = 1; j < 48; ++j) big = std::max(big, std::abs(detrended(arr, start, w, j / 48.0)));
+            for (int j = 1; j < 48; ++j) big = std::max(big, std::abs(detrended(c, start, w, j / 48.0)));
         }
-        return big > 1e-9 ? 1 / big : 0.0;
-    };
-    for (int k = 0; k < 5; ++k) {
-        const std::vector<float>& c = *src[k];
-        const int n = int(c.size());
-        if (n < 2 || n > 4096) continue;
-        m.secScale[size_t(k)] = scaleOf(c);
-        // Surge: each point minus the average around it (a quarter of the window wide), so slow
-        // drifts drop out and the quick changes are left.
-        const int r = std::max(1, int(std::lround(n * w / 8)));
-        m.sum.assign(size_t(n) + 1, 0.0);
-        for (int i = 0; i < n; ++i) m.sum[size_t(i) + 1] = m.sum[size_t(i)] + c[size_t(i)];
-        auto& h = m.hp[size_t(k)];
-        h.resize(size_t(n));
-        for (int i = 0; i < n; ++i) {
-            const int a = std::max(0, i - r), b = std::min(n - 1, i + r);
-            h[size_t(i)] = float(c[size_t(i)] - (m.sum[size_t(b) + 1] - m.sum[size_t(a)]) / (b - a + 1));
-        }
-        m.surgeScale[size_t(k)] = scaleOf(h);
+        m.secScale[size_t(k)] = big > 1e-9 ? 1 / big : 0.0;
     }
 }
 
 double Engine::sectionMetric(Shape s, double ph) const {
-    const bool surge = isSurge(s);
-    const int k = surge ? int(s) - int(Shape::SurgeHeartRate) : int(s) - int(Shape::SecHeartRate);
+    const int k = int(s) - int(Shape::SecHeartRate);
     const MetricCache& m = metrics_;
     if (!curves_ || m.curves != curves_.get()) return 0;
     const std::vector<float>* src[5] = {&curves_->hr, &curves_->cad, &curves_->pace, &curves_->pwr, &curves_->grade};
-    const std::vector<float>& arr = surge ? m.hp[size_t(k)] : *src[k];
-    const double scale = surge ? m.surgeScale[size_t(k)] : m.secScale[size_t(k)];
+    const std::vector<float>& arr = *src[k];
+    const double scale = m.secScale[size_t(k)];
     if (arr.size() < 2 || scale == 0) return 0;
     const double w = m.window, start = shapeAt() * (1 - w);   // the section at Position, as the oscillators' frames
     return std::max(-1.0, std::min(1.0, detrended(arr, start, w, ph) * scale));
@@ -725,14 +706,14 @@ void Engine::processBlock(float* L, float* R, int N) {
         s.lfoValue[i] = synced ? (newestV ? newestV->lfoSH[i] : 0) : lfoSH_[i];
         s.lfoOut[i] = s.lfoShown[i] ? shapeValue(p.lfo[i], s.lfoPhase[i], s.lfoValue[i]) : 0;
     }
-    // The section metric and Surge shapes move with Position: redraw them now and then.
+    // The section metric shapes move with Position: redraw them now and then.
     if (++picBlock_ >= 8) {
         picBlock_ = 0;
         for (int i = 0; i < 4; ++i) {
             const Shape sh = p.lfo[i].shape;
             auto& pic = s.lfoPic[size_t(i)];
             for (int j = 0; j < EngineState::kPicPoints; ++j)
-                pic[size_t(j)] = isSectionMetric(sh) || isSurge(sh) ? float(sectionMetric(sh, double(j) / (EngineState::kPicPoints - 1))) : 0.0f;
+                pic[size_t(j)] = isSectionMetric(sh) ? float(sectionMetric(sh, double(j) / (EngineState::kPicPoints - 1))) : 0.0f;
         }
     }
     s.env1Stage = newestV ? newestV->e1.stage : 0;

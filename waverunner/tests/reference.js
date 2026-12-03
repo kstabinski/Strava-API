@@ -202,9 +202,9 @@ custom("section metrics as LFOs while Position moves (heart rate, speed, power, 
   lfo: [{ shape: "s:hr", rate: 2.3, dest: "cutoff", amt: 0.5 }, { shape: "s:pace", rate: 1.7, dest: "pitch", amt: 0.02, retrig: true },
     { shape: "s:pwr", rate: 3, dest: "pan", amt: 0.8 }, { shape: "tri", rate: 0.9, dest: "pos", amt: 0.3 }], grain: 0.04 },
   [...phrase, { block: 200, type: "params", patch: { lfo: [{ shape: "s:grade" }, {}, {}, {}], grain: 0.2 } }, { block: 200, type: "tables", grain: 0.2 }]);
-custom("Surge as LFOs, and section metrics driving Position (the loop)", "hiei", {
-  lfo: [{ shape: "d:hr", rate: 2, dest: "cutoff", amt: 0.6 }, { shape: "d:grade", rate: 1.1, dest: "vol", amt: 0.5, retrig: true },
-    { shape: "s:hr", rate: 0.7, dest: "pos", amt: 0.25 }, { shape: "d:pace", rate: 2.5, dest: "res", amt: 0.4 }] }, phrase);
+custom("section metrics driving Position (the loop), cadence and grade on a hike", "hiei", {
+  lfo: [{ shape: "s:cad", rate: 2, dest: "cutoff", amt: 0.6 }, { shape: "s:grade", rate: 1.1, dest: "vol", amt: 0.5, retrig: true },
+    { shape: "s:hr", rate: 0.7, dest: "pos", amt: 0.25 }, { shape: "s:pace", rate: 2.5, dest: "res", amt: 0.4 }] }, phrase);
 custom("Mirror on whole-activity shapes (free and key-synced), and off", "cherry-blossom", {
   lfo: [{ shape: "m:hr", rate: 3, dest: "cutoff", amt: 0.5, mirror: true }, { shape: "w4", rate: 2.2, dest: "pitch", amt: 0.03, retrig: true, mirror: true },
     { shape: "m:pace", rate: 2.7, dest: "pan", amt: 0.6, mirror: false }, { shape: "w5", rate: 1.3, dest: "vol", amt: 0.4, mirror: true }],

@@ -316,10 +316,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const metricText = () => page.$$eval(".syn-card.lfo:first-of-type select option[value^='m:']", (o) => o.map((x) => x.textContent).join(" | "));
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "activity", id: "eugene", label: "Eugene", km: 42.1 }));
   await page.waitForTimeout(100);
-  check(/Power \|/.test(await metricText()) && /Grade$/.test(await metricText()) && /Cadence \(not in this activity\)/.test(await metricText()), "Eugene has Power and Grade, not Cadence: " + await metricText());
+  check(/Power \(activity\) \|/.test(await metricText()) && /Grade \(activity\)$/.test(await metricText()) && /Cadence \(activity\) — not in this activity/.test(await metricText()), "Eugene has Power and Grade, not Cadence: " + await metricText());
   await page.evaluate(() => window.WaverunnerHost.receive({ type: "activity", id: "dc-border", label: "District", km: 90.4 }));
   await page.waitForTimeout(100);
-  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(not in this activity\)/.test(await metricText()), "the speed shape reads Speed, and a ride has no power: " + await metricText());
+  check(/Speed/.test(await metricText()) && !/Pace/.test(await metricText()) && /Power \(activity\) — not in this activity/.test(await metricText()), "the speed shape reads Speed, and a ride has no power: " + await metricText());
   // A multi-day hike: the plugin is asked for it, and the page draws it when the plugin confirms.
   await clearSent();
   await page.selectOption("#activity", "id:nakasendo");
@@ -451,15 +451,17 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("The LFOs' and mod envelope's reach on the knobs, and grouped menus");
   const groupsOf = (sel) => page.$eval(sel, (x) => [...x.children].map((c) => c.tagName === "OPTGROUP" ? c.label + ":" + [...c.children].map((o) => o.value).join("/") : c.value).join(" | "));
   const shapeSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=0", targetSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=1";
-  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Activity waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace/m:pwr/m:grade"
-        + " | Section metrics:s:hr/s:cad/s:pace/s:pwr/s:grade | Surge:d:hr/d:cad/d:pace/d:pwr/d:grade", "LFO shapes in groups: " + await groupsOf(shapeSel));
+  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Section:w0/w1/w2/s:hr/s:cad/s:pace/s:pwr/s:grade"
+        + " | Activity:w5/w3/w4/m:hr/m:cad/m:pace/m:pwr/m:grade", "LFO shapes in three groups: " + await groupsOf(shapeSel));
+  check(await page.$eval(shapeSel, (x) => [...x.options].find((o) => o.value === "s:hr").textContent + " / " + [...x.options].find((o) => o.value === "m:hr").textContent) === "Heart rate (section) / Heart rate (activity)",
+        "the metrics say which they are, even with the menu closed: " + await page.$eval(shapeSel, (x) => [...x.options].filter((o) => /hr$/.test(o.value)).map((o) => o.value + "=" + o.textContent).join(", ")));
   check(await groupsOf(targetSel) === "none | Synth:pos/cutoff/res/pitch/vol/pan | Macros:m1/m2/m3/m4", "LFO targets in groups: " + await groupsOf(targetSel));
   check(/^none \| Synth:.* \| Macros:/.test(await groupsOf(".syn-card.env >> nth=1 >> .card-head select")), "and the mod envelope's targets");
   await clearSent();
   await page.selectOption(shapeSel, "m:hr");
   check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "m:hr"), "a grouped menu still sets the patch");
 
-  console.log("Section metrics, Surge, Mirror and Pack");
+  console.log("Section metrics, Out & Back and Stagger");
   await clearSent();
   await page.selectOption(shapeSel, "s:hr");
   check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "s:hr"), "a section metric is a shape the patch can hold");

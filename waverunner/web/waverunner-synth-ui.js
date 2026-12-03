@@ -30,10 +30,10 @@
   if (HOST && HOST.macroDests) DESTS.push(["m1", "Macro 1"], ["m2", "Macro 2"], ["m3", "Macro 3"], ["m4", "Macro 4"]);
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Wander"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
-    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"],
-    // The section's own metrics (they move with Position and loop without a jump), and Surge: their quick changes.
-    ["s:hr", "Section heart rate"], ["s:cad", "Section cadence"], ["s:pace", "Section speed"], ["s:pwr", "Section power"], ["s:grade", "Section grade"],
-    ["d:hr", "Heart rate surge"], ["d:cad", "Cadence surge"], ["d:pace", "Speed surge"], ["d:pwr", "Power surge"], ["d:grade", "Grade surge"]];
+    // The metrics over the whole activity, and over the section at Position (those move with
+    // Position and loop without a jump). The menu groups them as Section and Activity.
+    ["m:hr", "Heart rate (activity)"], ["m:cad", "Cadence (activity)"], ["m:pace", "Speed (activity)"], ["m:pwr", "Power (activity)"], ["m:grade", "Grade (activity)"],
+    ["s:hr", "Heart rate (section)"], ["s:cad", "Cadence (section)"], ["s:pace", "Speed (section)"], ["s:pwr", "Power (section)"], ["s:grade", "Grade (section)"]];
   // Warp: how an oscillator's wave is bent (the engine's comments say how each works).
   const WARPS = [["off", "No warp"], ["sync", "Sync"], ["bend", "Bend"], ["mirror", "Mirror"], ["quantize", "Quantize"], ["fm", "FM"], ["ring", "Ring mod"], ["am", "AM"]];
   // The effects: four slots, each holding one of these, in the order the sound goes through them.
@@ -744,11 +744,12 @@
   // (A note value isn't a knob a macro can turn: it says so.)
   const noteValue = (k) => { k.dataset.notevalue = "1"; return k; };
 
-  // Metric shapes say when the run doesn't have that reading.
+  // Metric shapes say which they are (over the section or the whole activity), and when the
+  // activity doesn't have that reading.
   function metricLabels() {
-    document.querySelectorAll('.syn-card.lfo option[value^="m:"]').forEach((o) => {
-      const k = o.value.slice(2);
-      o.textContent = metricName(k) + (curves && !curves[k] ? " (not in this activity)" : "");
+    document.querySelectorAll('.syn-card.lfo option[value^="m:"], .syn-card.lfo option[value^="s:"]').forEach((o) => {
+      const k = o.value.slice(2), kind = o.value[0] === "s" ? "section" : "activity";
+      o.textContent = `${metricName(k)} (${kind})` + (curves && !curves[k] ? " \u2014 not in this activity" : "");
     });
   }
 
@@ -870,9 +871,9 @@
   // One cycle of each LFO shape. Random shows a fixed set of steps as a stand-in.
   const SH_STEPS = [0.6, -0.3, 0.9, -0.8, 0.1, -0.5, 0.4, -0.1];
   const waveK = (shape) => (shape && shape.length === 2 && shape[0] === "w" ? +shape[1] : -1);
-  const metricK = (shape) => (shape && /^[msd]:/.test(shape) ? shape.slice(2) : null);   // (its color)
-  // Section metrics and Surge: their shapes depend on Position, so the engine draws them (lfoPics).
-  const sectionK = (shape) => !!shape && /^[sd]:/.test(shape);
+  const metricK = (shape) => (shape && /^[ms]:/.test(shape) ? shape.slice(2) : null);   // (its color)
+  // Section metrics: their shapes depend on Position, so the engine draws them (lfoPics).
+  const sectionK = (shape) => !!shape && shape.startsWith("s:");
   let liveLfoPics = [];
   const picAt = (i, ph) => { const c = liveLfoPics[i]; if (!c || c.length < 2) return 0; const n = c.length - 1, f = Math.min(n, Math.max(0, ph * n)), j = Math.min(n - 1, Math.floor(f)), t = f - j; return c[j] + t * (c[j + 1] - c[j]); };
   const metricAt = (k, ph) => { const c = curves && curves[k]; if (!c) return 0; const n = c.length - 1, f = Math.min(n, Math.max(0, ph * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i; return (c[i] + t * (c[i + 1] - c[i])) * 2 - 1; };
@@ -1260,7 +1261,7 @@
     R.lfo = R.lfo.map(() => {
       if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0, sync: false, div: "1/4", retrig: false };
       const dest = pick(["pos", "pos", "cutoff", "pitch", "pan", "vol"]);
-      const metrics = Object.keys(METRICS).filter((k) => curves && curves[k]).flatMap((k) => ["m:" + k, "s:" + k, "d:" + k]);
+      const metrics = Object.keys(METRICS).filter((k) => curves && curves[k]).flatMap((k) => ["m:" + k, "s:" + k]);
       const shape = pick(["sine", "tri", "saw", "sh", "w0", "w1", "w2", "w3", "w4", "w5", ...metrics]);
       const amt = dest === "pitch" ? rnd(0.002, 0.008) : dest === "pos" ? rnd(0.05, 0.4) : dest === "cutoff" ? rnd(0.03, 0.2) : rnd(0.05, 0.4);
       const sync = dest !== "pitch" && chance(0.35);

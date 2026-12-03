@@ -56,7 +56,7 @@
     "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the tempo.",
     "l.RateSync": LFO_SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
-    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity; Section metrics follow them over the stretch Position is on (five times Grain long), so they move with Position and loop without a jump; Surge is their quick changes only, the surges and recoveries.",
+    "l.shape": "The LFO's wave. Section shapes follow the stretch of the activity Position is on: Wander, Heading and Hills, and your heart rate, cadence, speed, power and grade over it (five times Grain long), so they move with Position and loop without a jump. Activity shapes follow the whole activity: Latitude, Longitude and Elevation, and the same metrics from start to finish.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
     "l.Sync": "Locks the rate to the tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",

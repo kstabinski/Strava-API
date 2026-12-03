@@ -52,8 +52,8 @@ struct EngineState {
     std::array<double, 4> lfoPhase{}, lfoValue{};   // phase 0..1 and S&H value per LFO
     std::array<bool, 4> lfoShown{};                  // false: key-synced and no note playing
     std::array<double, 4> lfoOut{};                  // each LFO's output now, -1..1 (the newest note's, if key-synced)
-    // The section metric and Surge LFOs' shapes as they are now (they move with Position), 48 points
-    // each, for the window's pictures (zero for other shapes, which the window draws itself).
+    // The section metric LFOs' shapes as they are now (they move with Position), 48 points each,
+    // for the window's pictures (zero for other shapes, which the window draws itself).
     static constexpr int kPicPoints = 48;
     std::array<std::array<float, kPicPoints>, 4> lfoPic{};
     int env1Stage = 0, env2Stage = 0, env3Stage = 0;
@@ -158,8 +158,8 @@ private:
         if (L.shape >= Shape::W3 && L.shape <= Shape::W5) { constexpr double e = 0.025; return e + x * (1 - 2 * e); }
         return x;
     }
-    // Section metrics and Surge (Shape::SecHeartRate on): the metric window, and refreshing the
-    // high-passed curves and the natural scale when the activity or the window changes.
+    // Section metrics (Shape::SecHeartRate on): the metric window, and refreshing the natural scale
+    // when the activity or the window changes.
     double metricWindow() const;
     void refreshMetrics();
     double sectionMetric(Shape s, double ph) const;
@@ -191,9 +191,7 @@ private:
     struct MetricCache {
         const Curves* curves = nullptr;   // what it was made from
         double window = -1;
-        std::array<std::vector<float>, 5> hp;   // each metric minus its moving average over a quarter of the window
-        std::vector<double> sum;                // (scratch: running sums)
-        std::array<double, 5> secScale{}, surgeScale{};   // 1 / the biggest swing of any section in the run
+        std::array<double, 5> secScale{};   // 1 / the biggest swing of any section in the run
     } metrics_;
     int picBlock_ = 0;
     Random rng_;

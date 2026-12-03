@@ -28,10 +28,12 @@ const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM"
 const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
+// (In the patch's order. The window groups them: Basic shapes; Section: Wander, Heading, Hills and
+// the section metrics; Activity: Latitude, Longitude, Elevation and the whole-activity metrics.)
 const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Wander", "Heading", "Hills",
-                                "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Speed", "Power", "Grade",
-                                "Section heart rate", "Section cadence", "Section speed", "Section power", "Section grade",
-                                "Heart rate surge", "Cadence surge", "Speed surge", "Power surge", "Grade surge"};
+                                "Longitude", "Elevation", "Latitude", "Heart rate (activity)", "Cadence (activity)", "Speed (activity)",
+                                "Power (activity)", "Grade (activity)", "Heart rate (section)", "Cadence (section)", "Speed (section)",
+                                "Power (section)", "Grade (section)"};
 juce::StringArray divs() { juce::StringArray a; for (int i = 0; i < kNumDivs; ++i) a.add(divName(i)); return a; }
 // An LFO's: the same, then "Activity" (one cycle over the activity's moving time)
 juce::StringArray lfoDivs() { auto a = divs(); a.add(divName(kDivActivity)); return a; }

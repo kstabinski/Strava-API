@@ -269,7 +269,7 @@ void UiBridge::tick() {
     const auto s = proc_.engineState();
     juce::Array<juce::var> lfos;
     for (size_t i = 0; i < 4; ++i) lfos.add(s.lfoShown[i] ? pair(s.lfoPhase[i], s.lfoValue[i]) : juce::var());
-    // The section metric and Surge LFOs' shapes, which move with Position (empty for other shapes).
+    // The section metric LFOs' shapes, which move with Position (empty for other shapes).
     juce::Array<juce::var> lfoPics;
     for (size_t i = 0; i < 4; ++i) {
         juce::Array<juce::var> pic;
