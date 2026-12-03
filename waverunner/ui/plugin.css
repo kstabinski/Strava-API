@@ -431,7 +431,8 @@ html.browser .syn-play > .row button { padding: 3px 10px; font-size: 12px; }
 .syn-oscs > .subnoise { grid-column: 4; grid-row: 1 / span 2; display: flex; flex-direction: column; padding: 6px 8px 7px; border-radius: 3px; }
 .syn-oscs > .subnoise .knobs { flex: 1 1 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr auto; justify-items: center; align-items: end; gap: 10px 0; }
 .syn-oscs > .subnoise .knob { width: 48px; }
-.syn-oscs > .subnoise .knob:last-child { grid-column: 1 / -1; grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
+/* Drift and Stagger (how the voices differ), side by side below a rule. */
+.syn-oscs > .subnoise .knob:nth-last-child(-n+2) { grid-row: 4; width: 100%; padding-top: 10px; border-top: 1px solid var(--line); }
 
 
 /* ---- Macros ---------------------------------------------------------------------------------

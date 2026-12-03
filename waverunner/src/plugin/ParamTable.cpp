@@ -92,7 +92,7 @@ ParamTable::ParamTable() {
     group = "Global";
     num("pos", "Position", 0, 1, Curve::Linear, FIELD(pos), pct);
     num("grain", "Grain", 0.01f, 1.0f, Curve::Log, FIELD(grain), [](float v) { return juce::String(v * 100, v < 0.1f ? 1 : 0) + "%"; });
-    num("analog", "Analog", 0, 1, Curve::Linear, FIELD(analog), pct);
+    num("analog", "Drift", 0, 1, Curve::Linear, FIELD(analog), pct);   // (its id keeps its first name)
     num("glide", "Glide", 0, 1, Curve::Linear, FIELD(glide), [](float v) { return v < 0.001f ? juce::String("Off") : sec(v); });
     num("master", "Master", 0, 1, Curve::Linear, FIELD(master), pct);
     choice("voices", "Voices", kVoices, EFIELD(voices, VoiceMode));
@@ -253,11 +253,11 @@ ParamTable::ParamTable() {
 
     // Added in 1.1, after everything else, so the earlier parameters keep their places.
     // (Each in a group of its own: group ids must not repeat.)
-    group = "Pack";
-    num("pack", "Pack", 0, 1, Curve::Linear, FIELD(pack), pct);
-    group = "LFO mirror";
+    group = "Stagger";
+    num("pack", "Stagger", 0, 1, Curve::Linear, FIELD(pack), pct);
+    group = "Out and back";
     for (size_t i = 0; i < 4; ++i)
-        toggle("lfo" + juce::String(int(i) + 1) + "Mirror", "LFO " + juce::String(int(i) + 1) + " mirror", BFIELD(lfo[i].mirror));
+        toggle("lfo" + juce::String(int(i) + 1) + "Mirror", "LFO " + juce::String(int(i) + 1) + " out and back", BFIELD(lfo[i].mirror));
 
     for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }

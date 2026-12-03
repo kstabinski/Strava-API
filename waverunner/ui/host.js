@@ -631,8 +631,9 @@
     const sub = document.querySelector("#syn-fx > .subnoise");
     if (sub) $("syn-oscs").appendChild(sub);
     const card = document.querySelector("#syn-oscs > .subnoise");
-    const analog = [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === "Analog");
-    if (card && analog) card.querySelector(".knobs").appendChild(analog);
+    // Drift and Stagger (how the voices differ) join it, side by side.
+    const knobNamed = (name) => [...document.querySelectorAll("#syn-global-knobs .knob")].find((k) => k.querySelector(".k-label")?.textContent === name);
+    for (const name of ["Drift", "Stagger"]) { const k = knobNamed(name); if (card && k) card.querySelector(".knobs").appendChild(k); }
     // Each card's main control is drawn a size up.
     const primary = (scope, label) => document.querySelectorAll(scope).forEach((card) => {
       const k = [...card.querySelectorAll(".knob")].find((x) => x.querySelector(".k-label")?.textContent === label);

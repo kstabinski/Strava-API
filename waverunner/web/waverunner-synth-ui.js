@@ -57,9 +57,9 @@
 
   // ---- patch ---------------------------------------------------------------
   const osc = (on, level, x = {}) => ({ on, level, pan: 0, oct: 0, semi: 0, fine: 0, uni: 1, detune: 0.2, spread: 0.5, warp: "off", warpAmt: 0, warpSrc: 1, ...x });
-  const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt, sync: false, div: "1/4", retrig: false });
+  const lfo = (shape, rate, dest = "none", amt = 0) => ({ shape, rate, dest, amt, sync: false, div: "1/4", retrig: false, mirror: false });
   const INIT = {
-    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, voices: "8", vel: { amp: 0.75, cut: 0 },
+    pos: 0.35, grain: 0.05, master: 0.7, analog: 0, glide: 0, bpm: 120, pack: 0, voices: "8", vel: { amp: 0.75, cut: 0 },
     sub: { level: 0, oct: -1 }, noise: { level: 0, color: 0.5 },
     fx: { dist: { on: false, drive: 0.5, tone: 0.6, mix: 1, type: "soft" }, chorus: { on: false, rate: 0.5, depth: 0.5, mix: 0.5, voices: 2 }, delay: { on: false, sync: true, div: "1/8D", time: 0.35, fb: 0.35, mix: 0.25, pingpong: true },
       reverb: { on: false, size: 0.6, damp: 0.4, mix: 0.25, pre: 0 }, eq: { on: false, low: 0, mid: 0, high: 0, lowFreq: 120, midFreq: 1000, highFreq: 6000, midQ: 0.7 },
@@ -504,9 +504,10 @@
     glob.append(...[
       knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
       knob({ label: "Grain", big: true, min: 0.01, max: GRAIN_MAX, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: reads((x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%", asPct) }),
-      // Pack: unison copies and notes read the route a little apart, like runners in a pack.
-      knob({ label: "Pack", min: 0, max: 1, def: 0, get: () => P.pack || 0, set: (v) => { P.pack = v; }, fmt: pct }),
-      knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
+      // Drift (the patch's "analog"): small, slow differences between voices. Stagger (its "pack"):
+      // unison copies and notes read the route a little apart, like a staggered start.
+      knob({ label: "Drift", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
+      knob({ label: "Stagger", min: 0, max: 1, def: 0, get: () => P.pack || 0, set: (v) => { P.pack = v; }, fmt: pct }),
       knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: reads((x) => (x < 0.001 ? "Off" : sec(x)), (t, shown) => (only(t, "off") ? [0] : sec.read(t, shown === "Off" ? " ms" : shown))) }),
       // In the plugin, the project's tempo sets the BPM.
       HOST && !HOST.bpmKnob ? null : knob({ label: "BPM", min: 40, max: 240, step: 1, def: 120, get: () => P.bpm, set: (v) => { P.bpm = v; }, fmt: int }),
@@ -612,7 +613,7 @@
       const tg = document.createElement("div"); tg.className = "tg-row";
       tg.append(toggle("Sync", () => L.sync, (v) => { L.sync = v; build(); }, `LFO ${i + 1}: sync the rate to BPM`),
         toggle("Trig", () => L.retrig, (v) => { L.retrig = v; }, `LFO ${i + 1}: restart on every note`),
-        toggle("Mirror", () => !!L.mirror, (v) => { L.mirror = v; }, `LFO ${i + 1}: play whole-activity shapes forward, then backward`));
+        toggle("Out & Back", () => !!L.mirror, (v) => { L.mirror = v; }, `LFO ${i + 1}: out and back (whole-activity shapes forward, then backward)`));
       c.insertBefore(tg, kk);
       const body = document.createElement("div"); body.className = "lbody";
       c.insertBefore(body, kk); body.append(g, kk);
