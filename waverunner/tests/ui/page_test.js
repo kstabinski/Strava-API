@@ -85,7 +85,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
     return { group: g ? [...g.querySelectorAll("select, button")].filter((x) => x.offsetParent).map((x) => x.id) : [],
       random: !g?.contains(document.getElementById("syn-random")), order: at("#syn-random") < at("#explain-open") };
   });
-  check(JSON.stringify(row.group) === '["syn-preset","syn-save"]', "Preset and Save form one group (no Share: presets are files): " + row.group.join(", "));
+  check(JSON.stringify(row.group) === '["preset-prev","syn-preset","preset-next","syn-save"]', "Preset (between its arrows) and Save form one group (no Share: presets are files): " + row.group.join(", "));
   check(row.random && row.order, "Randomize stands on its own, then the \u24d8");
   check(await page.getAttribute("#syn-global-knobs .k-dial >> nth=0", "aria-valuenow") === "0.42", "Position comes from the plugin's patch");
   check(!(await page.isVisible("#syn-midi")), "Connect MIDI is hidden (the host sends MIDI)");
@@ -1129,6 +1129,50 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(idleState.amt === "Amount" && idleState.amtBright === "1" && idleState.rateDim < 0.5, "the idle LFO's Amount knob stays bright, its Rate dims");
   check(idleState.env, "Mod envelope 2 with no target dims");
   check(idleState.subOct && !idleState.color, "Sub oct dims while Sub is at 0; Color doesn't while Noise plays");
+  // A macro can bring a modulator in: LFO 1 and Mod envelope 1 at 0%, Macro 1 raising their amounts.
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host,
+    lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, dest: "cutoff", amt: 0 } : l)), env2: { ...host.env2, dest: "cutoff", amt: 0, a: 0.01 } }));
+  await page.waitForTimeout(60);
+  const modState = () => page.evaluate(() => {
+    const lfo = document.querySelector("#synth .syn-card.lfo"), env = [...document.querySelectorAll("#synth .syn-card.env")].find((c) => c.querySelector("h3").textContent.trim() === "Mod envelope 1");
+    return { lfo: lfo.classList.contains("inert"), lfoPic: lfo.querySelector(".lfog").classList.contains("idle"), env: env.classList.contains("inert"), envPath: env.querySelector(".envg .viz-line").getAttribute("d") };
+  });
+  const modBefore = await modState();
+  await page.evaluate(() => {
+    window.WaverunnerHost.receive({ type: "macroMap", map: JSON.stringify([[{ id: "lfo1Amt", amt: 0.5 }, { id: "env2Amt", amt: 0.5 }, { id: "env2A", amt: 0.5 }], [], [], []]) });
+    window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [null, null, null, null], env1: [0, 0], env2: [0, 0], notes: [], macros: [0.6, 0, 0, 0], macrosNow: [0.6, 0, 0, 0] });
+  });
+  await page.waitForTimeout(120);
+  const modAfter = await modState();
+  check(modBefore.lfo && modBefore.lfoPic && modBefore.env, "at 0% with no macro, LFO 1 and Mod envelope 1 dim");
+  check(!modAfter.lfo && !modAfter.lfoPic && !modAfter.env, "with a macro raising their amounts, they light up (LFO " + modAfter.lfo + ", picture " + modAfter.lfoPic + ", envelope " + modAfter.env + ")");
+  check(modAfter.envPath !== modBefore.envPath, "and the envelope's picture follows the macro on its attack");
+  await page.evaluate(() => window.WaverunnerHost.receive({ type: "macroMap", map: "[[],[],[],[]]" }));
+
+  console.log("The preset arrows, and menus giving the keyboard back");
+  await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
+  const presetVal = () => page.inputValue("#syn-preset");
+  const stepOpts = await page.$$eval("#syn-preset option", (os) => os.filter((o) => !o.disabled && !o.hidden && /^[bu]:/.test(o.value)).map((o) => o.value));
+  await page.evaluate(() => { document.getElementById("syn-preset").value = ""; });
+  await page.click("#preset-next");
+  check(await presetVal() === stepOpts[0] && await page.isVisible("#undo"), "› loads the first preset, and offers Undo (" + await presetVal() + ")");
+  await page.click("#preset-next");
+  check(await presetVal() === stepOpts[1], "› again loads the next one");
+  await page.click("#preset-prev"); await page.click("#preset-prev");
+  check(await presetVal() === stepOpts[stepOpts.length - 1], "‹ from the first wraps round to the last");
+  check(await page.getAttribute("#preset-prev", "aria-label") === "Previous preset" && await page.getAttribute("#preset-next", "aria-label") === "Next preset", "the arrows are named for screen readers");
+  // Chosen with the pointer: the menu lets go of the keyboard. With the keyboard: it keeps it.
+  await page.focus("#syn-preset");
+  await page.dispatchEvent("#syn-preset", "pointerdown");
+  await page.selectOption("#syn-preset", stepOpts[2]);
+  await page.waitForTimeout(50);
+  check(await page.evaluate(() => document.activeElement !== document.getElementById("syn-preset")), "a preset chosen with the pointer gives the keyboard back (the next key plays a note)");
+  await page.focus("#syn-preset");
+  await page.keyboard.press("ArrowDown");
+  await page.waitForTimeout(50);
+  check(await page.evaluate(() => document.activeElement === document.getElementById("syn-preset")), "a preset chosen with the keyboard keeps it, for the next arrow");
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await page.click("#undo").catch(() => {});
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));
   check((await page.$eval(".output .meter", (m) => [...m.querySelectorAll(".mt")].map((t) => t.textContent).join(" "))) === "0 \u221212 \u221224 \u221248", "the meter's scale reads in negative dB");
 

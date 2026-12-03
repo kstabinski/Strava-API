@@ -576,8 +576,16 @@
       const head = withDest ? select("Target", DESTS, () => E.dest, (v) => { E.dest = v; }) : null;
       const [c, kk] = card("env", title, head);
       c.insertBefore(g, kk);
-      const draw = () => { g.innerHTML = envShape(E) + `<circle class="viz-dot" r="3.6" visibility="hidden"/>`; };
-      envViz[which] = { svg: g, E, draw };
+      // The envelope as it plays: its knobs plus any macro on them (an LFO may be moving the macro).
+      const n = which + 1, played = () => ({ ...E, a: asPlayed(`env${n}A`, E.a), d: asPlayed(`env${n}D`, E.d), s: asPlayed(`env${n}S`, E.s), r: asPlayed(`env${n}R`, E.r) });
+      let drawnAs = "";
+      const draw = (onlyIfChanged) => {
+        const pe = played(), key = [pe.a, pe.d, pe.s, pe.r].join("|");
+        if (onlyIfChanged && key === drawnAs) return;
+        drawnAs = key;
+        g.innerHTML = envShape(pe) + `<circle class="viz-dot" r="3.6" visibility="hidden"/>`;
+      };
+      envViz[which] = { svg: g, get E() { return played(); }, draw };
       const t = (label, key) => knob({ label, min: key === "a" ? 0.001 : 0.005, max: key === "r" ? 8 : 5, log: true, def: I[key], get: () => E[key], set: (v) => { E[key] = v; draw(); }, fmt: sec });
       kk.append(t("Attack", "a"), t("Decay", "d"),
         knob({ label: "Sustain", min: 0, max: 1, def: I.s, get: () => E.s, set: (v) => { E.s = v; draw(); }, fmt: pct }), t("Release", "r"));
@@ -591,9 +599,11 @@
       const head = document.createElement("div"); head.className = "picks";
       const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 120 44"); g.setAttribute("class", "lfog");
       g.setAttribute("role", "img"); g.setAttribute("aria-label", `LFO ${i + 1} shape`);
+      // Idle: no target, or no amount as it plays (a macro may be bringing the amount in).
+      const light = () => g.classList.toggle("idle", L.dest === "none" || !asPlayed(`lfo${i + 1}Amt`, L.amt));
       const redraw = () => {
         g.innerHTML = lfoShape(L.shape, i) + `<circle class="viz-dot" r="3.4" visibility="hidden"/>`;
-        g.classList.toggle("idle", L.dest === "none" || !L.amt);
+        light();
         // A run wave wears its oscillator's color; a metric its own.
         g.style.color = waveK(L.shape) >= 0 ? `var(${OSC[waveK(L.shape)].color})` : metricK(L.shape) ? `var(${METRICS[metricK(L.shape)].color})` : "";
       };
@@ -606,7 +616,7 @@
       c.insertBefore(tg, kk);
       const body = document.createElement("div"); body.className = "lbody";
       c.insertBefore(body, kk); body.append(g, kk);
-      lfoViz[i] = { svg: g, L, redraw };
+      lfoViz[i] = { svg: g, L, redraw, light };
       redraw();
       kk.append(
         L.sync ? divKnob("Rate", () => L.div, (v) => { L.div = v; }, "1/4", LFO_DIVS)
@@ -754,7 +764,8 @@
     drawMap(pos);
     filterGraph();
     allKnobs.forEach((k) => { if (k.isConnected && k.classList.contains("chip") && k.dataset.pid) k.refresh(); });   // (a macro may have moved one)
-    lfoViz.forEach((v) => { if (v && waveK(v.L.shape) >= 0) v.redraw(); });
+    lfoViz.forEach((v) => { if (v && waveK(v.L.shape) >= 0) v.redraw(); else if (v) v.light(); });
+    envViz.forEach((v) => { if (v) v.draw(true); });   // (a macro may have moved a stage)
     drawMod();
     const dpr = window.devicePixelRatio || 1;
     for (const { cv, k } of scopes) {

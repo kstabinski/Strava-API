@@ -590,16 +590,17 @@
   function markInert() {
     const p = lastPatch;
     if (!p) return;
-    const idle = (m) => !!m && (m.dest === "none" || Math.abs(+m.amt || 0) < 1e-6);
+    // Idle by the amount as it plays: a macro (perhaps moved by an LFO) can bring a modulator in.
+    const idle = (m, id) => !!m && (m.dest === "none" || Math.abs(host.modulated ? host.modulated(id, +m.amt || 0) : +m.amt || 0) < 1e-6);
     const nameOf = (k) => { const l = k.querySelector(".k-label"); return l ? (l.dataset.full || l.textContent).trim() : ""; };
     const mark = (card, on) => {
       card.classList.toggle("inert", on);
       card.querySelectorAll(".knob").forEach((k) => k.classList.toggle("lead", on && /^(Amount|Amt)$/.test(nameOf(k))));
     };
-    document.querySelectorAll("#synth .syn-card.lfo").forEach((c, i) => mark(c, idle(p.lfo && p.lfo[i])));
+    document.querySelectorAll("#synth .syn-card.lfo").forEach((c, i) => mark(c, idle(p.lfo && p.lfo[i], `lfo${i + 1}Amt`)));
     document.querySelectorAll("#synth .syn-card.env").forEach((c) => {
       const t = c.querySelector("h3")?.textContent.trim();
-      mark(c, t === "Mod envelope 1" ? idle(p.env2) : t === "Mod envelope 2" ? idle(p.env3) : false);
+      mark(c, t === "Mod envelope 1" ? idle(p.env2, "env2Amt") : t === "Mod envelope 2" ? idle(p.env3, "env3Amt") : false);
     });
     // Each oscillator card by its oscillator (the cards aren't in the patch's order here).
     document.querySelectorAll("#synth .osc[data-osc]").forEach((card) => {
@@ -869,6 +870,38 @@
   host.receive = fromPlugin;   // for tests without the plugin
 
   // ---- controls -------------------------------------------------------------------------------
+  // A menu chosen with the pointer gives the keyboard back once it has changed, so the next key
+  // plays a note (Ableton's computer keyboard, or the website's) instead of jumping the menu to a
+  // name with that letter. A menu changed from the keyboard keeps its focus, for the next arrow.
+  let pointerMenu = null;
+  document.addEventListener("pointerdown", (e) => { pointerMenu = e.target && e.target.closest ? e.target.closest("select") : null; }, true);
+  document.addEventListener("keydown", (e) => { if (e.target && e.target.tagName === "SELECT") pointerMenu = null; }, true);
+  document.addEventListener("change", (e) => {
+    const s = e.target;
+    if (!s || s.tagName !== "SELECT" || s !== pointerMenu) return;
+    pointerMenu = null;
+    setTimeout(() => { if (document.activeElement === s) s.blur(); }, 0);   // after the menu's own handlers
+  });
+  // The arrows beside the preset menu: the previous or next preset (yours and the built-in ones,
+  // in the menu's order, round the ends), loaded as if chosen from the menu (so Undo offers it).
+  function stepPreset(dir) {
+    const sel = $("syn-preset");
+    const opts = [...sel.options].filter((o) => !o.disabled && !o.hidden && /^[bu]:/.test(o.value));
+    if (!opts.length) return;
+    const i = opts.findIndex((o) => o.value === sel.value);
+    const next = opts[i < 0 ? (dir > 0 ? 0 : opts.length - 1) : (i + dir + opts.length) % opts.length];
+    sel.value = next.value;
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function presetStep(dir) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "preset-step"; b.id = dir < 0 ? "preset-prev" : "preset-next";
+    b.setAttribute("aria-label", dir < 0 ? "Previous preset" : "Next preset"); b.title = b.getAttribute("aria-label");
+    b.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${dir < 0 ? "M6.2 1.8 3 5l3.2 3.2" : "M3.8 1.8 7 5 3.8 8.2"}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    b.addEventListener("click", () => stepPreset(dir));
+    return b;
+  }
+
   $("activity").addEventListener("change", (e) => {
     const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; fitActivityMenu(); };
     if (v === LOAD) { back(); toPlugin({ type: "chooseGpx" }); }   // stays on this activity until a file loads
@@ -1217,7 +1250,7 @@
       const patch = document.createElement("div");
       patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
       $("syn-preset").before(patch);
-      patch.append($("syn-preset"), $("syn-del"), $("syn-save"));
+      patch.append(presetStep(-1), $("syn-preset"), presetStep(1), $("syn-del"), $("syn-save"));
       document.querySelector(".syn-title-row").append($("explain-open"));
       if (!BROWSER) document.querySelector(".syn-title-row").append(uiSize.select);   // a web page sizes itself
       $("explain-body").innerHTML = await (await fetch("explainer.html")).text();

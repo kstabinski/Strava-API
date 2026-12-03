@@ -62,9 +62,14 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-actions > .label { display: none; }   /* the menu itself says "Choose…" */
 .syn-title-row .syn-actions button { padding: 4px 11px; font-size: 13px; }
 .patch-group { display: flex; align-items: stretch; min-width: 0; }
-.patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; border-radius: 2px 0 0 2px; }
+.patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; margin-left: -1px; border-radius: 0; }
 .patch-group > button { margin-left: -1px; border-radius: 0; }
+.patch-group > :first-child { margin-left: 0; border-radius: 2px 0 0 2px; }
 .patch-group > :last-child { border-radius: 0 2px 2px 0; }
+/* The previous and next preset arrows, either side of the menu. */
+.patch-group > .preset-step { display: grid; place-items: center; width: 22px; padding: 0; color: var(--ink-soft); }
+.patch-group > .preset-step:hover { color: var(--ink); }
+.patch-group > .preset-step svg { width: 10px; height: 10px; }
 .patch-group > select:focus-visible, .patch-group button:focus-visible { position: relative; z-index: 1; }
 .syn-actions[hidden] { display: none; }
 #syn-del { font-family: inherit; font-size: 13px; color: var(--ink-soft); }
