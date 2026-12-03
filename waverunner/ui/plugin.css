@@ -309,6 +309,11 @@ main.explaining #syn-oscs, main.explaining #syn-mods, main.explaining #syn-fx, m
    wave or a metric keeps its own color, as on the website. */
 .syn-card.lfo { grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: center; }
 .syn-card.lfo > .card-head { grid-column: 1 / -1; }
+/* The menus fill the header: the shape's wider, for names like "Heart rate (section)". */
+.syn-card.lfo > .card-head .picks { flex: 1 1 auto; }
+.syn-card.lfo > .card-head .pick:first-child { flex: 3 1 0; }
+.syn-card.lfo > .card-head .pick:last-child { flex: 2 1 0; }
+.syn-card.lfo > .card-head .pick select { max-width: none; }
 /* An LFO card is cream whatever it drives (its target menu says what): the route's hues are kept
    for route data. Off: faint. Position: the controls' amber. A macro: the macros' cyan. */
 .syn-card.lfo { --c: var(--ink-soft); }

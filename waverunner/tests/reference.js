@@ -209,6 +209,9 @@ custom("Mirror on whole-activity shapes (free and key-synced), and off", "cherry
   lfo: [{ shape: "m:hr", rate: 3, dest: "cutoff", amt: 0.5, mirror: true }, { shape: "w4", rate: 2.2, dest: "pitch", amt: 0.03, retrig: true, mirror: true },
     { shape: "m:pace", rate: 2.7, dest: "pan", amt: 0.6, mirror: false }, { shape: "w5", rate: 1.3, dest: "vol", amt: 0.4, mirror: true }],
   osc: [{ on: true }, {}, {}, { on: true, level: 0.4 }, {}, {}] }, phrase);
+custom("Out and back on basic and section shapes (saw, ramp of a section, a section metric)", "eugene", {
+  lfo: [{ shape: "saw", rate: 2.5, dest: "cutoff", amt: 0.5, mirror: true }, { shape: "w1", rate: 1.8, dest: "pitch", amt: 0.03, retrig: true, mirror: true },
+    { shape: "s:hr", rate: 2.2, dest: "pan", amt: 0.7, mirror: true }, { shape: "square", rate: 1.1, dest: "vol", amt: 0.3, mirror: true }] }, phrase);
 custom("Pack: unison copies and chord notes along the route, Position moving", "marine-corps", {
   pack: 0.7, osc: [{ uni: 5, detune: 0.2 }, { uni: 7, detune: 0.15, spread: 0.9 }, { on: true, uni: 3 }, {}, {}, {}],
   lfo: [{ shape: "tri", rate: 0.8, dest: "pos", amt: 0.2 }, {}, {}, {}] },

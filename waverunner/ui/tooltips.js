@@ -60,7 +60,7 @@
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
     "l.Sync": "Locks the rate to the tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
-    "l.OutBack": "Out and back: plays a whole-activity shape (Longitude, Elevation, Latitude or a Metric) forward one cycle and backward the next, like a course that turns round, so it never jumps from the finish back to the start.",
+    "l.OutBack": "Out and back: plays the shape forward one cycle and backward the next, like a course that turns round, so it never jumps from the end back to the start. A saw becomes a smooth rise and fall; an activity shape runs to the finish and back.",
     // The effects
     "x.dist.Drive": "How hard the sound is pushed, from warm to nearly square.",
     "x.dist.Tone": "How bright the distorted sound is.",

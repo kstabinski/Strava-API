@@ -149,11 +149,12 @@ private:
     double plainWave(int k, double ph) const;
     double waveValue(int k, double ph) const;
     double shapeValue(const LfoParams& L, double ph, double sh) const;
-    // Mirror: the phase a whole-activity shape reads at, forward one cycle and backward the next.
+    // Out and back (Mirror): the phase a shape reads at, forward one cycle and backward the next, for
+    // every shape (a saw becomes a triangle at half the rate; a section plays there and back).
     // Longitude, Elevation and Latitude turn 2.5% short of their tables' ends: band-limiting smears
     // the jump from finish to start across the last few samples there, which Mirror is there to avoid.
     static double mirrored(const LfoParams& L, double ph, bool back) {
-        if (!L.mirror || !isWholeActivity(L.shape)) return ph;
+        if (!L.mirror) return ph;
         const double x = back ? 1 - ph : ph;
         if (L.shape >= Shape::W3 && L.shape <= Shape::W5) { constexpr double e = 0.025; return e + x * (1 - 2 * e); }
         return x;
