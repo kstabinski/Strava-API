@@ -3,6 +3,9 @@
    engine (waverunner-synth-worklet.js). */
 (() => {
   "use strict";
+  // The website stamps its files with the release (?v=…, tools/publish_site.js sets it), so a new
+  // release never mixes with old files a browser kept. Empty in the plugin.
+  const V = (typeof window !== "undefined" && window.WaverunnerStamp) || "";
   const $ = (id) => document.getElementById(id);
   const root = $("synth");
   if (!root) return;
@@ -181,11 +184,11 @@
       if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can’t run the synth (it needs AudioWorklet).");
       const ctx = new AC({ latencyHint: "interactive" });
       // The engine is the plugin's own, compiled to WebAssembly (waverunner-engine.wasm).
-      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm").then((r) => {
+      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm" + V).then((r) => {
         if (!r.ok) throw new Error("Couldn't load the synth engine.");
         return r.arrayBuffer();
-      }), ctx.audioWorklet.addModule("waverunner-engine.js")]);
-      await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
+      }), ctx.audioWorklet.addModule("waverunner-engine.js" + V)]);
+      await ctx.audioWorklet.addModule("waverunner-synth-worklet.js" + V);
       const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => onEngineState(data);
@@ -221,7 +224,7 @@
 
   // ---- tables (background worker) ---------------------------------------------
   let worker = null;
-  try { worker = new Worker("waverunner-tables.js"); } catch (e) { worker = null; }
+  try { worker = new Worker("waverunner-tables.js" + V); } catch (e) { worker = null; }
   if (worker) worker.onmessage = ({ data }) => {
     if (data.type === "error") { say(data.message); return; }
     if (typeof data.reqId !== "number" || data.reqId < gotId) return;

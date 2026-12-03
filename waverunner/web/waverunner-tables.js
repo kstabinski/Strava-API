@@ -11,7 +11,10 @@
 
    Every frame is stored at 9 band-limited sizes (2048 down to 8 samples, 1023 down to 3
    harmonics) so high notes don't alias: the synth picks the biggest one that fits under Nyquist. */
-importScripts("waverunner-core.js");
+// The website stamps its files with the release (?v=…, see tools/publish_site.js), so a new release
+// never mixes with old files a browser kept; this worker gets the stamp in its own address.
+const V = (self.location && self.location.search) || "";
+importScripts("waverunner-core.js" + V);
 const W = self.WaverunnerCore;
 
 const FRAMES = 256, SIZE = 2048, LEVELS = 9, PREVIEW = 128, MAX_NORM_GAIN = 20;
@@ -133,8 +136,8 @@ function previewOf(levels, frames) {
 // tables when it loads; the JavaScript below is the fallback (and gives a track's error message).
 let wasm = null, wasmLoading = null, runNo = 0, runOf = null;
 function loadWasm() {
-  if (!wasmLoading) wasmLoading = fetch("waverunner-engine.wasm").then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
-    .then((bytes) => { importScripts("waverunner-engine.js"); wasm = self.WaverunnerEngine.create(bytes); })
+  if (!wasmLoading) wasmLoading = fetch("waverunner-engine.wasm" + V).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status))))
+    .then((bytes) => { importScripts("waverunner-engine.js" + V); wasm = self.WaverunnerEngine.create(bytes); })
     .catch(() => { wasm = null; });
   return wasmLoading;
 }
