@@ -1,4 +1,5 @@
 #include "Track.h"
+#include "Fail.h"
 
 #include <algorithm>
 #include <cmath>
@@ -157,7 +158,7 @@ Route resample(const std::vector<double>& lat, const std::vector<double>& lng, c
         total += d;
         if (d > 0) { D.push_back(total); X.push_back(x[i]); Y.push_back(y[i]); A.push_back(alt[i]); }  // drop stationary duplicates
     }
-    if (D.size() < 2 || total < 50) throw std::runtime_error("This track is too short (under 50 m) to make a wavetable.");
+    if (D.size() < 2 || total < 50) fail("This track is too short (under 50 m) to make a wavetable.");
     Route r;
     r.total = total;
     r.n = std::max(int(std::floor(total / 2.0)), kNumKeys * 64);

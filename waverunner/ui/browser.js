@@ -2,7 +2,7 @@
    in the plugin's place. It answers the window's messages as the plugin does (src/plugin/UiBridge.cpp
    lists them; so does the top of host.js), so the website shows exactly the plugin:
 
-     the sound        the JavaScript engine (web/waverunner-synth-worklet.js) in an AudioWorklet,
+     the sound        the plugin's C++ engine, compiled to WebAssembly (web/waverunner-engine.wasm), in an AudioWorklet,
                       with the macros applied in it, block by block, as the plugin applies them;
      your presets     kept in this browser (the plugin keeps them as files);
      your activities  GPX files you load, kept in this browser;
@@ -56,8 +56,13 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can't run the synth (it needs AudioWorklet).");
       const ctx = new AC({ latencyHint: "interactive" });
+      // The engine is the plugin's own, compiled to WebAssembly (waverunner-engine.wasm).
+      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm").then((r) => {
+        if (!r.ok) throw new Error("Couldn't load the synth engine.");
+        return r.arrayBuffer();
+      }), ctx.audioWorklet.addModule("waverunner-engine.js")]);
       await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
-      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
+      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => { if (data && data.type === "state") stateFrom(data); };
       engine.ctx = ctx; engine.node = node;
@@ -90,7 +95,7 @@
   function sendMacros() {
     const amounts = {};
     mac.map.forEach((list, m) => (list || []).forEach(({ id, amt }) => { if (T[id] && T.path(id)) (amounts[id] = amounts[id] || [0, 0, 0, 0])[m] = +amt || 0; }));
-    const targets = Object.entries(amounts).map(([id, amts]) => ({ path: T.path(id), lo: T[id][0], hi: T[id][1], curve: T[id][2], amts }));
+    const targets = Object.entries(amounts).map(([id, amts]) => ({ id, lo: T[id][0], hi: T[id][1], curve: T[id][2], amts }));
     toEngine({ type: "macros", mac: { values: mac.values.slice(), targets } });
     keepSoon("macros", () => mac);
   }

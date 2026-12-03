@@ -173,8 +173,13 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can’t run the synth (it needs AudioWorklet).");
       const ctx = new AC({ latencyHint: "interactive" });
+      // The engine is the plugin's own, compiled to WebAssembly (waverunner-engine.wasm).
+      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm").then((r) => {
+        if (!r.ok) throw new Error("Couldn't load the synth engine.");
+        return r.arrayBuffer();
+      }), ctx.audioWorklet.addModule("waverunner-engine.js")]);
       await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
-      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2] });
+      const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => onEngineState(data);
       engine.ctx = ctx; engine.node = node;

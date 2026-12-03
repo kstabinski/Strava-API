@@ -114,6 +114,7 @@ src/core/     the synth, with no dependencies (the plugin, the tests and wr_rend
   Track         GPS tracks, the resampled route, the heart rate / cadence / pace / power / grade curves
   Params        a patch, read and written as JSON
   Json          a small JSON reader and writer
+  PatchFields   the knobs by id, and the macros applied to a patch (the website's engine uses it)
 src/plugin/   the JUCE plugin
   PluginProcessor   audio, MIDI, threads, the activity, presets, the project's state
   ParamTable        every patch setting as a host parameter, with the knobs' ranges and curves
@@ -121,7 +122,9 @@ src/plugin/   the JUCE plugin
   ActivityFiles     your saved activities;  PresetFiles: your saved presets;  Gpx: GPX reading
   WebEditor         the window: a web view of ui/ and web/, served from inside the plugin
   UiBridge          the messages between the window and the plugin (testable without a web view)
-web/          the synth interface and the JavaScript engine (the website plays this engine)
+web/          the synth interface, and the engine for the website: src/core compiled to WebAssembly
+              (waverunner-engine.wasm), its wrapper (waverunner-engine.js), the audio worklet and the table worker
+src/wasm/     the WebAssembly interface (api.cpp); tools/build_wasm.sh builds it
 ui/           the plugin's own page around it: host.js (the bridge, header, effects' pictures and
               order, presets as files, Undo), macros.js, tooltips.js, route3d.js, explainer.js, plugin.css;
               browser.js stands in for the plugin when the page runs in a browser (the website);
@@ -136,20 +139,28 @@ tools/        render.cpp (wr_render), publish_site.js, make_waverunner_data.py
 ## Tests
 
 `ctest` runs them all:
-- **parity**: the C++ engine against the JavaScript engine (`web/`, run in Node): the wavetables, the metric curves, and the audio of every factory preset and of scenarios covering the rest of the engine, sample for sample.
+- **parity**: the native core against the same core compiled to WebAssembly, as the website plays it (run in Node through the website's own worklet and table worker): the wavetables, the metric curves, and the audio of every factory preset and of scenarios covering the rest of the engine, sample for sample. It fails if `src/core/` changed and the `.wasm` wasn't rebuilt.
 - **plugin**: the plugin layer with the real processor: presets through the host parameters, the processor against the engine alone, MIDI timing, Grain rebuilds, every built-in activity, GPX files, your activities and presets, saving and reopening a project, macros, the effect slots, and the window's messages.
 - **host-vst3** (and **host-au** on a Mac): `wr_host_check` loads the built plugin as a host does and plays it at several sample rates and block sizes, restores its state into a new instance, and creates and deletes it 20 times. `wr_host_check <plugin> --show-editor 20` also opens its window for 20 seconds (on Linux, that needs a display with a window manager).
 - **ui-page** (with Playwright): the window's page in Chromium, with a stand-in for the plugin.
 
 ## The website
 
-kevinstabinski.com shows the plugin's own window, running in the browser: `ui/index.html` and `host.js` as in the plugin, with `ui/browser.js` in the plugin's place. It answers the window's messages as the plugin does, plays the JavaScript engine (`web/`), applies the macros in it, and keeps presets and your activities in the browser. In a browser the window also has the computer keyboard, Connect MIDI and a BPM knob. After changing `ui/`, `web/`, `data/` or `presets/`:
+kevinstabinski.com shows the plugin's own window, running in the browser: `ui/index.html` and `host.js` as in the plugin, with `ui/browser.js` in the plugin's place. It answers the window's messages as the plugin does, plays the plugin's own engine compiled to WebAssembly (`web/waverunner-engine.wasm`), with the macros applied in it, and keeps presets and your activities in the browser. In a browser the window also has the computer keyboard, Connect MIDI and a BPM knob. After changing `ui/`, `web/`, `data/` or `presets/`:
 
 ```bash
 node tools/publish_site.js ../../kevinstabinski.com
 ```
 
-It writes the whole app into the site's `waverunner-app/` folder; `waverunner.html` shows it in a frame. A change to the sound goes in both engines (`web/waverunner-synth-worklet.js` and `src/core/`), and the parity test holds them together.
+It writes the whole app into the site's `waverunner-app/` folder; `waverunner.html` shows it in a frame.
+
+There is one engine. A change to the sound goes in `src/core/` only; then rebuild the website's copy and commit it with the change:
+
+```bash
+tools/build_wasm.sh
+```
+
+It needs clang with the WebAssembly target and the WASI libraries (see the top of the script). The parity test fails until the `.wasm` matches the C++.
 
 To rebuild `data/waverunner.json` from Strava, see the top of `tools/make_waverunner_data.py`.
 

@@ -15,6 +15,7 @@ const char* mimeFor(const juce::String& name) {
     if (name.endsWith(".json")) return "application/json; charset=utf-8";
     if (name.endsWith(".txt")) return "text/plain; charset=utf-8";
     if (name.endsWith(".woff2")) return "font/woff2";
+    if (name.endsWith(".wasm")) return "application/wasm";
     return "application/octet-stream";
 }
 }  // namespace

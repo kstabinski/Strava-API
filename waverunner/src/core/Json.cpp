@@ -1,4 +1,5 @@
 #include "Json.h"
+#include "Fail.h"
 
 #include <cmath>
 #include <cstdio>
@@ -14,7 +15,7 @@ struct Parser {
     size_t i = 0;
 
     [[noreturn]] void fail(const char* what) const {
-        throw std::runtime_error(std::string("JSON: ") + what + " at offset " + std::to_string(i));
+        wr::fail(std::string("JSON: ") + what + " at offset " + std::to_string(i));
     }
     void ws() { while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) ++i; }
     bool eat(char c) { ws(); if (i < s.size() && s[i] == c) { ++i; return true; } return false; }
