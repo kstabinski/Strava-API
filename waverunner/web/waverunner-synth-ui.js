@@ -613,7 +613,7 @@
       const tg = document.createElement("div"); tg.className = "tg-row";
       tg.append(toggle("Sync", () => L.sync, (v) => { L.sync = v; build(); }, `LFO ${i + 1}: sync the rate to BPM`),
         toggle("Trig", () => L.retrig, (v) => { L.retrig = v; }, `LFO ${i + 1}: restart on every note`),
-        toggle("Out & Back", () => !!L.mirror, (v) => { L.mirror = v; }, `LFO ${i + 1}: out and back (whole-activity shapes forward, then backward)`));
+        toggle("O+B", () => !!L.mirror, (v) => { L.mirror = v; }, `LFO ${i + 1}: out and back (whole-activity shapes forward, then backward)`));
       c.insertBefore(tg, kk);
       const body = document.createElement("div"); body.className = "lbody";
       c.insertBefore(body, kk); body.append(g, kk);

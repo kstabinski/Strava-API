@@ -165,7 +165,7 @@
     if (el.matches(".osc .pow")) return "o.name";
     if (el.matches(".fx-pow")) return "x.pow";
     if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig")) return "l." + text;
-    if (card && card.classList.contains("lfo") && text === "Out & Back") return "l.OutBack";
+    if (card && card.classList.contains("lfo") && text === "O+B") return "l.OutBack";
     if (card && card.classList.contains("fx") && el.matches(".tog")) return "x." + card.dataset.fx + "." + text;   // Sync, Ping-pong, Auto
     return null;
   }

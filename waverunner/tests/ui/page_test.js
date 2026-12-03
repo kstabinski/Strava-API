@@ -474,10 +474,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   const ys = picPath.match(/-?\d+(?:\.\d+)?/g).filter((_, k) => k % 2 === 1).map(Number);
   check(picPath !== picBefore && Math.max(...ys) - Math.min(...ys) > 20, "a section metric's picture is the shape the engine sends (" + (Math.max(...ys) - Math.min(...ys)).toFixed(0) + " px tall)");
   await clearSent();
-  await page.click(".syn-card.lfo >> nth=0 >> .tog >> text=Out & Back");
+  await page.click(".syn-card.lfo >> nth=0 >> .tog >> text=O+B");
   check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].mirror === true), "Out & Back switches on in the patch");
   await page.mouse.move(5, 890); await page.waitForTimeout(300);
-  await page.hover(".syn-card.lfo >> nth=0 >> .tog >> text=Out & Back"); await page.waitForTimeout(1200);
+  await page.hover(".syn-card.lfo >> nth=0 >> .tog >> text=O+B"); await page.waitForTimeout(1200);
   const mirrorTip = await page.evaluate(() => { const t = document.getElementById("tip"); return t && !t.hidden ? t.textContent : ""; });
   check(/forward one cycle and backward the next/.test(mirrorTip), "Out & Back has a tooltip");
   await page.mouse.move(5, 890);
@@ -490,7 +490,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host, pack: 0.4,
     lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, mirror: true, rate: 0.3 } : i === 2 ? { ...l, mirror: true } : l)) }));
   await page.waitForTimeout(60);
-  const pressed = () => page.$$eval(".syn-card.lfo .tog", (ts) => ts.filter((t) => t.textContent.trim() === "Out & Back").map((t) => t.getAttribute("aria-pressed")));
+  const pressed = () => page.$$eval(".syn-card.lfo .tog", (ts) => ts.filter((t) => t.textContent.trim() === "O+B").map((t) => t.getAttribute("aria-pressed")));
   check(JSON.stringify(await pressed()) === '["true","false","true","false"]', "a patch from the plugin keeps each LFO's Out & Back: " + (await pressed()).join(","));
   check(Math.abs(+(await page.locator(".subnoise .knob", { hasText: "Stagger" }).locator(".k-dial").getAttribute("aria-valuenow")) - 0.4) < 1e-6, "and Stagger");
   await clearSent();
