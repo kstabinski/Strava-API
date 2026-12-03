@@ -13,6 +13,7 @@ struct Simple { const char* id; Get get; };
 const Simple kSimple[] = {
     {"pos", [](Params& p) { return &p.pos; }},
     {"grain", [](Params& p) { return &p.grain; }},
+    {"pack", [](Params& p) { return &p.pack; }},
     {"analog", [](Params& p) { return &p.analog; }},
     {"glide", [](Params& p) { return &p.glide; }},
     {"master", [](Params& p) { return &p.master; }},

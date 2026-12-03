@@ -88,7 +88,7 @@ int main(int argc, char** argv) {
     int hidden = 0;
     for (auto* q : p->getParameters()) { if (q->isAutomatable() && q->getName(64) != "Bypass") params.add(q); else ++hidden; }
     std::printf("  %d automatable, %d others (MIDI controllers and bypass)\n", params.size(), hidden);
-    CHECK(params.size() == 199, "%d automatable parameters (the patch's 134, 4 macros, 4 effect slots, Warp's 18, the new effects' 24, the effect settings' 15)", params.size());
+    CHECK(params.size() == 204, "%d automatable parameters (the patch's 134, 4 macros, 4 effect slots, Warp's 18, the new effects' 24, the effect settings' 15, Pack and 4 LFO mirrors)", params.size());
     int unnamed = 0, badText = 0;
     for (auto* q : params) {
         if (q->getName(64).isEmpty()) ++unnamed;

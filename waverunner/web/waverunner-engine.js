@@ -64,7 +64,9 @@
       state() {
         st = f32(x.wr_state(), 64);
         const lfos = [0, 1, 2, 3].map((i) => (st[9 + 3 * i] ? [st[7 + 3 * i], st[8 + 3 * i]] : null));
-        return { pos: st[0], voices: st[1], cut: st[2], res: st[3], posMod: st[4], cutMod: st[5], resMod: st[6], lfos,
+        const np = x.wr_pic_points(), pics = f32(x.wr_lfo_pics(), 4 * np);
+        const lfoPics = [0, 1, 2, 3].map((i) => Array.from(pics.subarray(i * np, (i + 1) * np), (v) => Math.round(v * 1000) / 1000));
+        return { pos: st[0], voices: st[1], cut: st[2], res: st[3], posMod: st[4], cutMod: st[5], resMod: st[6], lfos, lfoPics,
           env1: [st[19], st[20]], env2: [st[21], st[22]], env3: [st[23], st[24]], macrosNow: [st[25], st[26], st[27], st[28]] };
       },
       // The six oscillators' tables for a track, built by the plugin's TableBuilder.

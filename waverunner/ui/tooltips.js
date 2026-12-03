@@ -14,6 +14,7 @@
     // The header
     "g.Position": "Where along the activity the section starts, from the start (0%) to the finish (100%), and the phase of the activity oscillators. Turn it while a note plays to travel the route.",
     "g.Grain": "How long the section is, from 1% of the activity up to all of it. The section oscillators turn it into one wave cycle.",
+    "g.Pack": "Unison copies, and the notes of a chord, each read the route a little apart, like runners in a pack: the same sound from neighbouring stretches. 0% plays them all at Position.",
     "g.Glide": "How long each note takes to slide from the last one's pitch. Off plays every note at its own pitch straight away.",
     "g.Voices": "How many notes play at once. Mono plays one at a time; Legato also slides between overlapping notes without restarting the envelopes.",
     "g.Master": "The output level, after the effects.",
@@ -55,10 +56,11 @@
     "l.Rate": "How fast the LFO cycles, in Hz. Turn Sync on to lock it to the tempo.",
     "l.RateSync": LFO_SYNC_RATE,
     "l.Amount": "How far the LFO moves its target either way. On Pitch it's in semitones, on Cutoff in octaves.",
-    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity.",
+    "l.shape": "The LFO's wave. Activity waves are the oscillators' own shapes; Metrics follow your heart rate, cadence, speed, power or the grade over the whole activity; Section metrics follow them over the stretch Position is on (five times Grain long), so they move with Position and loop without a jump; Surge is their quick changes only, the surges and recoveries.",
     "l.target": "What this LFO moves. Choose a macro to reach any knob through it.",
     "l.Sync": "Locks the rate to the tempo, as a note length.",
     "l.Trig": "Restarts the LFO from the beginning of its wave at each new note.",
+    "l.Mirror": "Plays a whole-activity shape (Longitude, Elevation, Latitude or a Metric) forward one cycle and backward the next, so it never jumps from the finish back to the start.",
     // The effects
     "x.dist.Drive": "How hard the sound is pushed, from warm to nearly square.",
     "x.dist.Tone": "How bright the distorted sound is.",
@@ -162,7 +164,7 @@
     const text = el.textContent.trim();
     if (el.matches(".osc .pow")) return "o.name";
     if (el.matches(".fx-pow")) return "x.pow";
-    if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig")) return "l." + text;
+    if (card && card.classList.contains("lfo") && (text === "Sync" || text === "Trig" || text === "Mirror")) return "l." + text;
     if (card && card.classList.contains("fx") && el.matches(".tog")) return "x." + card.dataset.fx + "." + text;   // Sync, Ping-pong, Auto
     return null;
   }

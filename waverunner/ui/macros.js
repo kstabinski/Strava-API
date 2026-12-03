@@ -41,7 +41,7 @@
   // ---- which parameter a knob is -------------------------------------------------------------
   const OSC_NAMES = ["Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude"];
   const SIMPLE = {
-    global: { Position: "pos", Grain: "grain", Glide: "glide", Master: "master", Analog: "analog" },
+    global: { Position: "pos", Grain: "grain", Pack: "pack", Glide: "glide", Master: "master", Analog: "analog" },
     osc: { Level: "Level", Pan: "Pan", Detune: "Detune", Width: "Width", Warp: "WarpAmt" },
     subnoise: { Sub: "sub", Noise: "noise", Color: "noiseColour" },
     filter: { Cutoff: "cutoff", Res: "res", Drive: "drive", "Key track": "keytrack", Vel: "velCut" },

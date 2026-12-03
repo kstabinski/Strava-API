@@ -169,6 +169,10 @@ WR_EXPORT(wr_state) float* wr_state() {
     return gState;
 }
 
+// The section metric and Surge LFOs' shapes now (4 x EngineState::kPicPoints floats; zero for other shapes).
+WR_EXPORT(wr_lfo_pics) const float* wr_lfo_pics() { return gEngine->state().lfoPic[0].data(); }
+WR_EXPORT(wr_pic_points) int wr_pic_points() { return EngineState::kPicPoints; }
+
 // ---- the worker: building wavetables ------------------------------------------------------------
 // The track's points: wr_track(n) gives room for lat, lng and alt (n doubles each, in that order).
 WR_EXPORT(wr_track) double* wr_track(int n) {

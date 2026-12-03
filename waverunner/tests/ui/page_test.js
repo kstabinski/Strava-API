@@ -450,12 +450,41 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   console.log("The LFOs' and mod envelope's reach on the knobs, and grouped menus");
   const groupsOf = (sel) => page.$eval(sel, (x) => [...x.children].map((c) => c.tagName === "OPTGROUP" ? c.label + ":" + [...c.children].map((o) => o.value).join("/") : c.value).join(" | "));
   const shapeSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=0", targetSel = ".syn-card.lfo >> nth=0 >> .card-head select >> nth=1";
-  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Activity waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace/m:pwr/m:grade", "LFO shapes in groups: " + await groupsOf(shapeSel));
+  check(await groupsOf(shapeSel) === "Basic shapes:sine/tri/saw/square/sh | Activity waves:w0/w1/w2/w5/w3/w4 | Metrics:m:hr/m:cad/m:pace/m:pwr/m:grade"
+        + " | Section metrics:s:hr/s:cad/s:pace/s:pwr/s:grade | Surge:d:hr/d:cad/d:pace/d:pwr/d:grade", "LFO shapes in groups: " + await groupsOf(shapeSel));
   check(await groupsOf(targetSel) === "none | Synth:pos/cutoff/res/pitch/vol/pan | Macros:m1/m2/m3/m4", "LFO targets in groups: " + await groupsOf(targetSel));
   check(/^none \| Synth:.* \| Macros:/.test(await groupsOf(".syn-card.env >> nth=1 >> .card-head select")), "and the mod envelope's targets");
   await clearSent();
   await page.selectOption(shapeSel, "m:hr");
   check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "m:hr"), "a grouped menu still sets the patch");
+
+  console.log("Section metrics, Surge, Mirror and Pack");
+  await clearSent();
+  await page.selectOption(shapeSel, "s:hr");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].shape === "s:hr"), "a section metric is a shape the patch can hold");
+  // Its picture is the engine's (it moves with Position): drawn from the state's lfoPics.
+  const lfoPath = () => page.$eval(".syn-card.lfo >> nth=0", (c) => c.querySelector(".lfog .viz-line").getAttribute("d"));
+  const pic = Array.from({ length: 48 }, (_, j) => Math.round(Math.sin((j / 47) * Math.PI * 3) * 0.8 * 1000) / 1000);
+  const picBefore = await lfoPath();
+  await page.evaluate((pic) => window.WaverunnerHost.receive({ type: "state", pos: 0.4, voices: 0, cut: 900, res: 0.3, lfos: [[0.25, 0], null, null, null], lfoPics: [pic, [], [], []],
+    env1: [0, 0], env2: [0, 0], notes: [], macros: [0, 0, 0, 0] }), pic);
+  await page.waitForTimeout(60);
+  const picPath = await lfoPath();
+  const ys = picPath.match(/-?\d+(?:\.\d+)?/g).filter((_, k) => k % 2 === 1).map(Number);
+  check(picPath !== picBefore && Math.max(...ys) - Math.min(...ys) > 20, "a section metric's picture is the shape the engine sends (" + (Math.max(...ys) - Math.min(...ys)).toFixed(0) + " px tall)");
+  await clearSent();
+  await page.click(".syn-card.lfo >> nth=0 >> .tog >> text=Mirror");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).lfo[0].mirror === true), "Mirror switches on in the patch");
+  await page.mouse.move(5, 890); await page.waitForTimeout(300);
+  await page.hover(".syn-card.lfo >> nth=0 >> .tog >> text=Mirror"); await page.waitForTimeout(1200);
+  const mirrorTip = await page.evaluate(() => { const t = document.getElementById("tip"); return t && !t.hidden ? t.textContent : ""; });
+  check(/forward one cycle and backward the next/.test(mirrorTip), "Mirror has a tooltip");
+  await page.mouse.move(5, 890);
+  await clearSent();
+  const packDial = page.locator("#syn-global-knobs .knob", { hasText: "Pack" }).locator(".k-dial");
+  await packDial.focus(); await page.keyboard.press("ArrowUp");
+  check((await sent()).some((x) => x.type === "params" && JSON.parse(x.json).pack > 0), "Pack turns up in the patch");
+  await page.selectOption(shapeSel, "m:hr");
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify({ ...host,
     lfo: host.lfo.map((l, i) => (i === 0 ? { ...l, dest: "cutoff", amt: 0.5 } : i === 1 ? { ...l, dest: "pos", amt: 0.2 } : { ...l, dest: "none", amt: 0 })), env2: { ...host.env2, dest: "cutoff", amt: 0.25 } }));
   await page.waitForTimeout(40);

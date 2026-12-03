@@ -52,6 +52,10 @@ struct EngineState {
     std::array<double, 4> lfoPhase{}, lfoValue{};   // phase 0..1 and S&H value per LFO
     std::array<bool, 4> lfoShown{};                  // false: key-synced and no note playing
     std::array<double, 4> lfoOut{};                  // each LFO's output now, -1..1 (the newest note's, if key-synced)
+    // The section metric and Surge LFOs' shapes as they are now (they move with Position), 48 points
+    // each, for the window's pictures (zero for other shapes, which the window draws itself).
+    static constexpr int kPicPoints = 48;
+    std::array<std::array<float, kPicPoints>, 4> lfoPic{};
     int env1Stage = 0, env2Stage = 0, env3Stage = 0;
     double env1Level = 0, env2Level = 0, env3Level = 0;
 };
@@ -99,6 +103,7 @@ private:
         std::array<std::array<double, kMaxUni>, 6> ph{};
         std::array<double, 6 * kMaxUni> slop{}, drift{}, driftTo{};
         std::array<double, 8> lfoPh{}, lfoSH{};
+        std::array<bool, 8> lfoBack{};   // Mirror: playing this cycle backward
         double subPh = 0, nzL = 0, nzR = 0;
         std::array<double, 7> mph{};    // Warp: each modulator's phase (the six oscillators, the sub)
         double cutSlop = 0, slide = 0, cut = 0, res = 0;
@@ -144,6 +149,20 @@ private:
     double plainWave(int k, double ph) const;
     double waveValue(int k, double ph) const;
     double shapeValue(const LfoParams& L, double ph, double sh) const;
+    // Mirror: the phase a whole-activity shape reads at, forward one cycle and backward the next.
+    // Longitude, Elevation and Latitude turn 2.5% short of their tables' ends: band-limiting smears
+    // the jump from finish to start across the last few samples there, which Mirror is there to avoid.
+    static double mirrored(const LfoParams& L, double ph, bool back) {
+        if (!L.mirror || !isWholeActivity(L.shape)) return ph;
+        const double x = back ? 1 - ph : ph;
+        if (L.shape >= Shape::W3 && L.shape <= Shape::W5) { constexpr double e = 0.025; return e + x * (1 - 2 * e); }
+        return x;
+    }
+    // Section metrics and Surge (Shape::SecHeartRate on): the metric window, and refreshing the
+    // high-passed curves and the natural scale when the activity or the window changes.
+    double metricWindow() const;
+    void refreshMetrics();
+    double sectionMetric(Shape s, double ph) const;
     bool isPoly() const { return p_.voices != VoiceMode::Mono && p_.voices != VoiceMode::Legato; }
     int limit() const;
     void trigger(Voice& v, double vel, bool retrigger);
@@ -157,6 +176,7 @@ private:
     std::array<double, 6> fade_{};
     std::array<Voice, kMaxVoices> voices_;
     std::array<double, 8> lfoPh_{}, lfoSH_{};
+    std::array<bool, 8> lfoBack_{};   // Mirror, for the free-running LFOs
     std::array<double, 8> dc_{};   // DC blockers: x1, y1 per channel, before and after the effects
     int lastNote_ = -1;
     std::vector<int> stack_;
@@ -168,6 +188,14 @@ private:
     static constexpr int kBendSteps = 256;
     std::array<double, kBendSteps + 1> bendT_{};             // Warp: Bend's curve, for the oscillator being played
     CurvesPtr curves_;
+    struct MetricCache {
+        const Curves* curves = nullptr;   // what it was made from
+        double window = -1;
+        std::array<std::vector<float>, 5> hp;   // each metric minus its moving average over a quarter of the window
+        std::vector<double> sum;                // (scratch: running sums)
+        std::array<double, 5> secScale{}, surgeScale{};   // 1 / the biggest swing of any section in the run
+    } metrics_;
+    int picBlock_ = 0;
     Random rng_;
     EngineState state_;
 

@@ -85,9 +85,12 @@ To use a JUCE checkout you already have, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/pa
 
 **The window** is the synth's interface, served from inside the plugin (it works offline). Every knob has a tooltip, and so do the menus and switches that need one; rest the pointer on it. From the top:
 - **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable, and which version, format, host and OS this is: include that line in a bug report) and the window's size.
-- **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, Glide, Voices, the output meter and Master.
+- **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, **Pack** (unison copies and the notes of a chord each read the route a little apart, like runners in a pack), Glide, Voices, the output meter and Master.
 - **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise with Analog.
 - **Filter** (Ladder 24, Low-pass 24/12, High-pass 12, Band-pass 12, Notch 12, Comb, Formant, Off), the amp envelope and two mod envelopes, and four LFOs. An LFO's shape can be a basic one, an oscillator's wave, or the activity's heart rate, cadence, speed, power or grade; synced, its slowest rate is **Activity**, one cycle over the activity's moving time.
+  - **Section metrics** are those metrics over the stretch Position is on (five times Grain long, at least 5% of the activity), with the line between its ends taken out, as Wander, Heading and Hills are: each cycle loops without a jump, and the shape moves with Position (so an LFO on Position feeds back on itself). They're scaled across the whole activity, so a calm stretch stays calm and a surge moves a lot.
+  - **Surge** is the same, of each metric's quick changes only (the metric minus its average over a quarter of the window): surges and recoveries, with slow drifts left out.
+  - **Mirror** plays a whole-activity shape (Longitude, Elevation, Latitude or a whole-activity metric) forward one cycle and backward the next, so it never jumps from the finish back to the start.
 - **Four effect slots**, in the order the sound goes through them. Each slot's name is a menu of ten effects: Distortion, Chorus, Delay, Reverb, EQ, Phaser, Flanger, Bitcrush, Tape and Compressor (with auto gain). Drag an effect by its header or picture to reorder. Mix is always the third knob (the EQ has none), and each effect's other settings sit in its title row as switches, menus and chips (small knobs: drag, scroll, or double-click to type).
 - **Four macros.** Click a macro's name, then drag any smooth knob or chip to set how far the macro moves it (double-click removes it). Macros add to the knobs rather than move them, so automating one macro leaves the patch as it is. LFOs and the mod envelopes can drive a macro.
 - **The piano** lights up with the notes Ableton plays. Notes come only from the host.
@@ -99,7 +102,7 @@ Double-click a knob's value to type one. After Randomize or a preset, **Undo** a
 **Activities.** Ten are built in: four races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
 
 **In Ableton:**
-- Every setting is a host parameter (199, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
+- Every setting is a host parameter (204, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
 - Synced LFOs and the delay follow the project's tempo.
 - MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
 - The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.

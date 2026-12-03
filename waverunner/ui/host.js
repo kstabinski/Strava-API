@@ -717,7 +717,8 @@
     // the cards' order) and Metrics; targets as Synth and Macros, after Off.
     document.querySelectorAll("#synth .syn-card.lfo .card-head select, #synth .syn-card.env .card-head select").forEach((sel) => {
       const has = (v) => [...sel.options].some((o) => o.value === v);
-      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]], ["Activity waves", ["w0", "w1", "w2", "w5", "w3", "w4"]], ["Metrics", ["m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"]]]);
+      if (has("sine")) groupOptions(sel, [["Basic shapes", ["sine", "tri", "saw", "square", "sh"]], ["Activity waves", ["w0", "w1", "w2", "w5", "w3", "w4"]], ["Metrics", ["m:hr", "m:cad", "m:pace", "m:pwr", "m:grade"]],
+        ["Section metrics", ["s:hr", "s:cad", "s:pace", "s:pwr", "s:grade"]], ["Surge", ["d:hr", "d:cad", "d:pace", "d:pwr", "d:grade"]]]);
       else if (has("cutoff")) groupOptions(sel, [["Synth", ["pos", "cutoff", "res", "pitch", "vol", "pan"]], ["Macros", ["m1", "m2", "m3", "m4"]]]);
     });
     // Each LFO card wears the color of what it modulates.

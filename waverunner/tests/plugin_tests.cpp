@@ -150,8 +150,8 @@ int main() {
         }
         p->applyPreset(factory.front());   // back to Init for what follows
         // Every patch field except BPM (the project's tempo sets that), and the four macros first.
-        CHECK(ParamTable::get().defs().size() == 195, "expected 195 patch parameters, got %zu", ParamTable::get().defs().size());
-        CHECK(p->getParameters().size() == 199, "expected 199 host parameters (4 macros and the patch's 195), got %d", p->getParameters().size());
+        CHECK(ParamTable::get().defs().size() == 200, "expected 200 patch parameters, got %zu", ParamTable::get().defs().size());
+        CHECK(p->getParameters().size() == 204, "expected 204 host parameters (4 macros and the patch's 200), got %d", p->getParameters().size());
         CHECK(p->getParameters()[0]->getName(20) == "Macro 1" && p->getParameters()[3]->getName(20) == "Macro 4", "the macros come first");
         auto index = [&](const char* id) { auto* q = p->state().getParameter(id); return q ? q->getParameterIndex() : -1; };
         CHECK(index("osc1Warp") == index("osc1Width") + 1 && index("osc1WarpSrc") + 1 == index("osc2On"), "each oscillator's Warp is with its other parameters");

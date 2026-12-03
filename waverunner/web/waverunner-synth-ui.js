@@ -30,7 +30,10 @@
   if (HOST && HOST.macroDests) DESTS.push(["m1", "Macro 1"], ["m2", "Macro 2"], ["m3", "Macro 3"], ["m4", "Macro 4"]);
   const SHAPES = [["sine", "Sine"], ["tri", "Triangle"], ["saw", "Saw"], ["square", "Square"], ["sh", "Random"],
     ["w0", "Wander"], ["w1", "Heading"], ["w2", "Hills"], ["w3", "Longitude"], ["w4", "Elevation"], ["w5", "Latitude"],
-    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"]];
+    ["m:hr", "Heart rate"], ["m:cad", "Cadence"], ["m:pace", "Speed"], ["m:pwr", "Power"], ["m:grade", "Grade"],
+    // The section's own metrics (they move with Position and loop without a jump), and Surge: their quick changes.
+    ["s:hr", "Section heart rate"], ["s:cad", "Section cadence"], ["s:pace", "Section speed"], ["s:pwr", "Section power"], ["s:grade", "Section grade"],
+    ["d:hr", "Heart rate surge"], ["d:cad", "Cadence surge"], ["d:pace", "Speed surge"], ["d:pwr", "Power surge"], ["d:grade", "Grade surge"]];
   // Warp: how an oscillator's wave is bent (the engine's comments say how each works).
   const WARPS = [["off", "No warp"], ["sync", "Sync"], ["bend", "Bend"], ["mirror", "Mirror"], ["quantize", "Quantize"], ["fm", "FM"], ["ring", "Ring mod"], ["am", "AM"]];
   // The effects: four slots, each holding one of these, in the order the sound goes through them.
@@ -158,6 +161,10 @@
     posMod = pm; cutMod = cm; resMod = rm;
     shownPos = data.pos; voicesOn = data.voices; liveCut = data.cut; liveRes = data.res;
     liveEnv = [data.env1, data.env2, data.env3 || [0, 0]]; liveLfo = data.lfos || [];
+    // A section metric's shape moves with Position: redraw it when the engine's picture changes.
+    const pics = data.lfoPics || [];
+    lfoViz.forEach((v, i) => { if (v && sectionK(v.L.shape) && JSON.stringify(pics[i]) !== JSON.stringify(liveLfoPics[i])) { liveLfoPics[i] = pics[i]; v.redraw(); } });
+    liveLfoPics = pics;
     if (moved) scheduleDraw(); else scheduleMod();
   }
   function startEngine() {
@@ -497,6 +504,8 @@
     glob.append(...[
       knob({ label: "Position", big: true, min: 0, max: 1, def: INIT.pos, get: () => P.pos, set: (v) => { P.pos = v; }, fmt: pct }),
       knob({ label: "Grain", big: true, min: 0.01, max: GRAIN_MAX, log: true, def: INIT.grain, get: () => P.grain, set: (v) => { P.grain = v; }, fmt: reads((x) => (x * 100).toFixed(x < 0.1 ? 1 : 0) + "%", asPct) }),
+      // Pack: unison copies and notes read the route a little apart, like runners in a pack.
+      knob({ label: "Pack", min: 0, max: 1, def: 0, get: () => P.pack || 0, set: (v) => { P.pack = v; }, fmt: pct }),
       knob({ label: "Analog", min: 0, max: 1, def: 0, get: () => P.analog, set: (v) => { P.analog = v; }, fmt: pct }),
       knob({ label: "Glide", min: 0, max: 1, def: 0, get: () => P.glide, set: (v) => { P.glide = v; }, fmt: reads((x) => (x < 0.001 ? "Off" : sec(x)), (t, shown) => (only(t, "off") ? [0] : sec.read(t, shown === "Off" ? " ms" : shown))) }),
       // In the plugin, the project's tempo sets the BPM.
@@ -583,7 +592,7 @@
       const g = document.createElementNS(NS, "svg"); g.setAttribute("viewBox", "0 0 120 44"); g.setAttribute("class", "lfog");
       g.setAttribute("role", "img"); g.setAttribute("aria-label", `LFO ${i + 1} shape`);
       const redraw = () => {
-        g.innerHTML = lfoShape(L.shape) + `<circle class="viz-dot" r="3.4" visibility="hidden"/>`;
+        g.innerHTML = lfoShape(L.shape, i) + `<circle class="viz-dot" r="3.4" visibility="hidden"/>`;
         g.classList.toggle("idle", L.dest === "none" || !L.amt);
         // A run wave wears its oscillator's color; a metric its own.
         g.style.color = waveK(L.shape) >= 0 ? `var(${OSC[waveK(L.shape)].color})` : metricK(L.shape) ? `var(${METRICS[metricK(L.shape)].color})` : "";
@@ -592,7 +601,8 @@
       const [c, kk] = card("lfo", `LFO ${i + 1}`, head);
       const tg = document.createElement("div"); tg.className = "tg-row";
       tg.append(toggle("Sync", () => L.sync, (v) => { L.sync = v; build(); }, `LFO ${i + 1}: sync the rate to BPM`),
-        toggle("Trig", () => L.retrig, (v) => { L.retrig = v; }, `LFO ${i + 1}: restart on every note`));
+        toggle("Trig", () => L.retrig, (v) => { L.retrig = v; }, `LFO ${i + 1}: restart on every note`),
+        toggle("Mirror", () => !!L.mirror, (v) => { L.mirror = v; }, `LFO ${i + 1}: play whole-activity shapes forward, then backward`));
       c.insertBefore(tg, kk);
       const body = document.createElement("div"); body.className = "lbody";
       c.insertBefore(body, kk); body.append(g, kk);
@@ -848,7 +858,11 @@
   // One cycle of each LFO shape. Random shows a fixed set of steps as a stand-in.
   const SH_STEPS = [0.6, -0.3, 0.9, -0.8, 0.1, -0.5, 0.4, -0.1];
   const waveK = (shape) => (shape && shape.length === 2 && shape[0] === "w" ? +shape[1] : -1);
-  const metricK = (shape) => (shape && shape.startsWith("m:") ? shape.slice(2) : null);
+  const metricK = (shape) => (shape && /^[msd]:/.test(shape) ? shape.slice(2) : null);   // (its color)
+  // Section metrics and Surge: their shapes depend on Position, so the engine draws them (lfoPics).
+  const sectionK = (shape) => !!shape && /^[sd]:/.test(shape);
+  let liveLfoPics = [];
+  const picAt = (i, ph) => { const c = liveLfoPics[i]; if (!c || c.length < 2) return 0; const n = c.length - 1, f = Math.min(n, Math.max(0, ph * n)), j = Math.min(n - 1, Math.floor(f)), t = f - j; return c[j] + t * (c[j + 1] - c[j]); };
   const metricAt = (k, ph) => { const c = curves && curves[k]; if (!c) return 0; const n = c.length - 1, f = Math.min(n, Math.max(0, ph * n)), i = Math.min(n - 1, Math.floor(f)), t = f - i; return (c[i] + t * (c[i + 1] - c[i])) * 2 - 1; };
   // An oscillator's wave at the current position, as drawn in its display: with its Warp, as the
   // engine plays it as an LFO shape. Worked out once per position and setting, then read from.
@@ -861,15 +875,15 @@
     if (!c || c.key !== key || c.pv !== previews) c = waveCache[k] = { key, pv: previews, wave: warpedWave(k, o, pos) };
     return Math.max(-1, Math.min(1, readCycle(c.wave, ph)));
   }
-  const lfoAt = (shape, ph, sh) => metricK(shape) ? metricAt(metricK(shape), ph) : waveK(shape) >= 0 ? waveAt(waveK(shape), ph) : shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
+  const lfoAt = (shape, ph, sh, i) => sectionK(shape) ? picAt(i, ph) : metricK(shape) ? metricAt(metricK(shape), ph) : waveK(shape) >= 0 ? waveAt(waveK(shape), ph) : shape === "tri" ? 1 - 4 * Math.abs(ph - 0.5) : shape === "saw" ? 2 * ph - 1 : shape === "square" ? (ph < 0.5 ? 1 : -1)
     : shape === "sh" ? (sh ?? SH_STEPS[Math.min(7, Math.floor(ph * 8))]) : Math.sin(2 * Math.PI * ph);
   const LX = (ph) => 4 + ph * 112, LY = (v) => 22 - v * 17;
-  function lfoShape(shape) {
+  function lfoShape(shape, i) {
     let d = "";
     const n = shape === "square" || shape === "sh" ? 0 : waveK(shape) >= 0 || metricK(shape) ? 128 : 64;
     if (shape === "square") d = `M4 ${LY(1)}L${LX(0.5)} ${LY(1)}L${LX(0.5)} ${LY(-1)}L${LX(1)} ${LY(-1)}`;
     else if (shape === "sh") SH_STEPS.forEach((v, i) => { d += `${i ? "L" : "M"}${LX(i / 8).toFixed(1)} ${LY(v).toFixed(1)}L${LX((i + 1) / 8).toFixed(1)} ${LY(v).toFixed(1)}`; });
-    else for (let i = 0; i <= n; i++) { const ph = i / n; d += `${i ? "L" : "M"}${LX(ph).toFixed(1)} ${LY(lfoAt(shape, ph)).toFixed(1)}`; }
+    else for (let j = 0; j <= n; j++) { const ph = j / n; d += `${j ? "L" : "M"}${LX(ph).toFixed(1)} ${LY(lfoAt(shape, ph, undefined, i)).toFixed(1)}`; }
     return `<line class="viz-mid" x1="4" y1="22" x2="116" y2="22"/><path class="viz-line" d="${d}"/>`;
   }
   let modQueued = false;
@@ -887,7 +901,7 @@
       dot.setAttribute("visibility", st ? "visible" : "hidden");
       if (!st) return;
       dot.setAttribute("cx", LX(st[0]).toFixed(1));
-      dot.setAttribute("cy", LY(lfoAt(v.L.shape, st[0], v.L.shape === "sh" ? st[1] : undefined)).toFixed(1));
+      dot.setAttribute("cy", LY(lfoAt(v.L.shape, st[0], v.L.shape === "sh" ? st[1] : undefined, i)).toFixed(1));
     });
   }
 
@@ -1234,7 +1248,7 @@
     R.lfo = R.lfo.map(() => {
       if (!chance(0.5)) return { shape: "sine", rate: 1, dest: "none", amt: 0, sync: false, div: "1/4", retrig: false };
       const dest = pick(["pos", "pos", "cutoff", "pitch", "pan", "vol"]);
-      const metrics = Object.keys(METRICS).filter((k) => curves && curves[k]).map((k) => "m:" + k);
+      const metrics = Object.keys(METRICS).filter((k) => curves && curves[k]).flatMap((k) => ["m:" + k, "s:" + k, "d:" + k]);
       const shape = pick(["sine", "tri", "saw", "sh", "w0", "w1", "w2", "w3", "w4", "w5", ...metrics]);
       const amt = dest === "pitch" ? rnd(0.002, 0.008) : dest === "pos" ? rnd(0.05, 0.4) : dest === "cutoff" ? rnd(0.03, 0.2) : rnd(0.05, 0.4);
       const sync = dest !== "pitch" && chance(0.35);

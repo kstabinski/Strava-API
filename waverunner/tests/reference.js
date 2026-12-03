@@ -198,6 +198,21 @@ custom("two mod envelopes: a pitch drop and a resonance sweep", "marine-corps", 
   [...phrase, { block: 200, type: "params", patch: { env3: { a: 0.3, d: 0.5, s: 0.4, r: 0.6, dest: "res", amt: 0.6 } } }]);
 custom("distortion, then the other effects", "philly", {
   fx: { dist: { on: true, drive: 0.8, tone: 0.45, mix: 0.85 }, chorus: { on: true, mix: 0.4 }, reverb: { on: true, mix: 0.3 } } }, phrase);
+custom("section metrics as LFOs while Position moves (heart rate, speed, power, grade)", "eugene", {
+  lfo: [{ shape: "s:hr", rate: 2.3, dest: "cutoff", amt: 0.5 }, { shape: "s:pace", rate: 1.7, dest: "pitch", amt: 0.02, retrig: true },
+    { shape: "s:pwr", rate: 3, dest: "pan", amt: 0.8 }, { shape: "tri", rate: 0.9, dest: "pos", amt: 0.3 }], grain: 0.04 },
+  [...phrase, { block: 200, type: "params", patch: { lfo: [{ shape: "s:grade" }, {}, {}, {}], grain: 0.2 } }, { block: 200, type: "tables", grain: 0.2 }]);
+custom("Surge as LFOs, and section metrics driving Position (the loop)", "hiei", {
+  lfo: [{ shape: "d:hr", rate: 2, dest: "cutoff", amt: 0.6 }, { shape: "d:grade", rate: 1.1, dest: "vol", amt: 0.5, retrig: true },
+    { shape: "s:hr", rate: 0.7, dest: "pos", amt: 0.25 }, { shape: "d:pace", rate: 2.5, dest: "res", amt: 0.4 }] }, phrase);
+custom("Mirror on whole-activity shapes (free and key-synced), and off", "cherry-blossom", {
+  lfo: [{ shape: "m:hr", rate: 3, dest: "cutoff", amt: 0.5, mirror: true }, { shape: "w4", rate: 2.2, dest: "pitch", amt: 0.03, retrig: true, mirror: true },
+    { shape: "m:pace", rate: 2.7, dest: "pan", amt: 0.6, mirror: false }, { shape: "w5", rate: 1.3, dest: "vol", amt: 0.4, mirror: true }],
+  osc: [{ on: true }, {}, {}, { on: true, level: 0.4 }, {}, {}] }, phrase);
+custom("Pack: unison copies and chord notes along the route, Position moving", "marine-corps", {
+  pack: 0.7, osc: [{ uni: 5, detune: 0.2 }, { uni: 7, detune: 0.15, spread: 0.9 }, { on: true, uni: 3 }, {}, {}, {}],
+  lfo: [{ shape: "tri", rate: 0.8, dest: "pos", amt: 0.2 }, {}, {}, {}] },
+  [...phrase, { block: 220, type: "params", patch: { pack: 0.25 } }]);
 custom("unsynced delay, chorus and reverb", "eugene", {
   fx: { chorus: { on: true, rate: 1.3, depth: 0.9, mix: 0.7 }, delay: { on: true, sync: false, time: 0.21, fb: 0.6, pingpong: false, mix: 0.4 }, reverb: { on: true, size: 0.9, damp: 0.7, mix: 0.5 } } },
   phrase, 700);

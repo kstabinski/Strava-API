@@ -29,7 +29,9 @@ const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", 
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
 const juce::StringArray kShapes{"Sine", "Triangle", "Saw", "Square", "Random", "Wander", "Heading", "Hills",
-                                "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Speed", "Power", "Grade"};
+                                "Longitude", "Elevation", "Latitude", "Heart rate", "Cadence", "Speed", "Power", "Grade",
+                                "Section heart rate", "Section cadence", "Section speed", "Section power", "Section grade",
+                                "Heart rate surge", "Cadence surge", "Speed surge", "Power surge", "Grade surge"};
 juce::StringArray divs() { juce::StringArray a; for (int i = 0; i < kNumDivs; ++i) a.add(divName(i)); return a; }
 // An LFO's: the same, then "Activity" (one cycle over the activity's moving time)
 juce::StringArray lfoDivs() { auto a = divs(); a.add(divName(kDivActivity)); return a; }
@@ -248,6 +250,14 @@ ParamTable::ParamTable() {
         [](float v) { return v < 0.001f ? juce::String(v * 1000, 2) + " ms" : v < 0.01f ? juce::String(v * 1000, 1) + " ms" : juce::String(juce::roundToInt(v * 1000)) + " ms"; });
     num("compRelease", "Compressor release", 0.02f, 1, Curve::Log, FIELD(fx.comp.release), sec);
     num("compMix", "Compressor mix", 0, 1, Curve::Linear, FIELD(fx.comp.mix), pct);
+
+    // Added in 1.1, after everything else, so the earlier parameters keep their places.
+    // (Each in a group of its own: group ids must not repeat.)
+    group = "Pack";
+    num("pack", "Pack", 0, 1, Curve::Linear, FIELD(pack), pct);
+    group = "LFO mirror";
+    for (size_t i = 0; i < 4; ++i)
+        toggle("lfo" + juce::String(int(i) + 1) + "Mirror", "LFO " + juce::String(int(i) + 1) + " mirror", BFIELD(lfo[i].mirror));
 
     for (const auto& d : defs_) ranges_.push_back(rangeOf(d));
 }
