@@ -4,9 +4,9 @@
  "name": "Flower Boy",
  "author": "Kev's Kitchen",
  "category": "Bass",
- "notes": "A warm, gliding legato bass-lead that slowly sweeps along Delco 2026. Drift moves it around the stereo field.",
+ "notes": "A warm, gliding legato bass-lead that slowly sweeps along the Eugene Marathon. Drift moves it around the stereo field.",
  "activity": {
-  "id": "delco-2026"
+  "id": "eugene"
  },
  "macros": {
   "map": [
@@ -54,7 +54,7 @@
  "patch": {
   "pos": 0.36,
   "grain": 0.054,
-  "master": 0.6,
+  "master": 0.551,
   "analog": 0.45,
   "glide": 0.07,
   "bpm": 120,

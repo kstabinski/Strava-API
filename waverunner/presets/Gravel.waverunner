@@ -1,12 +1,12 @@
 {
  "format": "waverunner-preset",
  "version": 1,
- "name": "Hill Repeats",
+ "name": "Gravel",
  "author": "Kev's Kitchen",
  "category": "Bass",
- "notes": "A driven mono bass. The grade bends its pitch a hair and the Hills wave works the filter. Push drives it harder.",
+ "notes": "A driven mono bass from Mount Hiei. The grade bends its pitch a hair and the Hills wave works the filter. Push drives it harder.",
  "activity": {
-  "id": "delco-2025"
+  "id": "hiei"
  },
  "macros": {
   "map": [
@@ -45,7 +45,7 @@
  "patch": {
   "pos": 0.3,
   "grain": 0.05,
-  "master": 0.558,
+  "master": 0.543,
   "analog": 0.2,
   "glide": 0.04,
   "bpm": 120,

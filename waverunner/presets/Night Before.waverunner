@@ -4,9 +4,9 @@
  "name": "Night Before",
  "author": "Kev's Kitchen",
  "category": "Textures",
- "notes": "A slow, worn drone from long stretches of Delco 2025 through a comb filter. Latitude plays out and back on Position; heart rate over the section moves the comb.",
+ "notes": "A slow, worn drone from long stretches of the Mount Hiei hike, through a comb filter. Latitude plays out and back on Position; heart rate over the section moves the comb.",
  "activity": {
-  "id": "delco-2025"
+  "id": "hiei"
  },
  "macros": {
   "map": [
@@ -50,7 +50,7 @@
  "patch": {
   "pos": 0.5,
   "grain": 0.25,
-  "master": 0.378,
+  "master": 0.339,
   "analog": 0.6,
   "glide": 0,
   "bpm": 120,

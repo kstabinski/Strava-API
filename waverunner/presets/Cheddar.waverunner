@@ -4,9 +4,9 @@
  "name": "Cheddar",
  "author": "Kev's Kitchen",
  "category": "Leads",
- "notes": "A gritty, simple lead from the start of Delco 2025. Power nudges the filter; Bite opens it.",
+ "notes": "A gritty, simple lead from the start of the Marine Corps Marathon. Power nudges the filter; Bite opens it.",
  "activity": {
-  "id": "delco-2025"
+  "id": "marine-corps"
  },
  "macros": {
   "map": [
@@ -58,7 +58,7 @@
  "patch": {
   "pos": 0.02,
   "grain": 0.12,
-  "master": 0.51,
+  "master": 0.512,
   "analog": 0.15,
   "glide": 0,
   "bpm": 120,

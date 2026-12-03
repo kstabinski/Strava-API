@@ -1,35 +1,39 @@
 {
  "format": "waverunner-preset",
  "version": 1,
- "name": "Aid Station",
+ "name": "Overcast",
  "author": "Kev's Kitchen",
- "category": "Stabs and plucks",
- "notes": "A wooden, mallet-like pluck: Hills frequency-modulates Wander. The Heading wave pans each note; Ring brings the modulation forward.",
+ "category": "Pads",
+ "notes": "A slow pad from the ride through Tuscany. Speed opens the filter, so faster stretches brighten it; heart rate breathes in the level.",
  "activity": {
-  "id": "cherry-blossom"
+  "id": "pisa-florence"
  },
  "macros": {
   "map": [
    [
     {
-     "id": "osc1WarpAmt",
-     "amt": 0.25
-    }
-   ],
-   [
-    {
-     "id": "env1D",
-     "amt": 0.25
+     "id": "osc2Width",
+     "amt": 0.3
     },
     {
-     "id": "env1R",
+     "id": "chorusMix",
      "amt": 0.2
     }
    ],
    [
     {
-     "id": "reverbMix",
+     "id": "cutoff",
      "amt": 0.25
+    }
+   ],
+   [
+    {
+     "id": "reverbMix",
+     "amt": 0.3
+    },
+    {
+     "id": "reverbSize",
+     "amt": 0.15
     }
    ],
    []
@@ -41,23 +45,23 @@
    0
   ],
   "names": [
-   "Ring",
-   "Hold",
+   "Spread",
+   "Open",
    "Space",
    ""
   ]
  },
  "patch": {
-  "pos": 0.62,
-  "grain": 0.035,
-  "master": 1.0,
-  "analog": 0.25,
+  "pos": 0.4,
+  "grain": 0.07,
+  "master": 0.628,
+  "analog": 0.3,
   "glide": 0,
   "bpm": 120,
   "voices": "8",
   "vel": {
-   "amp": 0.85,
-   "cut": 0.5
+   "amp": 0.5,
+   "cut": 0.2
   },
   "sub": {
    "level": 0,
@@ -77,9 +81,9 @@
    },
    "chorus": {
     "on": true,
-    "rate": 0.4,
-    "depth": 0.3,
-    "mix": 0.12,
+    "rate": 0.35,
+    "depth": 0.4,
+    "mix": 0.3,
     "voices": 2
    },
    "delay": {
@@ -87,32 +91,32 @@
     "sync": true,
     "div": "1/4",
     "time": 0.35,
-    "fb": 0.25,
-    "mix": 0.1,
+    "fb": 0.3,
+    "mix": 0.12,
     "pingpong": true
    },
    "reverb": {
     "on": true,
-    "size": 0.6,
-    "damp": 0.4,
-    "mix": 0.1,
-    "pre": 0
+    "size": 0.75,
+    "damp": 0.45,
+    "mix": 0.25,
+    "pre": 0.03
    },
    "eq": {
-    "on": false,
-    "low": 0,
+    "on": true,
+    "low": -3,
     "mid": 0,
     "high": 0,
-    "lowFreq": 120,
+    "lowFreq": 180,
     "midFreq": 1000,
     "highFreq": 6000,
     "midQ": 0.7
    },
    "phaser": {
-    "on": true,
-    "rate": 0.12,
-    "color": 0.6,
-    "mix": 0.35,
+    "on": false,
+    "rate": 0.3,
+    "color": 0.5,
+    "mix": 1,
     "sync": false,
     "div": "1/4",
     "stages": 6
@@ -148,7 +152,7 @@
     "mix": 1
    },
    "slots": [
-    "phaser",
+    "eq",
     "chorus",
     "delay",
     "reverb"
@@ -156,8 +160,8 @@
   },
   "osc": [
    {
-    "on": true,
-    "level": 1.0,
+    "on": false,
+    "level": 0.5,
     "pan": 0,
     "oct": 0,
     "semi": 0,
@@ -165,9 +169,37 @@
     "uni": 1,
     "detune": 0.2,
     "spread": 0.5,
-    "warp": "fm",
-    "warpAmt": 0.18,
-    "warpSrc": 3
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": true,
+    "level": 0.3,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 5,
+    "detune": 0.2,
+    "spread": 0.9,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
    },
    {
     "on": false,
@@ -185,81 +217,53 @@
    },
    {
     "on": true,
-    "level": 0.26,
+    "level": 0.25,
     "pan": 0,
     "oct": 1,
     "semi": 0,
     "fine": 0,
     "uni": 1,
-    "detune": 0.2,
+    "detune": 0.1,
     "spread": 0.5,
     "warp": "off",
     "warpAmt": 0,
     "warpSrc": 1
    },
    {
-    "on": false,
+    "on": true,
     "level": 0.5,
     "pan": 0,
     "oct": 0,
     "semi": 0,
     "fine": 0,
     "uni": 1,
-    "detune": 0.2,
-    "spread": 0.5,
-    "warp": "off",
-    "warpAmt": 0,
-    "warpSrc": 1
-   },
-   {
-    "on": false,
-    "level": 0.5,
-    "pan": 0,
-    "oct": 0,
-    "semi": 0,
-    "fine": 0,
-    "uni": 1,
-    "detune": 0.2,
-    "spread": 0.5,
-    "warp": "off",
-    "warpAmt": 0,
-    "warpSrc": 1
-   },
-   {
-    "on": false,
-    "level": 0.5,
-    "pan": 0,
-    "oct": 0,
-    "semi": 0,
-    "fine": 0,
-    "uni": 1,
-    "detune": 0.2,
-    "spread": 0.5,
+    "detune": 0.1,
+    "spread": 0.6,
     "warp": "off",
     "warpAmt": 0,
     "warpSrc": 1
    }
   ],
   "filter": {
-   "type": "lp12",
-   "cutoff": 3200,
-   "res": 0.1,
-   "drive": 0,
-   "keytrack": 0.6
+   "type": "lp24",
+   "cutoff": 1400,
+   "res": 0.2,
+   "drive": 0.1,
+   "keytrack": 0.3
   },
   "env1": {
-   "a": 0.001,
-   "d": 0.45,
-   "s": 0.0,
-   "r": 0.4
+   "a": 0.8,
+   "d": 2.0,
+   "s": 0.8,
+   "r": 2.5
   },
   "env2": {
    "a": 0.001,
-   "d": 0.15,
-   "s": 0.0,
-   "r": 0.2,
-   "dest": "cutoff",
-   "amt": 0.3
+   "d": 0.3,
+   "s": 0,
+   "r": 0.3,
+   "dest": "none",
+   "amt": 0
   },
   "env3": {
    "a": 0.001,
@@ -271,46 +275,41 @@
   },
   "lfo": [
    {
-    "shape": "w1",
-    "rate": 0.08,
-    "dest": "pan",
-    "amt": 0.2,
+    "shape": "m:pace",
+    "rate": 0.02,
+    "dest": "cutoff",
+    "amt": 0.08,
     "sync": false,
     "div": "1/4",
-    "retrig": false,
-    "mirror": false
+    "retrig": false
    },
    {
-    "shape": "m:pwr",
+    "shape": "m:hr",
     "rate": 0.03,
-    "dest": "cutoff",
+    "dest": "vol",
+    "amt": 0.05,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false
+   },
+   {
+    "shape": "w1",
+    "rate": 0.025,
+    "dest": "pos",
     "amt": 0.03,
     "sync": false,
     "div": "1/4",
-    "retrig": false,
-    "mirror": false
+    "retrig": false
    },
    {
-    "shape": "s:cad",
+    "shape": "w0",
     "rate": 0.05,
-    "dest": "pitch",
-    "amt": 0.003,
+    "dest": "m1",
+    "amt": 0.35,
     "sync": false,
     "div": "1/4",
-    "retrig": false,
-    "mirror": false
-   },
-   {
-    "shape": "m:grade",
-    "rate": 0.02,
-    "dest": "pos",
-    "amt": 0.003,
-    "sync": false,
-    "div": "1/4",
-    "retrig": false,
-    "mirror": false
+    "retrig": false
    }
-  ],
-  "pack": 0.2
+  ]
  }
 }

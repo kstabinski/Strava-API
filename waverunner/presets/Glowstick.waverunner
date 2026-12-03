@@ -1,10 +1,10 @@
 {
  "format": "waverunner-preset",
  "version": 1,
- "name": "Taper",
+ "name": "Glowstick",
  "author": "Kev's Kitchen",
- "category": "Keys",
- "notes": "Soft electric keys with a bell on top. Heart rate over the section breathes in the level; power nudges the brightness. Stagger loosens the chords.",
+ "category": "Stabs and plucks",
+ "notes": "Short, pumping chord stabs from Delco 2026. Heart rate over the section moves the filter, and an out-and-back speed curve rocks Position.",
  "activity": {
   "id": "delco-2026"
  },
@@ -12,18 +12,22 @@
   "map": [
    [
     {
-     "id": "osc3WarpAmt",
+     "id": "cutoff",
      "amt": 0.25
+    },
+    {
+     "id": "res",
+     "amt": 0.05
     }
    ],
    [
     {
-     "id": "env1D",
-     "amt": 0.25
+     "id": "distMix",
+     "amt": 0.3
     },
     {
-     "id": "env1S",
-     "amt": 0.2
+     "id": "drive",
+     "amt": 0.15
     }
    ],
    [
@@ -41,23 +45,23 @@
    0
   ],
   "names": [
-   "Tine",
-   "Hold",
+   "Open",
+   "Grit",
    "Space",
    ""
   ]
  },
  "patch": {
-  "pos": 0.7,
-  "grain": 0.04,
-  "master": 0.678,
-  "analog": 0.35,
+  "pos": 0.48,
+  "grain": 0.06,
+  "master": 0.792,
+  "analog": 0.4,
   "glide": 0,
   "bpm": 120,
   "voices": "8",
   "vel": {
-   "amp": 0.8,
-   "cut": 0.4
+   "amp": 0.7,
+   "cut": 0.45
   },
   "sub": {
    "level": 0,
@@ -69,43 +73,43 @@
   },
   "fx": {
    "dist": {
-    "on": false,
-    "drive": 0.5,
-    "tone": 0.6,
-    "mix": 1,
+    "on": true,
+    "drive": 0.4,
+    "tone": 0.5,
+    "mix": 0.25,
     "type": "soft"
    },
    "chorus": {
-    "on": true,
-    "rate": 0.55,
-    "depth": 0.4,
-    "mix": 0.22,
+    "on": false,
+    "rate": 0.5,
+    "depth": 0.5,
+    "mix": 0.5,
     "voices": 2
    },
    "delay": {
-    "on": true,
+    "on": false,
     "sync": true,
-    "div": "1/4D",
+    "div": "1/8D",
     "time": 0.35,
-    "fb": 0.25,
-    "mix": 0.1,
+    "fb": 0.35,
+    "mix": 0.2,
     "pingpong": true
    },
    "reverb": {
     "on": true,
-    "size": 0.6,
-    "damp": 0.45,
-    "mix": 0.1,
+    "size": 0.5,
+    "damp": 0.5,
+    "mix": 0.07,
     "pre": 0
    },
    "eq": {
-    "on": false,
-    "low": 0,
+    "on": true,
+    "low": -4,
     "mid": 0,
-    "high": 0,
-    "lowFreq": 120,
+    "high": -1.5,
+    "lowFreq": 200,
     "midFreq": 1000,
-    "highFreq": 6000,
+    "highFreq": 7000,
     "midQ": 0.7
    },
    "phaser": {
@@ -132,25 +136,25 @@
     "mix": 1
    },
    "tape": {
-    "on": true,
-    "wow": 0.2,
-    "drive": 0.2,
-    "tone": 0.55,
+    "on": false,
+    "wow": 0.3,
+    "drive": 0.3,
+    "tone": 0.6,
     "mix": 1
    },
    "comp": {
-    "on": false,
-    "amount": 0.5,
-    "attack": 0.01,
-    "release": 0.15,
+    "on": true,
+    "amount": 0.45,
+    "attack": 0.005,
+    "release": 0.12,
     "ratio": 4,
     "auto": true,
-    "mix": 1
+    "mix": 0.85
    },
    "slots": [
-    "tape",
-    "chorus",
-    "delay",
+    "dist",
+    "comp",
+    "eq",
     "reverb"
    ]
   },
@@ -170,6 +174,48 @@
     "warpSrc": 1
    },
    {
+    "on": true,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 3,
+    "detune": 0.14,
+    "spread": 0.7,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
+    "on": false,
+    "level": 0.5,
+    "pan": 0,
+    "oct": 0,
+    "semi": 0,
+    "fine": 0,
+    "uni": 1,
+    "detune": 0.2,
+    "spread": 0.5,
+    "warp": "off",
+    "warpAmt": 0,
+    "warpSrc": 1
+   },
+   {
     "on": false,
     "level": 0.5,
     "pan": 0,
@@ -185,81 +231,39 @@
    },
    {
     "on": true,
-    "level": 0.7,
+    "level": 0.6,
     "pan": 0,
     "oct": 0,
-    "semi": 0,
-    "fine": 0,
-    "uni": 1,
-    "detune": 0.2,
-    "spread": 0.5,
-    "warp": "fm",
-    "warpAmt": 0.12,
-    "warpSrc": 0
-   },
-   {
-    "on": false,
-    "level": 0.5,
-    "pan": 0,
-    "oct": 0,
-    "semi": 0,
-    "fine": 0,
-    "uni": 1,
-    "detune": 0.2,
-    "spread": 0.5,
-    "warp": "off",
-    "warpAmt": 0,
-    "warpSrc": 1
-   },
-   {
-    "on": true,
-    "level": 0.22,
-    "pan": 0,
-    "oct": 1,
     "semi": 0,
     "fine": 0,
     "uni": 1,
     "detune": 0.1,
-    "spread": 0.5,
-    "warp": "off",
-    "warpAmt": 0,
-    "warpSrc": 1
-   },
-   {
-    "on": false,
-    "level": 0.5,
-    "pan": 0,
-    "oct": 0,
-    "semi": 0,
-    "fine": 0,
-    "uni": 1,
-    "detune": 0.2,
-    "spread": 0.5,
+    "spread": 0.4,
     "warp": "off",
     "warpAmt": 0,
     "warpSrc": 1
    }
   ],
   "filter": {
-   "type": "lp12",
-   "cutoff": 2600,
-   "res": 0.08,
-   "drive": 0.05,
-   "keytrack": 0.5
+   "type": "ladder",
+   "cutoff": 1300,
+   "res": 0.22,
+   "drive": 0.2,
+   "keytrack": 0.4
   },
   "env1": {
    "a": 0.003,
-   "d": 1.4,
-   "s": 0.25,
-   "r": 0.9
+   "d": 0.32,
+   "s": 0.0,
+   "r": 0.18
   },
   "env2": {
    "a": 0.001,
-   "d": 0.5,
-   "s": 0.1,
-   "r": 0.4,
+   "d": 0.2,
+   "s": 0.0,
+   "r": 0.15,
    "dest": "cutoff",
-   "amt": 0.2
+   "amt": 0.32
   },
   "env3": {
    "a": 0.001,
@@ -273,7 +277,7 @@
    {
     "shape": "s:hr",
     "rate": 0.03,
-    "dest": "vol",
+    "dest": "cutoff",
     "amt": 0.05,
     "sync": false,
     "div": "1/4",
@@ -281,10 +285,20 @@
     "mirror": false
    },
    {
-    "shape": "m:pwr",
-    "rate": 0.03,
-    "dest": "cutoff",
-    "amt": 0.025,
+    "shape": "m:pace",
+    "rate": 0.05,
+    "dest": "pos",
+    "amt": 0.01,
+    "sync": false,
+    "div": "1/4",
+    "retrig": false,
+    "mirror": true
+   },
+   {
+    "shape": "w1",
+    "rate": 0.09,
+    "dest": "pan",
+    "amt": 0.12,
     "sync": false,
     "div": "1/4",
     "retrig": false,
@@ -292,25 +306,15 @@
    },
    {
     "shape": "m:grade",
-    "rate": 0.02,
+    "rate": 0.025,
     "dest": "pitch",
     "amt": 0.003,
     "sync": false,
     "div": "1/4",
     "retrig": false,
     "mirror": false
-   },
-   {
-    "shape": "w0",
-    "rate": 0.05,
-    "dest": "m1",
-    "amt": 0.3,
-    "sync": false,
-    "div": "1/4",
-    "retrig": false,
-    "mirror": false
    }
   ],
-  "pack": 0.25
+  "pack": 0.45
  }
 }

@@ -1,12 +1,12 @@
 {
  "format": "waverunner-preset",
  "version": 1,
- "name": "Mile Marker",
+ "name": "Felt Tip",
  "author": "Kev's Kitchen",
  "category": "Keys",
- "notes": "Plucked, slightly detuned keys. Power nudges the brightness; Hills pans each phrase a little differently.",
+ "notes": "Plucked, slightly detuned keys from the Lake Twenty-Two hike. Power nudges the brightness; Hills pans each phrase a little differently.",
  "activity": {
-  "id": "delco-2025"
+  "id": "lake-twenty-two"
  },
  "macros": {
   "map": [
@@ -50,7 +50,7 @@
  "patch": {
   "pos": 0.6,
   "grain": 0.04,
-  "master": 0.659,
+  "master": 0.858,
   "analog": 0.3,
   "glide": 0,
   "bpm": 120,

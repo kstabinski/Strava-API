@@ -4,9 +4,9 @@
  "name": "Wayfarer",
  "author": "Kev's Kitchen",
  "category": "Pads",
- "notes": "Vowels that follow the hills of Delco 2026, panning as the route wanders.",
+ "notes": "Vowels that follow the climb to Lake Serene, panning as the route wanders.",
  "activity": {
-  "id": "delco-2026"
+  "id": "lake-serene"
  },
  "macros": {
   "map": [
@@ -49,7 +49,7 @@
  "patch": {
   "pos": 0.35,
   "grain": 0.05,
-  "master": 0.81,
+  "master": 0.442,
   "analog": 0.55,
   "glide": 0,
   "bpm": 120,

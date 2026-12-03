@@ -4,9 +4,9 @@
  "name": "Brass Tacks",
  "author": "Kev's Kitchen",
  "category": "Keys",
- "notes": "Warm, slightly ragged brass. Heart rate breathes in the level; Dark mutes it, Length holds it.",
+ "notes": "Warm, slightly ragged brass from the Philadelphia Marathon. Heart rate breathes in the level; Dark mutes it, Length holds it.",
  "activity": {
-  "id": "delco-2025"
+  "id": "philly"
  },
  "macros": {
   "map": [
@@ -62,7 +62,7 @@
  "patch": {
   "pos": 0.05,
   "grain": 0.06,
-  "master": 0.841,
+  "master": 0.816,
   "analog": 0.9,
   "glide": 0,
   "bpm": 120,

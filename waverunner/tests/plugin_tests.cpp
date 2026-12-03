@@ -180,9 +180,10 @@ int main() {
 
     std::printf("Processor vs engine, and sample-accurate MIDI\n");
     {
-        // Analog, a wave LFO on Position and a long Grain; FM; legato with a ladder; a comb filter and
-        // Out & Back; noise, the formant filter and Stagger; Stagger with section metrics.
-        for (const char* preset : {"Init", "Tailwind", "Taper", "Flower Boy", "Night Before", "Rain Delay", "Bib Number"}) {
+        // Analog, a wave LFO and Out & Back on Position, a long Grain and a comb filter; FM; legato with a
+        // notch; noise, the formant filter and Stagger; Stagger with section metrics. (Not a preset with an
+        // LFO on a macro: the engine alone below doesn't apply macros as they move.)
+        for (const char* preset : {"Init", "Night Before", "Woodgrain", "IGOR", "Rain Delay", "Glowstick"}) {
             // Patch first, then prepareToPlay (which waits for the tables), then play straight away,
             // so the processor's engine starts from the same state as the one below.
             auto p = std::make_unique<WaverunnerProcessor>();
@@ -340,7 +341,7 @@ int main() {
     std::printf("Presets set the macros\n");
     {
         auto a = makeProcessor();
-        applyPreset(*a, "Taper");   // Tine, Hold, Space
+        applyPreset(*a, "Velvet Room");   // Tine, Hold, Space
         CHECK(a->macros().names()[0] == "Tine" && a->macros().names()[2] == "Space" && a->macros().amount(0, "osc3WarpAmt") > 0.01f && a->macros().amount(1, "env1D") > 0.05f,
               "a factory preset names its macros and assigns them");
         applyPreset(*a, "Init");   // none
@@ -490,8 +491,8 @@ int main() {
         CHECK(q->macros().amount(0, "cutoff") == 0.25f && q->macros().amount(1, "cutoff") == -0.25f && q->macros().amount(0, "reverbMix") == 0.5f,
               "assignments reopen with the project");
         CHECK(std::abs(q->state().getParameter("macro2")->getValue() - 1.0f) < 1e-6f, "and so do the macros' values");
-        applyPreset(*q, "Tuscan Flute");   // its own macros (Breath, Vibrato, Tone, Space)
-        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Breath" && q->macros().amount(0, "noise") > 0,
+        applyPreset(*q, "Velvet Room");   // its own macros (Tine, Hold, Space)
+        CHECK(juce::exactlyEqual(q->macros().amount(0, "cutoff"), 0.0f) && q->macros().names()[0] == "Tine" && q->macros().amount(0, "osc3WarpAmt") > 0,
               "loading a factory preset replaces the assignments with its own");
         Json old = Json::parse(saved.toString().toStdString());
         old.set("macros", Json());

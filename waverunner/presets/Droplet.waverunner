@@ -1,12 +1,12 @@
 {
  "format": "waverunner-preset",
  "version": 1,
- "name": "Water Stop",
+ "name": "Droplet",
  "author": "Kev's Kitchen",
  "category": "Stabs and plucks",
- "notes": "A soft pluck. Pace over the section at Position opens the filter as you play up the keys; Stagger has each note of a chord read the route a little apart.",
+ "notes": "A soft pluck. Speed over the section at Position opens the filter; Stagger has each note of a chord read the route a little apart.",
  "activity": {
-  "id": "delco-2025"
+  "id": "eugene"
  },
  "macros": {
   "map": [
