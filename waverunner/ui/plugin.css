@@ -54,22 +54,31 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 .syn-title-row select:focus-visible, .syn-title-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .activity-tools { display: flex; align-items: center; flex: 0 1 auto; min-width: 0; padding-left: 12px; border-left: 1px solid var(--line); }
 .activity-tools select {
-  min-width: 0; max-width: 100%; padding: 3px 24px 3px 4px; font-size: 15px; font-weight: 600; color: var(--ink);
-  background-color: transparent; border-color: transparent; background-position: right 6px center;
+  min-width: 0; max-width: 100%; padding: 3px 4px; font-size: 15px; font-weight: 600; color: var(--ink);
+  background-color: transparent; border-color: transparent;
 }
-.activity-tools select:hover { background-color: var(--panel); border-color: var(--line); }
 .syn-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; min-width: 0; flex: 0 1 auto; flex-wrap: nowrap; }
 .syn-actions > .label { display: none; }   /* the menu itself says "Choose…" */
 .syn-title-row .syn-actions button { padding: 4px 11px; font-size: 13px; }
 .patch-group { display: flex; align-items: stretch; min-width: 0; }
-.patch-group > select { flex: 0 1 auto; min-width: 6.5rem; max-width: 10rem; margin-left: -1px; border-radius: 0; }
 .patch-group > button { margin-left: -1px; border-radius: 0; }
-.patch-group > :first-child { margin-left: 0; border-radius: 2px 0 0 2px; }
+.patch-group > :first-child { border-radius: 2px 0 0 2px; }
 .patch-group > :last-child { border-radius: 0 2px 2px 0; }
-/* The previous and next preset arrows, either side of the menu. */
-.patch-group > .preset-step { display: grid; place-items: center; width: 22px; padding: 0; color: var(--ink-soft); }
-.patch-group > .preset-step:hover { color: var(--ink); }
-.patch-group > .preset-step svg { width: 10px; height: 10px; }
+/* A picker: ‹ name ›, one control with no dividers. The name is the menu (click it for the list);
+   the arrows step through it. */
+.picker { display: flex; align-items: stretch; min-width: 0; border: 1px solid var(--line); background: var(--panel); }
+.picker:hover { background: var(--sunk); }
+.picker:focus-within { border-color: color-mix(in srgb, var(--accent) 60%, var(--line)); }
+.syn-title-row .picker > select { flex: 0 1 auto; min-width: 0; border: 0; border-radius: 0; background: transparent; padding-left: 2px; padding-right: 2px; text-align: center; text-align-last: center; text-overflow: ellipsis; }
+.syn-title-row .picker > select:hover { background: transparent; }
+.picker > .step { display: grid; place-items: center; flex: none; width: 20px; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--ink-soft); }
+.picker > .step:hover { color: var(--ink); }
+.picker > .step svg { width: 10px; height: 10px; }
+#preset { border-radius: 2px 0 0 2px; }
+#preset > select { min-width: 6rem; max-width: 10rem; }
+/* The activity's picker keeps the activity's quiet look until it's pointed at. */
+#act-picker { border-color: transparent; background: transparent; border-radius: 2px; }
+#act-picker:hover, #act-picker:focus-within { border-color: var(--line); background: var(--panel); }
 .patch-group > select:focus-visible, .patch-group button:focus-visible { position: relative; z-index: 1; }
 .syn-actions[hidden] { display: none; }
 #syn-del { font-family: inherit; font-size: 13px; color: var(--ink-soft); }

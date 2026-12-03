@@ -410,6 +410,38 @@ int main() {
         b->getStateInformation(again);
         CHECK(again == saved, "saving the reopened project gave different data");
 
+        // The preset the menu showed reopens with the project.
+        a->setPresetShown("b:Tuscan Organ");
+        juce::MemoryBlock withPreset;
+        a->getStateInformation(withPreset);
+        auto c = makeProcessor();
+        c->setStateInformation(withPreset.getData(), int(withPreset.getSize()));
+        CHECK(c->presetShown() == "b:Tuscan Organ", "the preset menu's choice reopens with the project: %s", c->presetShown().toRawUTF8());
+
+        // Menus keep their choice when they gain choices: an LFO on Grade, Section heart rate.
+        setParam(*a, "lfo1Shape", float(int(Shape::Grade)));
+        setParam(*a, "lfo2Shape", float(int(Shape::SecHeartRate)));
+        juce::MemoryBlock v2;
+        a->getStateInformation(v2);
+        auto d2 = makeProcessor();
+        d2->setStateInformation(v2.getData(), int(v2.getSize()));
+        CHECK(paramsFrom(d2->state()).lfo[0].shape == Shape::Grade && paramsFrom(d2->state()).lfo[1].shape == Shape::SecHeartRate, "LFO shapes reopen as saved");
+        // A project saved by Waverunner 1.0 kept the host's 0..1, over a menu of 16 shapes.
+        Json v1 = Json::parse(v2.toString().toStdString());
+        v1.set("version", 1);
+        Json old = Json::object();
+        for (auto* q : a->getParameters())
+            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(q)) old.set(rp->paramID.toStdString(), double(rp->getValue()));
+        old.set("lfo1Shape", 15.0 / 15);   // Grade, the last of 1.0's 16
+        old.set("lfo2Shape", 11.0 / 15);   // Heart rate
+        v1.set("params", old);
+        const std::string v1Text = v1.dump();
+        auto e1 = makeProcessor();
+        e1->setStateInformation(v1Text.data(), int(v1Text.size()));
+        CHECK(paramsFrom(e1->state()).lfo[0].shape == Shape::Grade && paramsFrom(e1->state()).lfo[1].shape == Shape::HeartRate,
+              "a 1.0 project's LFO shapes reopen as they were (got %d, %d)", int(paramsFrom(e1->state()).lfo[0].shape), int(paramsFrom(e1->state()).lfo[1].shape));
+        CHECK(std::abs(paramsFrom(e1->state()).filter.cutoff - 777) < 0.5, "and its knobs as they were: cutoff %g", paramsFrom(e1->state()).filter.cutoff);
+
         // Garbage and other plugins' data leave the sound alone.
         const juce::String before = juce::String(paramsFrom(b->state()).toJson().dump());
         for (const char* junk : {"", "{", "{\"plugin\":\"Other\",\"patch\":{\"master\":0}}", "\x01\x02\x03"})
@@ -739,8 +771,8 @@ int main() {
         sent.clear();
         bridge.handle(msg({{"type", "ready"}}));
         CHECK(of("macroInfo").size() == 1 && of("macroInfo")[0]["targets"].hasProperty("cutoff") && !of("macroInfo")[0]["targets"].hasProperty("osc1Oct")
-              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 103 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt"),
-              "ready: the 103 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount among them");
+              && of("macroInfo")[0]["targets"].getDynamicObject()->getProperties().size() == 104 && of("macroInfo")[0]["targets"].hasProperty("osc1WarpAmt") && of("macroInfo")[0]["targets"].hasProperty("pack"),
+              "ready: the 104 knobs a macro can drive (as tests/ui/macro_targets.js lists them), Warp's amount and Pack among them");
         const int m3 = p->state().getParameter("macro3")->getParameterIndex();
         counter.changes.clear(); counter.begins.clear();
         bridge.handle(msg({{"type", "macro"}, {"i", 2}, {"value", 0.6}}));

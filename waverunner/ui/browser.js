@@ -20,7 +20,7 @@
   // ---- storage ----------------------------------------------------------------------------------
   const LS = (() => { try { localStorage.setItem("wr-probe", "1"); localStorage.removeItem("wr-probe"); return localStorage; } catch (e) { return null; } })();
   const KEY = { patch: "waverunner-app-patch", macros: "waverunner-app-macros", activity: "waverunner-app-activity",
-    presets: "waverunner-app-presets", activities: "waverunner-app-activities", store: "waverunner-app-store" };
+    presets: "waverunner-app-presets", activities: "waverunner-app-activities", store: "waverunner-app-store", presetShown: "waverunner-app-preset-shown" };
   const load = (k, fallback) => { try { const v = LS && LS.getItem(KEY[k]); return v == null ? fallback : JSON.parse(v) ?? fallback; } catch (e) { return fallback; } };
   const keep = (k, v) => { try { if (!LS) return false; LS.setItem(KEY[k], JSON.stringify(v)); return true; } catch (e) { return false; } };
   const later = {};   // writes that can wait a moment (the patch changes as a knob turns)
@@ -243,7 +243,9 @@
       presets[name] = presetFile(name, p);
       if (keepPresets()) emit({ type: "presetImported", name, preset: JSON.stringify(presets[name]) });
     } else if (t === "store") { store[m.key] = String(m.value); keep("store", store); }
+    else if (t === "presetShown") keep("presetShown", String(m.value || ""));   // the preset menu, shown again next visit
     else if (t === "ready") {
+      emit({ type: "presetShown", value: load("presetShown", "") });
       emit({ type: "about", version: window.WaverunnerVersion || "", format: "Web" });
       emit({ type: "patch", json: JSON.stringify(knobs) });
       listActivities();

@@ -223,6 +223,8 @@ void UiBridge::handle(const juce::var& m) {
         const auto f = storageFile();
         storeValue(m["key"].toString(), m["value"].toString());
         if (!f.existsAsFile()) say("Couldn't save to " + f.getFullPathName(), true);
+    } else if (type == "presetShown") {   // the preset menu changed: kept with the project
+        proc_.setPresetShown(m["value"].toString());
     } else if (type == "ready") {
         // The page has (re)loaded: give it everything.
         // For CI: proof that the window's page loaded and reached the plugin (a blank web view never says ready).
@@ -234,6 +236,7 @@ void UiBridge::handle(const juce::var& m) {
                       {"os", juce::SystemStats::getOperatingSystemName()}}));
         known_ = currentPatch(proc_.state());
         emit_(object({{"type", "patch"}, {"json", juce::String(known_)}}));
+        emit_(object({{"type", "presetShown"}, {"value", proc_.presetShown()}}));   // the menu as it was
         sendActivities();
         sendActivity();
         // What macros can drive: every continuous knob, with its range and curve (so the window

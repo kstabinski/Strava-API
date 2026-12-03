@@ -70,6 +70,10 @@ public:
     // The window's size, as a scale of the synth's own (1 = 1180 x 900; 0 = not chosen yet).
     double uiScale() const { return uiScale_; }
     void setUiScale(double s) { uiScale_ = s > 0 ? juce::jlimit(0.5, 2.0, s) : 0.0; }
+    // The preset the window's menu shows (its value, "b:Name" or "u:Name"; empty for none),
+    // kept with the project so the menu shows it again when the window or the project reopens.
+    juce::String presetShown() const { const juce::SpinLock::ScopedLockType l(presetLock_); return presetShown_; }
+    void setPresetShown(const juce::String& v) { const juce::SpinLock::ScopedLockType l(presetLock_); presetShown_ = v.substring(0, 200); }
 
     // The factory presets (presets/*.waverunner, built in), in menu order: preset files as JSON.
     const std::vector<Json>& factoryPresets() const { return factory_; }
@@ -119,6 +123,8 @@ private:
     ParamReader reader_;
     Macros macros_{state_};
     double uiScale_ = 0;
+    mutable juce::SpinLock presetLock_;
+    juce::String presetShown_;
     Params knobs_ = Params::init();   // the knobs as the host holds them, before the macros
     bool lfoDrivesMacros_ = false;
     std::array<std::atomic<float>, Macros::kCount> macroNow_{};   // the macros' values with their modulation (for the window)

@@ -77,7 +77,7 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(await page.$eval("#activity", (s) => { const o = s.options[s.options.length - 1]; return o.value === "load-gpx" && o.parentElement.label === "Your activities"; }), "loading a GPX is the activity menu's last choice (with none saved, and a built-in one playing)");
   check(!(await page.$("#gpx")), "no separate Load GPX button");
   const menuW = await page.$eval("#activity", (s) => s.getBoundingClientRect().width);
-  check(menuW > 60 && menuW < 140, "the activity menu is as wide as the activity it shows (" + Math.round(menuW) + " px)");
+  check(menuW > 40 && menuW < 140, "the activity menu is as wide as the activity it shows (" + Math.round(menuW) + " px)");
   const names = await page.$$eval("#activity optgroup:first-child option", (o) => o.map((x) => x.textContent + "=" + x.title));
   check(names.join("|") === "Blossom=Cherry Blossom 10 Miler|Brotherly=Philadelphia Marathon|Eugene=Eugene Marathon|Marine=Marine Corps Marathon", "activities go by their short names, the full name as a tooltip: " + names.join(", "));
   const row = await page.$eval(".syn-title-row", (r) => {
@@ -1171,6 +1171,26 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   await page.keyboard.press("ArrowDown");
   await page.waitForTimeout(50);
   check(await page.evaluate(() => document.activeElement === document.getElementById("syn-preset")), "a preset chosen with the keyboard keeps it, for the next arrow");
+  // The activity has the same arrows: the next activity, sent to the plugin as a choice from the menu.
+  const actOpts = await page.$$eval("#activity option", (os) => os.filter((o) => !o.disabled && !o.hidden && /^(id|act):/.test(o.value)).map((o) => o.value));
+  const actShown = await page.inputValue("#activity");
+  await clearSent();
+  await page.click("#act-picker-next");
+  const wantAct = actOpts[(actOpts.indexOf(actShown) + 1) % actOpts.length];
+  check((await sent()).some((x) => x.type === "activity" && "id:" + x.id === wantAct), "› beside the activity asks for the next one (" + wantAct + ")");
+  check(await page.getAttribute("#act-picker-prev", "aria-label") === "Previous activity", "its arrows are named for screen readers too");
+  check(await page.$eval("#preset > select", (s) => getComputedStyle(s).backgroundImage) === "none" && await page.$eval("#act-picker > select", (s) => getComputedStyle(s).backgroundImage) === "none",
+        "the preset and activity menus have no down arrow (the name opens the list)");
+  // The preset menu comes back as it was: the plugin sends it when the window opens, and is told
+  // whenever it changes (but not before that has arrived, so a fresh window can't wipe it).
+  await clearSent();
+  await page.evaluate((v) => window.WaverunnerHost.receive({ type: "presetShown", value: v }), stepOpts[3]);
+  check(await presetVal() === stepOpts[3], "the preset the project saved shows in the menu again (" + stepOpts[3] + ")");
+  await page.waitForTimeout(400);
+  check(!(await sent()).some((x) => x.type === "presetShown"), "and isn't sent straight back");
+  await page.click("#preset-next");
+  await page.waitForTimeout(400);
+  check((await sent()).some((x) => x.type === "presetShown" && x.value === stepOpts[4]), "a new choice is sent to the plugin, to keep with the project");
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.click("#undo").catch(() => {});
   await page.evaluate((json) => window.WaverunnerHost.receive({ type: "patch", json }), JSON.stringify(host));

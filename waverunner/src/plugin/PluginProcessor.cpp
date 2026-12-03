@@ -1,5 +1,7 @@
 #include "PluginProcessor.h"
 
+#include <map>
+
 #include <algorithm>
 #include <cmath>
 
@@ -417,16 +419,20 @@ void WaverunnerProcessor::applyPreset(const Json& preset) {
 }
 
 // ---- saving with the project ----------------------------------------------------------------
-// {"plugin": "Waverunner", "version": 1, "params": {id: 0..1 as the host holds it}, "macros":
-// {"map", "names"}, "uiScale", "activity": {"id"} or {"label", "km", "track"}}.
+// {"plugin": "Waverunner", "version": 2, "params": {id: its value}, "macros": {"map", "names"},
+// "uiScale", "preset", "activity": {"id"} or {"label", "km", "track"}}.
+// Version 2 keeps each parameter's own value (a menu's index, a knob's seconds or hertz), so a menu
+// that gains choices keeps its place. Version 1 (Waverunner 1.0) kept the host's 0..1, which for a
+// menu depends on how many choices it has: those reopen through kV1Choices below.
 void WaverunnerProcessor::getStateInformation(juce::MemoryBlock& dest) {
     Json s = Json::object();
     s.set("plugin", "Waverunner");
-    s.set("version", 1);
+    s.set("version", 2);
     Json params = Json::object();
     for (auto* p : getParameters())
-        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p)) params.set(rp->paramID.toStdString(), double(rp->getValue()));
+        if (auto* rp = dynamic_cast<juce::RangedAudioParameter*>(p)) params.set(rp->paramID.toStdString(), double(rp->convertFrom0to1(rp->getValue())));
     s.set("params", params);
+    if (const auto preset = presetShown(); preset.isNotEmpty()) s.set("preset", preset.toStdString());
     Json mac = Json::object();
     mac.set("map", macros_.toJson());
     mac.set("names", macros_.namesJson());
@@ -454,9 +460,19 @@ void WaverunnerProcessor::setStateInformation(const void* data, int size) {
     }
     if (s["plugin"].asString() != "Waverunner") return;
     writeParams(state_, Params::init());   // anything the project doesn't name starts from Init
-    for (const auto& [id, v] : s["params"].members())
-        if (auto* p = state_.getParameter(juce::String(id)); p && v.isNumber() && std::isfinite(v.asNumber()))
-            p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, float(v.asNumber())));
+    const int version = s["version"].isNumber() ? int(s["version"].asNumber()) : 1;
+    // Menus whose choices have grown since version 1, with how many they had then.
+    static const std::map<juce::String, int> kV1Choices{{"lfo1Shape", 16}, {"lfo2Shape", 16}, {"lfo3Shape", 16}, {"lfo4Shape", 16}};
+    for (const auto& [id, v] : s["params"].members()) {
+        auto* p = state_.getParameter(juce::String(id));
+        if (!p || !v.isNumber() || !std::isfinite(v.asNumber())) continue;
+        float norm = float(v.asNumber());
+        if (version >= 2) norm = p->convertTo0to1(float(v.asNumber()));
+        else if (const auto old = kV1Choices.find(juce::String(id)); old != kV1Choices.end())
+            norm = p->convertTo0to1(float(std::lround(juce::jlimit(0.0, 1.0, v.asNumber()) * (old->second - 1))));
+        p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, norm));
+    }
+    setPresetShown(s["preset"].isString() ? juce::String(s["preset"].asString()) : juce::String());
     macros_.fromJson(s["macros"]["map"]);
     macros_.namesFromJson(s["macros"]["names"]);
     if (s["uiScale"].isNumber()) setUiScale(s["uiScale"].asNumber());

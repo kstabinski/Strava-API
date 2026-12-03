@@ -860,6 +860,11 @@
     }
     else if (m.type === "patch") { patchJson = m.json; lastPatch = JSON.parse(m.json); if (host.setPatch) host.setPatch(JSON.parse(m.json)); queuePictures(); }
     else if (m.type === "activity") { if (runs.length) showActivity(m); else pendingActivity = m; }
+    else if (m.type === "presetShown") {   // the preset the menu showed when the project was saved or the window closed
+      const sel = $("syn-preset"), v = String(m.value || "");
+      if (v && [...sel.options].some((o) => o.value === v)) { sel.value = v; $("syn-del").hidden = !v.startsWith("u:"); undo.menuIs(v); }
+      presetReported = sel.value; presetRestored = true;
+    }
     else if (m.type === "status") say(m.text, m.error);
     else if (m.type === "about") {   // which Waverunner, in which host, on what: shown in the explainer, for bug reports
       const el = $("explain-about"), text = ["Waverunner " + m.version, m.format, m.host, m.os].filter(Boolean).join(" \u00b7 ");
@@ -882,25 +887,42 @@
     pointerMenu = null;
     setTimeout(() => { if (document.activeElement === s) s.blur(); }, 0);   // after the menu's own handlers
   });
-  // The arrows beside the preset menu: the previous or next preset (yours and the built-in ones,
-  // in the menu's order, round the ends), loaded as if chosen from the menu (so Undo offers it).
-  function stepPreset(dir) {
-    const sel = $("syn-preset");
-    const opts = [...sel.options].filter((o) => !o.disabled && !o.hidden && /^[bu]:/.test(o.value));
+  // A picker: ‹ the menu ›. The arrows step to the previous or next entry of the kind it lists
+  // (presets: yours and the built-in ones; activities: the built-in ones and yours), in the menu's
+  // order and round the ends, as if chosen from the menu (so a preset offers Undo). Clicking the
+  // name opens the whole menu.
+  function stepMenu(sel, kinds, dir) {
+    const opts = [...sel.options].filter((o) => !o.disabled && !o.hidden && kinds.test(o.value));
     if (!opts.length) return;
     const i = opts.findIndex((o) => o.value === sel.value);
     const next = opts[i < 0 ? (dir > 0 ? 0 : opts.length - 1) : (i + dir + opts.length) % opts.length];
+    if (next.value === sel.value) return;
     sel.value = next.value;
     sel.dispatchEvent(new Event("change", { bubbles: true }));
   }
-  function presetStep(dir) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = "preset-step"; b.id = dir < 0 ? "preset-prev" : "preset-next";
-    b.setAttribute("aria-label", dir < 0 ? "Previous preset" : "Next preset"); b.title = b.getAttribute("aria-label");
-    b.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${dir < 0 ? "M6.2 1.8 3 5l3.2 3.2" : "M3.8 1.8 7 5 3.8 8.2"}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-    b.addEventListener("click", () => stepPreset(dir));
-    return b;
+  function picker(sel, kinds, what, id) {
+    const box = document.createElement("div");
+    box.className = "picker"; box.id = id;
+    const arrow = (dir) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "step"; b.id = `${id}-${dir < 0 ? "prev" : "next"}`;
+      b.setAttribute("aria-label", `${dir < 0 ? "Previous" : "Next"} ${what}`); b.title = b.getAttribute("aria-label");
+      b.innerHTML = `<svg viewBox="0 0 10 10" aria-hidden="true"><path d="${dir < 0 ? "M6.2 1.8 3 5l3.2 3.2" : "M3.8 1.8 7 5 3.8 8.2"}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+      b.addEventListener("click", () => stepMenu(sel, kinds, dir));
+      return b;
+    };
+    sel.before(box);
+    box.append(arrow(-1), sel, arrow(1));
+    return box;
   }
+  // The preset menu is kept with the project (the plugin sends it back when the window opens):
+  // say what it shows once that has arrived, and whenever it changes after.
+  let presetReported = "", presetRestored = false;
+  setInterval(() => {
+    const v = $("syn-preset") ? $("syn-preset").value : "";
+    if (!presetRestored || v === presetReported) return;
+    presetReported = v; toPlugin({ type: "presetShown", value: v });
+  }, 300);
 
   $("activity").addEventListener("change", (e) => {
     const v = e.target.value, back = () => { e.target.value = current === "gpx" && saved ? actKey(saved) : current; fitActivityMenu(); };
@@ -1132,6 +1154,7 @@
       show();
     }
     return {
+      menuIs(v) { presetNow = v; },   // the menu was set from outside (a reopened project)
       // The synth's controls are on the page: watch Randomize and the preset menu, before and after
       // the synth's own handlers (capture runs first, bubbling after).
       watch() {
@@ -1243,14 +1266,14 @@
       head.appendChild($("rb-profile"));
       head.appendChild($("output"));
       $("activity-tools").after($("status-line"));
-      $("activity").after(activity.lock);
+      picker($("activity"), /^(id|act):/, "activity", "act-picker").after(activity.lock);
       activity.lock.after($("act-pop"));
       // The preset menu, Delete and Save form one group (the patch); Randomize stands on its own,
       // then the explainer's ⓘ.
       const patch = document.createElement("div");
       patch.className = "patch-group"; patch.setAttribute("role", "group"); patch.setAttribute("aria-label", "Patch");
       $("syn-preset").before(patch);
-      patch.append(presetStep(-1), $("syn-preset"), presetStep(1), $("syn-del"), $("syn-save"));
+      patch.append(picker($("syn-preset"), /^[bu]:/, "preset", "preset"), $("syn-del"), $("syn-save"));
       document.querySelector(".syn-title-row").append($("explain-open"));
       if (!BROWSER) document.querySelector(".syn-title-row").append(uiSize.select);   // a web page sizes itself
       $("explain-body").innerHTML = await (await fetch("explainer.html")).text();
