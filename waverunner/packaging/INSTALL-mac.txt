@@ -15,6 +15,15 @@ Waverunner for Mac (VST3 and Audio Unit)
    and/or "Use Audio Units v2", then click Rescan. Waverunner is under Kev's Kitchen.
    (If the Audio Unit doesn't show up in another app, restart the Mac once.)
 
+Updating from an earlier version: replace both files, run the xattr command again,
+then refresh the Mac's list of Audio Units, with your music software closed:
+
+     killall -9 AudioComponentRegistrar
+
+In FL Studio, then open Options > Manage plugins, turn on "Verify plugins" and
+"Rescan previously verified plugins", and click Find plugins. Otherwise FL Studio
+may warn that Waverunner is missing, even though it opens and plays.
+
 Needs macOS 11 or later, on Apple silicon or Intel.
 
 Waverunner is free software under the GNU Affero General Public License v3
