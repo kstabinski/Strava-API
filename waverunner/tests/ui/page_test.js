@@ -966,9 +966,9 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
   check(ws.length === 6 && ws.every((w) => w.warp === "off" && w.face === "Warp" && w.inert), "each oscillator has a Warp knob, off (and dimmed) at first");
   check(ws.map((w) => w.param).sort().join() === [1, 2, 3, 4, 5, 6].map((k) => `osc${k}WarpAmt`).join() && ws[0].desc.startsWith("Bends the wave"), "a macro can drive each one, and it has a tooltip");
   const opts = await page.$$eval("#syn-oscs > .osc:first-child .warp-sel option", (o) => o.map((x) => x.textContent));
-  check(opts.length === 26 && opts.includes("FM from Heading") && opts.includes("Ring mod from Sub") && opts.includes("Quantize"), "its menu has the five kinds and FM, Ring mod and AM from each oscillator and the sub (" + opts.length + ")");
+  check(opts.length === 29 && opts.includes("FM from Heading") && opts.includes("Ring mod from Sub") && opts.includes("AM from Noise") && opts.includes("Quantize"), "its menu has the five kinds and FM, Ring mod and AM from each oscillator, the sub and the noise (" + opts.length + ")");
   const fmOrder = opts.filter((t) => t.startsWith("FM from ")).map((t) => t.slice(8)).join(",");
-  check(fmOrder === "Wander,Heading,Hills,Latitude,Longitude,Elevation,Sub", "the sources are listed in the cards' order, then the sub: " + fmOrder);
+  check(fmOrder === "Wander,Heading,Hills,Latitude,Longitude,Elevation,Sub,Noise", "the sources are listed in the cards' order, then the sub and the noise: " + fmOrder);
   const scopeOf = () => page.$eval("#syn-oscs > .osc:first-child .scope", (c) => c.toDataURL());
   const plainScope = await scopeOf();
   await clearSent();
@@ -980,6 +980,10 @@ const check = (ok, what) => { checks++; if (!ok) { failures++; console.log("  FA
         "choosing FM from Heading sends it to the plugin, shows FM, and wakes the knob");
   await page.focus("#syn-oscs > .osc:first-child .knob.warp .k-dial");
   for (let i = 0; i < 50; i++) await page.keyboard.press("ArrowUp");
+  await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "fm:7");
+  await page.waitForTimeout(150);
+  const noiseScope = await scopeOf(), np = await lastParams();
+  check(np && np.osc[0].warpSrc === 7 && noiseScope !== plainScope && (await warpState())[0].title === "FM from Noise", "FM from Noise is sent as source 7 and shows in the wave picture");
   await page.selectOption("#syn-oscs > .osc:first-child .warp-sel", "sync");
   await page.waitForTimeout(150);
   check(await scopeOf() !== plainScope, "the oscillator's wave picture shows the warp");

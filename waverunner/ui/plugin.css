@@ -112,10 +112,11 @@ input, select, textarea { user-select: text; -webkit-user-select: text; }
 
 /* The explainer, over the synth under the header (explainer.js sets its top), so Position and
    Grain stay in reach. The website's figures and captions in three columns: the title, what it
-   shows and the map; the three road oscillators, stacked; the three route oscillators, stacked. */
+   shows and the map, over half the width; the three road oscillators, stacked; the three route
+   oscillators, stacked. */
 .explain {
   position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 20; overflow: hidden;
-  display: grid; grid-template-columns: 330px minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: "head road axes" "map road axes"; gap: 10px; padding: 12px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
   box-shadow: 0 -8px 24px rgba(0, 0, 0, .5);

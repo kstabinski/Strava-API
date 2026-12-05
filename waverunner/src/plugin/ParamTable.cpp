@@ -25,7 +25,7 @@ constexpr std::array<FxType, kNumFxTypes> kFxMenu{{FxType::Crush, FxType::Chorus
 const juce::StringArray kFxTypes{"Bitcrush", "Chorus", "Compressor", "Delay", "Distortion", "EQ", "Flanger", "Phaser", "Reverb", "Tape"};
 const juce::StringArray kVoices{"8 voices", "6 voices", "4 voices", "Mono", "Legato"};
 const juce::StringArray kWarps{"Off", "Sync", "Bend", "Mirror", "Quantize", "FM", "Ring mod", "AM"};
-const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub"};
+const juce::StringArray kWarpSources{"Wander", "Heading", "Hills", "Longitude", "Elevation", "Latitude", "Sub", "Noise"};
 const juce::StringArray kFilters{"Ladder 24", "Low-pass 24", "Low-pass 12", "High-pass 12", "Band-pass 12", "Off", "Notch 12", "Comb", "Formant"};
 const juce::StringArray kDests{"Off", "Position", "Cutoff", "Resonance", "Pitch", "Volume", "Pan", "Macro 1", "Macro 2", "Macro 3", "Macro 4"};
 // (In the patch's order. The window groups them: Basic shapes; Section: Wander, Heading, Hills and

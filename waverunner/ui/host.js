@@ -22,6 +22,9 @@
 */
 (() => {
   "use strict";
+  // The website stamps its files with the release (?v=…, tools/publish_site.js sets it), so a new
+  // release never mixes with old files a browser kept. Empty in the plugin.
+  const V = (typeof window !== "undefined" && window.WaverunnerStamp) || "";
   const J = window.__JUCE__ || null;
   const backend = J && J.backend;
   const init = (J && J.initialisationData) || {};
@@ -1233,14 +1236,14 @@
   const load = (src) => new Promise((ok, fail) => {
     const s = document.createElement("script");
     s.charset = "utf-8";   // some web views read scripts as Latin-1 otherwise
-    s.src = src;
+    s.src = src + V;
     s.onload = ok;
     s.onerror = () => fail(new Error("couldn't load " + src));
     document.body.appendChild(s);
   });
   (async () => {
     try {
-      const section = await (await fetch("synth-section.html")).text();
+      const section = await (await fetch("synth-section.html" + V)).text();
       $("synth-slot").outerHTML = section;
       document.querySelector(".syn-title-row h2").after($("activity-tools"));
       // The header: the 3D route as tall as the header on the left; the title row (with the activity
@@ -1266,7 +1269,7 @@
       patch.append(picker($("syn-preset"), /^[bu]:/, "preset", "preset"), $("syn-del"), $("syn-save"));
       document.querySelector(".syn-title-row").append($("explain-open"));
       if (!BROWSER) document.querySelector(".syn-title-row").append(uiSize.select);   // a web page sizes itself
-      $("explain-body").innerHTML = await (await fetch("explainer.html")).text();
+      $("explain-body").innerHTML = await (await fetch("explainer.html" + V)).text();
       $("hidden-parts").append($("syn-readout"));
       document.querySelector(".syn-info")?.remove();
       $("output").hidden = false;
@@ -1282,7 +1285,7 @@
       presetMacros.watch();   // before Undo's own listeners, so a save with new macros counts as a change
       undo.watch();
       host.say = say;
-      const data = await (await fetch("waverunner.json")).json();
+      const data = await (await fetch("waverunner.json" + V)).json();
       runs = data.runs.map((r) => ({ ...r, track: W().decodeTrack(r.track) }));
       fillActivities();
       if (pendingActivity) showActivity(pendingActivity);

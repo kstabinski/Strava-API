@@ -7,8 +7,12 @@ Waverunner for Windows (VST3)
 2. In Ableton Live: Options > Preferences > Plug-Ins, turn on "Use VST3 Plug-in System
    Folders", then click Rescan. Waverunner is under Kev's Kitchen.
 
+If the window is blank in Ableton Live: right-click Waverunner's title bar in the
+device view (or its window) and turn off "Auto-Scale Plug-In Window", then close and
+reopen the window. Live's auto-scaling stops the window from drawing.
+
 The window uses Microsoft Edge WebView2, which comes with Windows 11 and up-to-date
-Windows 10. If the window stays blank, install the WebView2 Runtime from Microsoft:
+Windows 10. If it's still blank, install the WebView2 Runtime from Microsoft:
 https://developer.microsoft.com/microsoft-edge/webview2/
 
 Needs 64-bit Windows 10 or 11.

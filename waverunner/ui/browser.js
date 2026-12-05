@@ -13,6 +13,9 @@
    as browsers require. */
 (() => {
   "use strict";
+  // The website stamps its files with the release (?v=…, tools/publish_site.js sets it), so a new
+  // release never mixes with old files a browser kept. Empty in the plugin.
+  const V = (typeof window !== "undefined" && window.WaverunnerStamp) || "";
   const T = window.WaverunnerMacroTargets;
   const FACTORY = window.WaverunnerPresets || [];
   const INIT = (FACTORY.find((f) => f.name === "Init") || FACTORY[0] || {}).patch || null;
@@ -57,11 +60,11 @@
       if (!AC || !("audioWorklet" in AC.prototype)) throw new Error("This browser can't run the synth (it needs AudioWorklet).");
       const ctx = new AC({ latencyHint: "interactive" });
       // The engine is the plugin's own, compiled to WebAssembly (waverunner-engine.wasm).
-      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm").then((r) => {
+      const [wasm] = await Promise.all([fetch("waverunner-engine.wasm" + V).then((r) => {
         if (!r.ok) throw new Error("Couldn't load the synth engine.");
         return r.arrayBuffer();
-      }), ctx.audioWorklet.addModule("waverunner-engine.js")]);
-      await ctx.audioWorklet.addModule("waverunner-synth-worklet.js");
+      }), ctx.audioWorklet.addModule("waverunner-engine.js" + V)]);
+      await ctx.audioWorklet.addModule("waverunner-synth-worklet.js" + V);
       const node = new AudioWorkletNode(ctx, "waverunner-synth", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm } });
       node.connect(ctx.destination);
       node.port.onmessage = ({ data }) => { if (data && data.type === "state") stateFrom(data); };
@@ -109,7 +112,7 @@
 
   // ---- activities ---------------------------------------------------------------------------------
   let runs = [];
-  const runsReady = fetch("waverunner.json").then((r) => r.json()).then((d) => { runs = d.runs || []; }).catch(() => {});
+  const runsReady = fetch("waverunner.json" + V).then((r) => r.json()).then((d) => { runs = d.runs || []; }).catch(() => {});
   const delta = (v, scale) => { let prev = 0; return v.map((x) => { const q = Math.round(x * scale), d = q - prev; prev = q; return d; }); };
   function encodeTrack(t) {
     const o = { lat: delta(t.lat, 1e6), lng: delta(t.lng, 1e6), alt: delta(t.alt, 10) };

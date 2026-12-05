@@ -1,6 +1,6 @@
 # Waverunner
 
-A wavetable synth built on movement data, as a VST3 and Audio Unit instrument. The route of a run, ride or hike shapes the waves, and its heart rate, cadence, speed and power can move them: a synth with human imperfections built in. The same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
+A wavetable synthesizer built on human movement. The route of a run, ride or hike shapes the waves; heart rate, cadence, speed and power move them, with the drift of a real body. For Mac (VST3 and Audio Unit) and Windows (VST3), and the same synth plays in the browser on [kevinstabinski.com](https://kevinstabinski.com/waverunner.html).
 
 - **Waves from the real world.** No two routes make the same wavetable, and a heart rate on pitch or level drifts the way a body does, not the way a sine LFO does.
 - **Controlled chaos.** A section oscillator can be an LFO's shape, and that LFO can move Position, which changes the section, which changes the LFO: a loop that behaves like a double pendulum. At slow rates the sound keeps changing without repeating. (The Deadmouse and Quicksilver presets do this.)
@@ -86,7 +86,7 @@ To use a JUCE checkout you already have, add `-DFETCHCONTENT_SOURCE_DIR_JUCE=/pa
 **The window** is the synth's interface, served from inside the plugin (it works offline). Every knob has a tooltip, and so do the menus and switches that need one; rest the pointer on it. From the top:
 - **The title row:** the activity menu and its lock, the status line, the presets, **Randomize** (Alt-click: new macros only), **ⓘ** (how an activity becomes a wavetable, and which version, format, host and OS this is: include that line in a bug report) and the window's size.
 - **The header:** the activity in 3D with the section lit (drag to move, scroll to zoom, right-drag to turn and tilt), its elevation profile, Position, Grain, Glide, Voices, the output meter and Master.
-- **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator or the sub). Beside them, Sub & noise, with **Drift** (small, slow differences between voices in pitch and filter, as on an analog synth) and **Stagger** (unison copies and the notes of a chord each read the route a little apart, like runners at a staggered start).
+- **Six oscillators**, each with Level, Pan, Oct, Semi, Fine, Uni, Detune, Width and **Warp** (Sync, Bend, Mirror, Quantize, or FM, ring mod or AM from another oscillator, the sub or the noise). Beside them, Sub & noise, with **Drift** (small, slow differences between voices in pitch and filter, as on an analog synth) and **Stagger** (unison copies and the notes of a chord each read the route a little apart, like runners at a staggered start).
 - **Filter** (Ladder 24, Low-pass 24/12, High-pass 12, Band-pass 12, Notch 12, Comb, Formant, Off), the amp envelope and two mod envelopes, and four LFOs. An LFO's shape can be a basic one, an oscillator's wave, or the activity's heart rate, cadence, speed, power or grade; synced, its slowest rate is **Activity**, one cycle over the activity's moving time.
   - **Section metrics** are those metrics over the stretch Position is on (five times Grain long, at least 5% of the activity), with the line between its ends taken out, as Wander, Heading and Hills are: each cycle loops without a jump, and the shape moves with Position (so an LFO on Position feeds back on itself). They're scaled across the whole activity, so a calm stretch stays calm and a surge moves a lot.
   - **Out & Back** (a switch on each LFO) plays the shape forward one cycle and backward the next, so it never jumps from the end back to the start: a saw becomes a smooth rise and fall, an activity shape runs to the finish and back.
@@ -98,12 +98,13 @@ Double-click a knob's value to type one. After Randomize or a preset, **Undo** a
 
 **Presets** are files, one each: `~/Documents/Waverunner/Presets/<name>.waverunner`. A preset holds the patch, its macros (what they drive, where they sit, their names), its category and its activity; a preset made on your own GPX carries the track, so sending the file sends everything. Drop a `.waverunner` file on the window to add it. Loading a preset shows its notes in the status line. The factory presets are built in (`presets/`).
 
-**Activities.** Ten are built in: four races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
+**Activities.** Twelve are built in: six races, two rides and four hikes. **Load a GPX file…** in the activity menu (or drop a `.gpx` on the window) plays your own and saves it to `~/Documents/Waverunner/Activities`, where you can rename or delete it from the menu. Loading a preset switches to its activity, and Randomize picks one, unless the lock beside the menu is on.
 
 **In Ableton:**
 - Every setting is a host parameter (204, the four macros first), so turning a knob records automation for that knob alone, and automation moves the knobs in the window.
 - Synced LFOs and the delay follow the project's tempo.
 - MIDI plays on the exact sample, with velocity, pitch bend (±2 semitones), the mod wheel (adds to Position) and the sustain pedal.
+- On Windows, turn off **Auto-Scale Plug-In Window** for Waverunner (right-click its title bar): with it on, the window stays blank.
 - The project keeps the patch, the macros, the activity (your own GPX included) and the window's size.
 - Changing Grain or the activity rebuilds the wavetables in the background (about a tenth of a second); offline renders (Freeze, Export) wait for them, so bounces are exact.
 
