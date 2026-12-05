@@ -105,7 +105,7 @@ private:
         std::array<double, 8> lfoPh{}, lfoSH{};
         std::array<bool, 8> lfoBack{};   // Mirror: playing this cycle backward
         double subPh = 0, nzL = 0, nzR = 0;
-        std::array<double, 7> mph{};    // Warp: each modulator's phase (the six oscillators, the sub)
+        std::array<double, 8> mph{};    // Warp: each modulator's phase (the six oscillators, the sub; the noise's filter state)
         double cutSlop = 0, slide = 0, cut = 0, res = 0;
     };
     struct Ring {
@@ -185,7 +185,7 @@ private:
     double shapePos_ = -1;   // where the sound was last block (Position with its modulation), for the wave LFOs
     int64_t clock_ = 0;
     std::array<double, kBlock> bufL_{}, bufR_{};
-    std::array<std::array<double, kBlock>, 7> modBuf_{};   // Warp: this block's modulators (FM, ring, AM)
+    std::array<std::array<double, kBlock>, 8> modBuf_{};   // Warp: this block's modulators (FM, ring, AM)
     static constexpr int kBendSteps = 256;
     std::array<double, kBendSteps + 1> bendT_{};             // Warp: Bend's curve, for the oscillator being played
     CurvesPtr curves_;

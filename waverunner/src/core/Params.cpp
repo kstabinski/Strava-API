@@ -154,7 +154,7 @@ Params Params::fromJson(const Json& j, const Params& base) {
         c.warpAmt = std::clamp(c.warpAmt, 0.0, 1.0);
         double src = c.warpSrc;
         num(o, "warpSrc", src);
-        c.warpSrc = std::clamp(int(std::floor(src + 0.5)), 0, 6);
+        c.warpSrc = std::clamp(int(std::floor(src + 0.5)), 0, 7);
     }
     const Json& f = j["filter"];
     choice(f, "type", p.filter.type, kFilters, FilterType::LP24);

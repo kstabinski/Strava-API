@@ -172,9 +172,15 @@ int main() {
               "each effect's settings are with it (the compressor last)");
         Params w = Params::init();
         w.osc[2].warp = Warp::Ring; w.osc[2].warpAmt = 0.4; w.osc[2].warpSrc = 6;
+        w.osc[4].warp = Warp::FM; w.osc[4].warpAmt = 0.7; w.osc[4].warpSrc = 7;
         const Params back = Params::fromJson(w.toJson(), Params::init());
-        CHECK(back.osc[2].warp == Warp::Ring && std::abs(back.osc[2].warpAmt - 0.4) < 1e-12 && back.osc[2].warpSrc == 6 && back.osc[0].warpSrc == 1,
-              "a warp survives the patch's JSON (and each oscillator's source starts at the next one along)");
+        CHECK(back.osc[2].warp == Warp::Ring && std::abs(back.osc[2].warpAmt - 0.4) < 1e-12 && back.osc[2].warpSrc == 6 && back.osc[0].warpSrc == 1
+                  && back.osc[4].warp == Warp::FM && back.osc[4].warpSrc == 7,
+              "a warp survives the patch's JSON, from the sub or the noise too (and each oscillator's source starts at the next one along)");
+        if (auto* src = dynamic_cast<juce::AudioParameterChoice*>(p->state().getParameter("osc1WarpSrc")))
+            CHECK(src->choices.joinIntoString(",") == "Wander,Heading,Hills,Longitude,Elevation,Latitude,Sub,Noise",
+                  "Warp's sources: the oscillators, the sub, then the noise: %s", src->choices.joinIntoString(",").toRawUTF8());
+        else CHECK(false, "osc1WarpSrc is a choice");
         CHECK(p->state().getParameter("bpm") == nullptr && p->state().getParameter("hostTempo") == nullptr, "no BPM or tempo switch");
     }
 

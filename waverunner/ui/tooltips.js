@@ -28,7 +28,7 @@
     "o.Uni": "Unison: how many copies of this oscillator play together, tuned slightly apart.",
     "o.Detune": "How far apart the unison copies are tuned. It needs Uni above 1.",
     "o.Width": "How widely the unison copies spread across the stereo field. It needs Uni above 1.",
-    "o.Warp": "Bends the wave; its menu picks how. Sync replays it up to 8 times a cycle, Bend squeezes it toward the middle, Mirror plays its first half forward, then backward and upside down, Quantize steps it. FM, Ring mod and AM let another oscillator (or the sub) modulate it, even one that's switched off.",
+    "o.Warp": "Bends the wave; its menu picks how. Sync replays it up to 8 times a cycle, Bend squeezes it toward the middle, Mirror plays its first half forward, then backward and upside down, Quantize steps it. FM, Ring mod and AM let another oscillator, the sub or the noise modulate it, even one that's switched off.",
     // Sub and noise
     "s.Sub": "A sine one or two octaves below the note, for weight.",
     "s.Sub oct": "How far below the note the sub plays: one octave (−1) or two (−2).",

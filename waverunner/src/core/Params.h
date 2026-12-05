@@ -42,8 +42,8 @@ const char* fxTitle(FxType t);  // "Distortion", "Chorus", ...
 double divBeats(int div);   // in quarter notes
 
 // Warp: how an oscillator's wave is bent before it plays. Sync, Bend, Mirror and Quantize reshape
-// where in the wave it reads; FM, Ring and AM use another oscillator (warpSrc: 0-5, or 6 for the
-// sub) as a modulator. warpAmt 0..1; at 0 nothing changes.
+// where in the wave it reads; FM, Ring and AM use another oscillator (warpSrc: 0-5, 6 for the
+// sub or 7 for the noise) as a modulator. warpAmt 0..1; at 0 nothing changes.
 enum class Warp { Off, Sync, Bend, Mirror, Quantize, FM, Ring, AM };
 struct OscParams {
     bool on = false;

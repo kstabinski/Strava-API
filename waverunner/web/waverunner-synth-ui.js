@@ -109,7 +109,7 @@
     o.osc.forEach((c, k) => {
       if (!ENUMS.warp.includes(c.warp)) c.warp = "off";
       c.warpAmt = Math.min(1, Math.max(0, c.warpAmt));
-      c.warpSrc = Math.min(6, Math.max(0, Math.round(c.warpSrc)));
+      c.warpSrc = Math.min(7, Math.max(0, Math.round(c.warpSrc)));
     });
     if (!DIVS.includes(o.fx.delay.div)) o.fx.delay.div = "1/8D";
     // Four known effects, each once: an unknown one, or one already in an earlier slot, is replaced
@@ -324,7 +324,7 @@
   }
 
   // The Warp knob: its amount, with its kind as a menu where its name would be. FM, Ring mod and AM
-  // take another oscillator (or the sub): the menu lists them by source ("FM from Heading").
+  // take another oscillator (or the sub, or the noise): the menu lists them by source ("FM from Heading").
   function warpKnob(o, O, b) {
     const k = b("Warp", "warpAmt", { min: 0, max: 1, fmt: pct, def: 0 });
     k.classList.add("warp");
@@ -332,11 +332,11 @@
     sel.className = "warp-sel"; sel.setAttribute("aria-label", `${O.name} warp`);
     const opt = (parent, value, text) => { const e = document.createElement("option"); e.value = value; e.textContent = text; parent.appendChild(e); };
     for (const [w, t] of WARPS) if (!WARP_FROM(w)) opt(sel, w, t);
-    // The sources in the order the cards are shown (the plugin puts Latitude before Longitude), then the sub.
+    // The sources in the order the cards are shown (the plugin puts Latitude before Longitude), then the sub and the noise.
     const shown = (HOST && HOST.oscOrder) || OSC.map((_, i) => i);
     for (const [w, t] of WARPS) if (WARP_FROM(w)) {
       const g = document.createElement("optgroup"); g.label = t;
-      [...shown, 6].forEach((i) => opt(g, `${w}:${i}`, `${t} from ${i === 6 ? "Sub" : OSC[i].name}`));
+      [...shown, 6, 7].forEach((i) => opt(g, `${w}:${i}`, `${t} from ${i === 7 ? "Noise" : i === 6 ? "Sub" : OSC[i].name}`));
       sel.appendChild(g);
     }
     sel.value = WARP_FROM(o.warp) ? `${o.warp}:${o.warpSrc}` : o.warp;
@@ -804,7 +804,7 @@
 
   // An oscillator's wave as it plays, one cycle (in the table's own phase, as the cards show it),
   // with its Warp: the same reshaping as the engine (waverunner-synth-worklet.js). For FM, ring
-  // and AM the modulator is the source oscillator's wave (or the sub's sine) at its pitch
+  // and AM the modulator is the source oscillator's wave (the sub's sine, or the noise drawn as steps) at its pitch
   // relative to this one, starting together, as at the start of a note.
   function previewAt(k, pos) {
     const pv = previews[k], n = 128;
@@ -819,6 +819,17 @@
   const readCycle = (wave, x) => { const n = wave.length, y = (((x % 1) + 1) % 1) * n, a = Math.floor(y) % n, f = y - Math.floor(y); return wave[a] + f * (wave[(a + 1) % n] - wave[a]); };
   // The Warp amount as it plays: in the plugin, the macros (and any LFO on them) move it too.
   const warpAmtOf = (k, o) => (HOST && HOST.modulated ? HOST.modulated("osc" + (k + 1) + "WarpAmt", o.warpAmt) : o.warpAmt);
+  // Noise as a Warp source, drawn as a wave: random steps joined by lines, the same every cycle,
+  // more of them the brighter Color is (the engine draws it the same way for the wave LFOs).
+  function noiseCycle(ph, color) {
+    const n = Math.round(8 + 248 * color * color), x = (ph - Math.floor(ph)) * n, i = Math.floor(x);
+    const at = (j) => {
+      let h = Math.imul(j % n, 2654435761) >>> 0;
+      h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d) >>> 0; h ^= h >>> 12; h = Math.imul(h, 0x297a2d39) >>> 0; h ^= h >>> 15;
+      return (h >>> 0) / 2147483647.5 - 1;
+    };
+    return at(i) + (x - i) * (at(i + 1) - at(i));
+  }
   function warpedWave(k, o, pos) {
     const wa = warpAmtOf(k, o), plain = previewAt(k, pos), wm = wa > 0 ? o.warp || "off" : "off";
     if (wm === "off") return plain;
@@ -827,7 +838,8 @@
     let mod = null;
     if (WARP_FROM(wm)) {
       const semis = (x) => x.oct * 12 + x.semi + x.fine / 100;
-      if (o.warpSrc === 6) { const r = Math.pow(2, (P.sub.oct * 12 - semis(o)) / 12); mod = (ph) => Math.sin(2 * Math.PI * ph * r); }
+      if (o.warpSrc === 7) { const c = P.noise.color; mod = (ph) => noiseCycle(ph, c); }
+      else if (o.warpSrc === 6) { const r = Math.pow(2, (P.sub.oct * 12 - semis(o)) / 12); mod = (ph) => Math.sin(2 * Math.PI * ph * r); }
       else {
         const s = P.osc[o.warpSrc], src = previewAt(o.warpSrc, pos), r = Math.pow(2, (semis(s) - semis(o)) / 12), soff = o.warpSrc >= 3 ? pos : 0;
         mod = (ph) => Math.max(-1, Math.min(1, readCycle(src, ph * r + soff)));
@@ -886,7 +898,7 @@
   function waveAt(k, ph) {
     if (!previews) return 0;
     const pos = posNow(), o = P.osc[k], s = P.osc[o.warpSrc] || P.sub;
-    const key = [pos, warpAmtOf(k, o), o.warp, o.warpSrc, o.oct, o.semi, o.fine, s.oct, s.semi, s.fine, P.sub.oct].join("|");
+    const key = [pos, warpAmtOf(k, o), o.warp, o.warpSrc, o.oct, o.semi, o.fine, s.oct, s.semi, s.fine, P.sub.oct, P.noise.color].join("|");
     let c = waveCache[k];
     if (!c || c.key !== key || c.pv !== previews) c = waveCache[k] = { key, pv: previews, wave: warpedWave(k, o, pos) };
     return Math.max(-1, Math.min(1, readCycle(c.wave, ph)));
